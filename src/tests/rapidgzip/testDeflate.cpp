@@ -3,6 +3,7 @@
 #include <iostream>
 #include <limits>
 #include <memory>
+#include <random>
 #include <utility>
 #include <vector>
 
@@ -775,6 +776,78 @@ testUpdateDistanceToLastMarker()
 }
 
 
+void
+testTruncatedOrMalformedStreamsReturnErrorsInsteadOfThrowing()
+{
+    using namespace deflate;
+
+    /* Feed short, often-truncated byte sequences through readHeader/read. These must yield Error
+     * returns rather than exceptions, so that no exception escapes the decode core into callers
+     * or worker threads when an untrusted file is truncated mid-stream. */
+    std::mt19937 generator( 0xDEADBEEF );
+    std::uniform_int_distribution<int> byteDistribution( 0, 255 );
+
+    for ( size_t i = 0; i < 1000; ++i ) {
+        std::vector<uint8_t> bytes( i % 12 );
+        for ( auto& byte : bytes ) {
+            byte = static_cast<uint8_t>( byteDistribution( generator ) );
+        }
+
+        BufferedFileReader::AlignedBuffer encodedChars( bytes.size() );
+        std::transform( bytes.begin(), bytes.end(), encodedChars.begin(), [] ( const auto c ) { return c; } );
+        gzip::BitReader bitReader( std::make_unique<BufferedFileReader>( std::move( encodedChars ) ) );
+
+        if ( bytes.empty() ) {
+            Block<> emptyBlock;
+            REQUIRE( emptyBlock.readHeader( bitReader ) == Error::END_OF_FILE );
+            continue;
+        }
+
+        Block<> block;
+        try {
+            const auto headerError = block.readHeader( bitReader );
+            if ( headerError == Error::NONE ) {
+                (void)block.read( bitReader, std::numeric_limits<size_t>::max() );
+            }
+        } catch ( const std::exception& exception ) {
+            std::cerr << "Decode of truncated/malformed stream threw instead of returning an error: "
+                      << exception.what() << "\n";
+            REQUIRE( false );
+        }
+    }
+}
+
+
+void
+testTruncatedValidDeflateStreams()
+{
+    /* Raw DEFLATE stream for 'abcabcabcabc' * 200 at level 9. Truncating it at any byte hits real
+     * Huffman, length-extra-bit, distance-extra-bit, and end-of-block paths. */
+    const std::vector<uint8_t> valid = {
+        0x4b, 0x4c, 0x4a, 0x4e, 0x1c, 0x45, 0xa3, 0x68, 0x14, 0x8d, 0xa2,
+        0x51, 0x34, 0x8a, 0x46, 0xd1, 0x28, 0x1a, 0x45, 0xd4, 0x43, 0x00,
+    };
+
+    for ( size_t cut = 0; cut <= valid.size(); ++cut ) {
+        BufferedFileReader::AlignedBuffer buffer( cut );
+        std::copy( valid.begin(), valid.begin() + static_cast<std::ptrdiff_t>( cut ), buffer.begin() );
+        gzip::BitReader bitReader( std::make_unique<BufferedFileReader>( std::move( buffer ) ) );
+
+        deflate::Block<> block;
+        try {
+            const auto headerError = block.readHeader( bitReader );
+            if ( headerError == Error::NONE ) {
+                (void)block.read( bitReader, std::numeric_limits<size_t>::max() );
+            }
+        } catch ( const std::exception& exception ) {
+            std::cerr << "Truncating a valid deflate stream at " << cut
+                      << " threw instead of returning an error: " << exception.what() << "\n";
+            REQUIRE( false );
+        }
+    }
+}
+
+
 int
 main()
 {
@@ -789,6 +862,8 @@ main()
     testMarkerBackreferenceCopies();
     testUpdateDistanceToLastMarker();
     testStoredBlockFastPaths();
+    testTruncatedOrMalformedStreamsReturnErrorsInsteadOfThrowing();
+    testTruncatedValidDeflateStreams();
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";
 

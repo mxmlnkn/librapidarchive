@@ -1333,6 +1333,7 @@ template<bool ENABLE_STATISTICS>
 std::pair<DecodedDataView, Error>
 Block<ENABLE_STATISTICS>::read( gzip::BitReader& bitReader,
                                 size_t           nMaxToDecode )
+try
 {
     if ( eob() ) {
         return { {}, Error::NONE };
@@ -1440,6 +1441,8 @@ Block<ENABLE_STATISTICS>::read( gzip::BitReader& bitReader,
     }
 
     return { lastDecodedData( nBytesRead ), error };
+} catch ( const EndOfFileReached& ) {
+    return { {}, Error::END_OF_FILE };
 }
 
 
