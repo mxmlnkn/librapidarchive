@@ -20,6 +20,7 @@ function(addRapidgzipTest name)
 endfunction()
 
 
+addRapidgzipTest(testBgzfCompressor)
 addRapidgzipTest(testCompressedVector)
 addRapidgzipTest(testCRC32)
 addRapidgzipTest(testAnalyzeFeatures)

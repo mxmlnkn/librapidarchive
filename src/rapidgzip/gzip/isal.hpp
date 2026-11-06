@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <optional>
@@ -7,6 +8,7 @@
 #include <stdexcept>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include <igzip_lib.h>
 
@@ -595,7 +597,8 @@ template<typename ResultContainer = std::vector<uint8_t> >
 [[nodiscard]] ResultContainer
 compressWithIsal( const VectorView<uint8_t> toCompress,
                   const VectorView<uint8_t> dictionary = {},
-                  const uint16_t            gzipFlag = IGZIP_GZIP )
+                  const uint16_t            gzipFlag = IGZIP_GZIP,
+                  const int                 compressionLevel = 1 )
 {
     /* > Parameter avail_out must be large enough to fit the entire compressed output.
      * > Max expansion is limited to the input size plus the header size of a stored/raw block.
@@ -606,22 +609,47 @@ compressWithIsal( const VectorView<uint8_t> toCompress,
     ResultContainer compressed( toCompress.size() + 1000 );
 
     isal_zstream stream{};
-    isal_deflate_stateless_init( &stream );
+    ::isal_deflate_stateless_init( &stream );
 
     if ( !dictionary.empty() ) {
-        isal_deflate_set_dict( &stream, const_cast<uint8_t*>( dictionary.data() ), dictionary.size() );
+        const auto dictionaryResult =
+            ::isal_deflate_set_dict( &stream, const_cast<uint8_t*>( dictionary.data() ),
+                                     static_cast<uint32_t>( dictionary.size() ) );
+        if ( dictionaryResult != COMP_OK ) {
+            throw std::runtime_error( "ISA-L could not set the compression dictionary: "
+                                      + std::to_string( dictionaryResult ) );
+        }
     }
-    stream.level = 1;
-    std::array<uint8_t, ISAL_DEF_LVL1_DEFAULT /* 282624 */> compressionBuffer{};
-    stream.level_buf = compressionBuffer.data();
-    stream.level_buf_size = compressionBuffer.size();
+
+    const auto level = static_cast<uint32_t>( compressionLevel < 0 ? 1 : std::min( compressionLevel, 3 ) );
+    const auto levelBufferSize = static_cast<uint32_t>(
+        [level] ()
+        {
+            switch ( level )
+            {
+            case 0: return ISAL_DEF_LVL0_DEFAULT;
+            case 1: return ISAL_DEF_LVL1_DEFAULT;
+            case 2: return ISAL_DEF_LVL2_DEFAULT;
+            default: break;
+            }
+            return ISAL_DEF_LVL3_DEFAULT;
+        } () );
+    /* Keep the level buffer between calls on the same worker thread. Reallocating and zeroing it per
+     * block is a visible part of the BGZF compression cost. */
+    thread_local std::vector<uint8_t> levelBuffer;
+    if ( levelBuffer.size() < levelBufferSize ) {
+        levelBuffer.resize( levelBufferSize );
+    }
+    stream.level = level;
+    stream.level_buf = levelBuffer.data();
+    stream.level_buf_size = levelBufferSize;
 
     stream.next_in = const_cast<uint8_t*>( reinterpret_cast<const uint8_t*>( toCompress.data() ) );
-    stream.avail_in = toCompress.size();
+    stream.avail_in = static_cast<uint32_t>( toCompress.size() );
     stream.next_out = const_cast<uint8_t*>( reinterpret_cast<const uint8_t*>( compressed.data() ) );
-    stream.avail_out = compressed.size();
+    stream.avail_out = static_cast<uint32_t>( compressed.size() );
     stream.gzip_flag = gzipFlag;
-    const auto result = isal_deflate_stateless( &stream );
+    const auto result = ::isal_deflate_stateless( &stream );
     if ( result != COMP_OK ) {
         throw std::runtime_error( "Compression failed with error code: " + std::to_string( result ) );
     }

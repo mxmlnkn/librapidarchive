@@ -58,16 +58,14 @@ template<typename ResultContainer = std::vector<uint8_t> >
 compressWithZlib( const VectorView<uint8_t> toCompress,
                   const CompressionStrategy compressionStrategy = CompressionStrategy::DEFAULT,
                   const VectorView<uint8_t> dictionary = {},
-                  const ContainerFormat     containerFormat = ContainerFormat::GZIP )
+                  const ContainerFormat     containerFormat = ContainerFormat::GZIP,
+                  const int                 compressionLevel = Z_DEFAULT_COMPRESSION )
 {
-    ResultContainer output;
-    output.reserve( toCompress.size() );
-
-    z_stream stream;
+    z_stream stream{};
     stream.zalloc = Z_NULL;
     stream.zfree = Z_NULL;
     stream.opaque = Z_NULL;
-    stream.avail_in = toCompress.size();
+    stream.avail_in = static_cast<uInt>( toCompress.size() );
     stream.next_in = const_cast<Bytef*>( reinterpret_cast<const Bytef*>( toCompress.data() ) );
     stream.avail_out = 0;
     stream.next_out = nullptr;
@@ -88,24 +86,37 @@ compressWithZlib( const VectorView<uint8_t> toCompress,
         break;
     }
 
-    deflateInit2( &stream, Z_DEFAULT_COMPRESSION, Z_DEFLATED,
-                  windowBits, /* memLevel */ 8, static_cast<int>( compressionStrategy ) );
+    const auto initResult = ::deflateInit2(
+        &stream, compressionLevel, Z_DEFLATED, windowBits, /* memLevel */ 8, static_cast<int>( compressionStrategy ) );
+    if ( initResult != Z_OK ) {
+        throw std::runtime_error( "deflateInit2 failed with error code " + std::to_string( initResult ) );
+    }
 
     if ( !dictionary.empty() ) {
-        deflateSetDictionary( &stream, const_cast<Bytef*>( reinterpret_cast<const Bytef*>( dictionary.data() ) ),
-                              dictionary.size() );
+        const auto dictionaryResult = ::deflateSetDictionary(
+            &stream, const_cast<Bytef*>( reinterpret_cast<const Bytef*>( dictionary.data() ) ),
+            static_cast<uInt>( dictionary.size() ) );
+        if ( dictionaryResult != Z_OK ) {
+            ::deflateEnd( &stream );
+            throw std::runtime_error( "deflateSetDictionary failed with error code "
+                                      + std::to_string( dictionaryResult ) );
+        }
     }
 
-    auto status = Z_OK;
-    constexpr auto CHUNK_SIZE = 1_Mi;
-    while ( status == Z_OK ) {
-        output.resize( output.size() + CHUNK_SIZE );
-        stream.next_out = reinterpret_cast<Bytef*>( output.data() + output.size() - CHUNK_SIZE );
-        stream.avail_out = CHUNK_SIZE;
-        status = ::deflate( &stream, Z_FINISH );
+    const auto bound = ::deflateBound( &stream, static_cast<uLong>( toCompress.size() ) );
+    ResultContainer output;
+    output.resize( bound );
+    stream.next_out = reinterpret_cast<Bytef*>( output.data() );
+    stream.avail_out = static_cast<uInt>( bound );
+    const auto deflateResult = ::deflate( &stream, Z_FINISH );
+    const auto endResult = ::deflateEnd( &stream );
+    if ( deflateResult != Z_STREAM_END ) {
+        throw std::runtime_error( "deflate did not finish with Z_STREAM_END but with error code "
+                                  + std::to_string( deflateResult ) );
     }
-
-    deflateEnd( &stream );
+    if ( endResult != Z_OK ) {
+        throw std::runtime_error( "deflateEnd failed with error code " + std::to_string( endResult ) );
+    }
 
     output.resize( stream.total_out );
     output.shrink_to_fit();

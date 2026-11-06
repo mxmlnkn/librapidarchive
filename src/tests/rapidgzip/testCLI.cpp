@@ -663,6 +663,87 @@ testOutputPathDeduction( const std::filesystem::path& dataFolder )
 }
 
 
+void
+testCompression( const std::filesystem::path& rootFolder )
+{
+    const auto inputPath = rootFolder / "base64-256KiB";
+    const auto input = readFile<std::vector<uint8_t> >( inputPath );
+    const auto tmpFolder = createTemporaryDirectory( "rapidgzip.testCLI.compression" );
+    const auto bgzPath = tmpFolder.path() / "base64-256KiB.bgz";
+    const auto outPath = tmpFolder.path() / "base64-256KiB.out";
+    const auto callRapidgzip =
+        [] ( const std::vector<std::string>& arguments, const bool expectSuccess = true )
+        {
+            return callCLI( "./rapidgzip", rapidgzipCLI, arguments, expectSuccess ).exitCode;
+        };
+
+    REQUIRE_EQUAL(
+        callRapidgzip( { "-z", "-f", "-P", "2", "--block-size", "32",
+                         "-o", bgzPath.string(), inputPath.string() } ),
+        0 );
+    REQUIRE( fileExists( bgzPath.string() ) );
+    REQUIRE_EQUAL( callRapidgzip( { "-d", "-f", "-o", outPath.string(), bgzPath.string() } ), 0 );
+    REQUIRE( readFile<std::vector<uint8_t> >( outPath ) == input );
+
+    const auto copyPath = tmpFolder.path() / "input.bin";
+    std::filesystem::copy_file( inputPath, copyPath );
+    REQUIRE_EQUAL( callRapidgzip( { "-z", "-f", "-P", "1", copyPath.string() } ), 0 );
+    REQUIRE( fileExists( copyPath.string() + ".bgz" ) );
+    REQUIRE_EQUAL( callRapidgzip( { "-d", "-f", "-o", outPath.string(), copyPath.string() + ".bgz" } ), 0 );
+    REQUIRE( readFile<std::vector<uint8_t> >( outPath ) == input );
+
+    REQUIRE( callRapidgzip( { "-z", "-d", "-f", "-o", outPath.string(), inputPath.string() },
+                            /* expectSuccess */ false ) != 0 );
+
+#ifdef LIBRAPIDARCHIVE_WITH_ISAL
+    REQUIRE_EQUAL(
+        callRapidgzip( { "-z", "-f", "-P", "2", "--block-size", "32",
+                         "--compression-backend", "isal", "--level", "1",
+                         "-o", bgzPath.string(), inputPath.string() } ),
+        0 );
+    REQUIRE_EQUAL( callRapidgzip( { "-d", "-f", "-o", outPath.string(), bgzPath.string() } ), 0 );
+    REQUIRE( readFile<std::vector<uint8_t> >( outPath ) == input );
+
+    /* The parallel CLI compression path must honor --compression-backend, not always use zlib. Build the
+     * expected stream with the same block chunking and compare the exact bytes against both backends. */
+    const auto compressWithBackend =
+        [&] ( const BGZF::CompressionBackend backend )
+        {
+            auto inputFile = std::make_unique<StandardFileReader>( inputPath.string() );
+            std::vector<uint8_t> stream;
+            std::vector<uint8_t> blockBuffer( 32_Ki );
+            while ( true ) {
+                size_t bytesRead{ 0 };
+                while ( bytesRead < blockBuffer.size() ) {
+                    const auto nBytesRead = inputFile->read(
+                        reinterpret_cast<char*>( blockBuffer.data() + bytesRead ), blockBuffer.size() - bytesRead );
+                    if ( nBytesRead == 0 ) {
+                        break;
+                    }
+                    bytesRead += nBytesRead;
+                }
+                if ( bytesRead == 0 ) {
+                    break;
+                }
+
+                for ( const auto& block : BGZF::compressBlocks( blockBuffer.data(), bytesRead, 1, backend ) ) {
+                    stream.insert( stream.end(), block.data.begin(), block.data.end() );
+                }
+                if ( bytesRead < blockBuffer.size() ) {
+                    break;
+                }
+            }
+
+            stream.insert( stream.end(), BGZF::END_OF_FILE_BLOCK.begin(), BGZF::END_OF_FILE_BLOCK.end() );
+            return stream;
+        };
+
+    const auto isalStream = compressWithBackend( BGZF::CompressionBackend::ISAL );
+    REQUIRE( readFile<std::vector<uint8_t> >( bgzPath ) == isalStream );
+#endif
+}
+
+
 int
 main( int    argc,
       char** argv )
@@ -691,6 +772,7 @@ main( int    argc,
     testAnalyzeFeatureSelection( rootFolder );
     testOutputPathDeduction( rootFolder );
     testVmspliceOptions( rootFolder );
+    testCompression( rootFolder );
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";
 

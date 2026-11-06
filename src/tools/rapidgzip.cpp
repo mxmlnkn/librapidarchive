@@ -2,9 +2,12 @@
 #include <climits>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
+#include <deque>
 #include <iostream>
 #include <exception>
 #include <functional>
+#include <future>
 #include <iterator>
 #include <memory>
 #include <optional>
@@ -22,7 +25,9 @@
 #include <core/FileRanges.hpp>
 #include <core/FileUtils.hpp>
 #include <core/Statistics.hpp>
+#include <core/ThreadPool.hpp>
 #include <rapidgzip/gzip/AnalyzeFeatures.hpp>
+#include <rapidgzip/gzip/BgzfCompressor.hpp>
 #include <rapidgzip/gzip/GzipAnalyzer.hpp>
 #include <rapidgzip/rapidgzip.hpp>
 
@@ -71,6 +76,10 @@ printRapidgzipHelp( const cxxopts::Options& options )
     << "\n"
     << "Decompress a file in parallel:\n"
     << "  rapidgzip -d -P 0 file.gz\n"
+    << "\n"
+    << "Compress a file to BGZF in parallel:\n"
+    << "  rapidgzip -z -P 0 file\n"
+    << "  rapidgzip -z -P 0 --block-size 32 -o file.bgz file\n"
     << "\n"
     << "List information about all gzip streams and deflate blocks:\n"
     << "  rapidgzip --analyze file.gz\n"
@@ -229,6 +238,100 @@ decompressParallel( RapidgzipArguments& args,
 }
 
 
+struct CompressionStatistics
+{
+    uint64_t uncompressedBytes{ 0 };
+    uint64_t compressedBytes{ 0 };
+};
+
+
+[[nodiscard]] CompressionStatistics
+compressBgzfParallel( FileReader&                    inputFile,
+                      const std::vector<int>&        outputFileDescriptors,
+                      const size_t                   blockSize,
+                      const int                      compressionLevel,
+                      const size_t                   parallelism,
+                      const BGZF::CompressionBackend backend )
+{
+    if ( blockSize == 0 || blockSize > BGZF::MAX_BLOCK_SIZE ) {
+        throw std::invalid_argument( "BGZF block size must be in the range 1..65536 bytes." );
+    }
+
+    ThreadPool pool( std::max<size_t>( 1, parallelism ) );
+    const auto maxInFlight = std::max<size_t>( 1, pool.capacity() * 2 );
+    std::deque<std::future<std::vector<BGZF::Block> > > pending;
+    CompressionStatistics statistics;
+
+    const auto writeData =
+        [&] ( const uint8_t* const data, const size_t size )
+        {
+            for ( const auto fileDescriptor : outputFileDescriptors ) {
+                if ( fileDescriptor == -1 ) {
+                    continue;
+                }
+                const auto errorCode = writeAllToFd( fileDescriptor, data, size );
+                if ( errorCode == EPIPE ) {
+                    throw BrokenPipeException();
+                }
+                if ( errorCode != 0 ) {
+                    throw std::runtime_error(
+                              "Failed to write compressed data because of: " + std::string( strerror( errorCode ) )
+                        + " (" + std::to_string( errorCode ) + ")" );
+                }
+            }
+            statistics.compressedBytes += size;
+        };
+
+    const auto writePending =
+        [&] ( auto& future ) {
+            for ( const auto& block : future.get() ) {
+                writeData( block.data.data(), block.data.size() );
+            }
+        };
+
+    std::vector<uint8_t> block( blockSize );
+    while ( true ) {
+        size_t bytesRead{ 0 };
+        while ( bytesRead < block.size() ) {
+            const auto nBytesRead = inputFile.read(
+                reinterpret_cast<char*>( block.data() + bytesRead ), block.size() - bytesRead );
+            if ( nBytesRead == 0 ) {
+                break;
+            }
+            bytesRead += nBytesRead;
+        }
+        if ( bytesRead == 0 ) {
+            break;
+        }
+
+        statistics.uncompressedBytes += bytesRead;
+        std::vector<uint8_t> data( block.begin(), block.begin() + bytesRead );
+        pending.emplace_back(
+            pool.submit(
+                [data = std::move( data ), compressionLevel, backend] () {
+                    return BGZF::compressBlocks( data.data(), data.size(), compressionLevel, backend );
+                } ) );
+
+        while ( pending.size() > maxInFlight ) {
+            writePending( pending.front() );
+            pending.pop_front();
+        }
+
+        if ( bytesRead < block.size() ) {
+            break;
+        }
+    }
+
+    while ( !pending.empty() ) {
+        writePending( pending.front() );
+        pending.pop_front();
+    }
+
+    writeData( BGZF::END_OF_FILE_BLOCK.data(), BGZF::END_OF_FILE_BLOCK.size() );
+    return statistics;
+}
+
+
 int
 rapidgzipCLI( int                  argc,
               char const * const * argv )
@@ -240,9 +343,20 @@ rapidgzipCLI( int                  argc,
      * @note For some reason implicit values do not mix very well with positional parameters!
      *       Parameters given to arguments with implicit values will be matched by the positional argument instead!
      */
-    cxxopts::Options options( "rapidgzip",
-                              "A gzip decompressor tool based on the rapidgzip backend from ratarmount" );
+    cxxopts::Options options(
+        "rapidgzip",
+        "A parallel gzip/BGZF decompressor and BGZF compressor based on the rapidgzip backend from ratarmount" );
     addCommonFileOptions( options, ".gz", /* countLinesShort */ "l" );
+
+    options.add_options( "Compression" )
+    ( "z,compress", "Compress to BGZF (blocked gzip). The output can be decompressed in parallel by rapidgzip. "
+                    "The default output is '<input>.bgz'." )
+    ( "block-size", "Uncompressed BGZF block size in KiB, 1..64. Larger blocks compress better but may be split.",
+      cxxopts::value<unsigned int>()->default_value( "64" ) )
+    ( "compression-backend", "BGZF payload compressor: zlib or isal (when built with ISA-L).",
+      cxxopts::value<std::string>()->default_value( "zlib" ) )
+    ( "level", "Deflate compression level. zlib: 0..9 or -1; ISA-L: 0..3, with -1 meaning 1.",
+      cxxopts::value<int>()->default_value( "-1" ) );
 
     options.add_options( "Advanced" )
     ( "chunk-size", "The chunk size decoded by the parallel workers in KiB.",
@@ -331,6 +445,10 @@ rapidgzipCLI( int                  argc,
 
     /* Specialized input-only actions such as --analyze do not need any output or index parsing. */
     const auto analyze = ( parsedArgs.count( "analyze" ) > 0 ) || ( parsedArgs.count( "analyze-features" ) > 0 );
+    if ( ( parsedArgs.count( "compress" ) > 0 ) && ( analyze || ( parsedArgs.count( "export-index" ) > 0 ) ) ) {
+        std::cerr << "Compression cannot be combined with analyze or index options.\n";
+        return 1;
+    }
     if ( analyze ) {
         if ( parsedArgs.count( "analyze-features" ) > 0 ) {
             args.analyzeFeatures = deflate::parseAnalyzeFeatures( parsedArgs["analyze-features"].as<std::string>() );
@@ -357,7 +475,48 @@ rapidgzipCLI( int                  argc,
         }
     }
 
+    /* Validate compression options before parseArguments creates any output file. */
+    auto blockSizeKiB = 64U;
+    auto compressionLevel = -1;
+    auto compressionBackend = BGZF::CompressionBackend::ZLIB;
+    std::string compressionBackendName;
+    if ( parsedArgs.count( "compress" ) > 0 ) {
+        blockSizeKiB = parsedArgs["block-size"].as<unsigned int>();
+        if ( ( blockSizeKiB == 0 ) || ( blockSizeKiB > 64 ) ) {
+            std::cerr << "BGZF block size must be in the range 1..64 KiB!\n";
+            return 1;
+        }
+
+        compressionLevel = parsedArgs["level"].as<int>();
+        compressionBackendName = parsedArgs["compression-backend"].as<std::string>();
+        if ( compressionBackendName == "zlib" ) {
+            compressionBackend = BGZF::CompressionBackend::ZLIB;
+            if ( ( compressionLevel < -1 ) || ( compressionLevel > 9 ) ) {
+                std::cerr << "zlib compression level must be -1 or in the range 0..9!\n";
+                return 1;
+            }
+        } else if ( compressionBackendName == "isal" ) {
+        #ifdef LIBRAPIDARCHIVE_WITH_ISAL
+            compressionBackend = BGZF::CompressionBackend::ISAL;
+            if ( ( compressionLevel < -1 ) || ( compressionLevel > 3 ) ) {
+                std::cerr << "ISA-L compression level must be -1 or in the range 0..3!\n";
+                return 1;
+            }
+            if ( compressionLevel < 0 ) {
+                compressionLevel = 1;
+            }
+        #else
+            std::cerr << "This build does not have ISA-L compression support enabled!\n";
+            return 1;
+        #endif
+        } else {
+            std::cerr << "Unknown compression backend '" << compressionBackendName << "'. Use 'zlib' or 'isal'.\n";
+            return 1;
+        }
+    }
+
     ArgumentsOptions argumentsOptions;
+    argumentsOptions.compressionSuffix = ".bgz";
     argumentsOptions.decompressionSuffixes = { ".bgzf", ".bgz", ".gzip", ".gz", ".zlib", ".deflate", ".bzip2", ".bz2" };
     argumentsOptions.indexSaveToStderrWhenStdoutFile = true;
 
@@ -421,7 +580,7 @@ rapidgzipCLI( int                  argc,
 
     /* Check that there is at least one actionable request. */
 
-    if ( !args.decompress && !args.countBytes && !args.countLines && !args.indexSaveFile ) {
+    if ( !args.compress && !args.decompress && !args.countBytes && !args.countLines && !args.indexSaveFile ) {
         std::cerr << "No suitable arguments were given. Please refer to the help!\n\n";
         printRapidgzipHelp( options );
         return 1;
@@ -448,6 +607,64 @@ rapidgzipCLI( int                  argc,
         stdoutSpliceVault = stdoutSpliceVaultOwner.get();
     }
 #endif
+
+    if ( args.compress ) {
+        if ( args.verbose ) {
+            std::cerr << "Compress " << ( args.inputFilePath.empty() ? "<stdin>" : args.inputFilePath.c_str() )
+                      << " -> ";
+            if ( args.stdoutFile ) {
+                std::cerr << "<stdout>";
+                if ( args.outputFile ) {
+                    std::cerr << ", ";
+                }
+            }
+            if ( args.outputFile ) {
+                std::cerr << args.outputFilePath;
+            }
+            std::cerr << " with " << args.decoderParallelism << " worker(s), "
+                      << blockSizeKiB << " KiB blocks, " << compressionBackendName << " level " << compressionLevel
+                      << "\n";
+        }
+
+        std::vector<int> outputFileDescriptors;
+        if ( stdoutFileDescriptor != -1 ) {
+            outputFileDescriptors.push_back( stdoutFileDescriptor );
+        }
+        if ( outputFileDescriptor != -1 ) {
+            outputFileDescriptors.push_back( outputFileDescriptor );
+        }
+        deduplicateFileDescriptors( outputFileDescriptors );
+
+        try {
+            const auto tCompressionStart = now();
+            const auto statistics = compressBgzfParallel(
+                *args.inputFile, outputFileDescriptors, size_t( blockSizeKiB ) * 1_Ki,
+                compressionLevel, args.decoderParallelism, compressionBackend );
+            const auto compressionDuration = duration( tCompressionStart );
+
+            if ( args.outputFile ) {
+                args.outputFile->truncate( statistics.compressedBytes );
+            }
+
+            if ( args.verbose ) {
+                std::cerr << "Compressed " << statistics.uncompressedBytes << " B to "
+                          << statistics.compressedBytes << " B in " << compressionDuration << " s -> "
+                          << static_cast<double>( statistics.uncompressedBytes ) / 1e6 / compressionDuration
+                          << " MB/s input, ratio "
+                          << ( statistics.uncompressedBytes > 0
+                               ? static_cast<double>( statistics.compressedBytes ) / statistics.uncompressedBytes
+                               : 0.0 )
+                          << "\n";
+            }
+        } catch ( const BrokenPipeException& ) {
+            return 128 + /* SIGPIPE */ 13;
+        } catch ( const std::exception& exception ) {
+            std::cerr << "Compression failed: " << exception.what() << "\n";
+            return 1;
+        }
+
+        return 0;
+    }
 
     if ( args.decompress && !args.test && args.verbose ) {
         std::cerr << "Decompress " << ( args.inputFilePath.empty() ? "<stdin>" : args.inputFilePath.c_str() ) << " -> ";

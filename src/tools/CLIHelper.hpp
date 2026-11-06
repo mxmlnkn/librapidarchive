@@ -118,9 +118,9 @@ addCommonFileOptions( cxxopts::Options&      options,
     ( "i,input", "Input file. If none is given, data is read from standard input.",
       cxxopts::value<std::string>() )
     ( "o,output",
-      "Output file. If none is given, use the input file name with '" + std::string( inputSuffix )
-      + "' stripped or '<input file>.out'. If no input is read from standard input and not output file "
-        "is given, then will write to standard output.",
+      "Output file. If none is given, decompression uses the input file name with '" + std::string( inputSuffix )
+      + "' stripped or '<input file>.out'; compression appends the tool's compression suffix. If no input is "
+        "read from standard input and no output file is given, then will write to standard output.",
       cxxopts::value<std::string>() )
     ( "k,keep", "Keep (do not delete) input file. Only for compatibility. "
                 "This tool will not delete anything automatically!" );
@@ -322,8 +322,8 @@ parseCommonArguments( Arguments& args, const cxxopts::ParseResult& parsedArgs )
     args.writeToStdOut =
         ( parsedArgs.count( "stdout" ) > 0 )
         || ( ( parsedArgs.count( "output" ) > 0 ) && ( parsedArgs["output"].as<std::string>() == "-" ) );
-    /* count() is safe for tools that do not register --compress, so the shared conflict checks can already
-     * run before rapidgzip gains compression support. */
+    /* count() is safe for tools that do not register --compress, so the shared parser can validate the
+     * compression combinations for all tools. */
     args.compress = parsedArgs.count( "compress" ) > 0;
     args.decompress = parsedArgs.count( "decompress" ) > 0;
 

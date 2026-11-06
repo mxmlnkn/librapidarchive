@@ -6,11 +6,13 @@ Usage:
   -c, --stdout                  Output to standard output. This is the
                                 default, when reading from standard input.
   -f, --force                   Force overwriting existing output files.
-  -o, --output arg              Output file. If none is given, use the
-                                input file name with '.bz2' stripped or
-                                '<input file>.out'. If no input is read
-                                from standard input and not output file is
-                                given, then will write to standard output.
+  -o, --output arg              Output file. If none is given,
+                                decompression uses the input file name with
+                                '.bz2' stripped or '<input file>.out';
+                                compression appends the tool's compression
+                                suffix. If no input is read from standard
+                                input and no output file is given, then
+                                will write to standard output.
   -k, --keep                    Keep (do not delete) input file. Only for
                                 compatibility. This tool will not delete
                                 anything automatically!
