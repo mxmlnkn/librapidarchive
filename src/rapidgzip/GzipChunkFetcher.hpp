@@ -758,7 +758,9 @@ private:
             sharedWindow = std::make_shared<WindowMap::Window>();
         }
 
-        return decodeBlock(
+        const auto expectedDecodedSize = blockInfo ? blockInfo->decodedSizeInBytes : std::optional<size_t>{};
+        const auto hasInitialWindow = static_cast<bool>( sharedWindow );
+        auto result = decodeBlock(
             m_sharedFileReader->clone(),
             blockOffset,
             /* untilOffset */
@@ -766,11 +768,35 @@ private:
               ? blockInfo->encodedOffsetInBits + blockInfo->encodedSizeInBits
               : nextBlockOffset ),
             std::move( sharedWindow ),
-            /* decodedSize */ blockInfo ? blockInfo->decodedSizeInBytes : std::optional<size_t>{},
+            expectedDecodedSize,
             m_cancelThreads,
             chunkDataConfiguration,
             /* untilOffsetIsExact */ blockInfo.has_value()
             || ( m_isBgzfFile && ( nextBlockOffset != std::numeric_limits<uint64_t>::max() ) ) );
+
+        /* The wrapper path validates the decoded size, but without an initial window decoding starts at a
+         * stream or member boundary and goes through the rapidgzip decoder instead. Imported BGZF indexes
+         * have no windows for their first checkpoint, so validate that case here as well. A preemptive stop
+         * is only legitimate when the input did not end there. */
+        const auto fileSize = m_sharedFileReader->size();
+        const auto fileSizeInBits = fileSize
+                                    ? std::optional<uint64_t>( static_cast<uint64_t>( *fileSize ) * BYTE_SIZE )
+                                    : std::nullopt;
+        const auto stoppedBeforeEof = !fileSizeInBits
+                                      || ( result.encodedEndOffsetInBits < *fileSizeInBits );
+        if ( expectedDecodedSize && !hasInitialWindow
+             && ( result.decodedSizeInBytes > *expectedDecodedSize
+                  || ( !( result.stoppedPreemptively && stoppedBeforeEof )
+                       && ( result.decodedSizeInBytes != *expectedDecodedSize ) ) ) ) {
+            std::stringstream message;
+            message << "Decoded chunk size does not match the requested decoded size!\n"
+                    << "  Block offset          : " << formatBits( blockOffset ) << "\n"
+                    << "  Decoded size          : " << result.decodedSizeInBytes << " B\n"
+                    << "  Expected decoded size : " << *expectedDecodedSize << " B\n";
+            throw std::runtime_error( std::move( message ).str() );
+        }
+
+        return result;
     }
 
 public:

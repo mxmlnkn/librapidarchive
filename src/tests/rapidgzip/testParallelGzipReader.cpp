@@ -25,6 +25,7 @@
 #include <rapidgzip/gzip/crc32.hpp>
 #include <rapidgzip/gzip/format.hpp>
 #include <rapidgzip/gzip/zlib.hpp>
+#include <rapidgzip/IndexFileFormat.hpp>
 #include <rapidgzip/ParallelGzipReader.hpp>
 #include <rapidgzip/rapidgzip.hpp>
 
@@ -1829,6 +1830,37 @@ testImportedIndexRequiresFirstCheckpoint( const std::filesystem::path& rootFolde
 }
 
 
+void
+testImportedFirstCheckpointDecodedSizeIsValidated( const std::filesystem::path& rootFolder )
+{
+    const auto compressed = readFile<std::vector<uint8_t> >( rootFolder / "base64-256KiB.bgz" );
+    auto index = readGzipIndex(
+        std::make_unique<StandardFileReader>( ( rootFolder / "base64-256KiB.bgz.gzi" ).string() ),
+        std::make_unique<StandardFileReader>( ( rootFolder / "base64-256KiB.bgz" ).string() ) );
+    REQUIRE( index.checkpoints.size() >= 3 );
+
+    /* BGZF indexes do not store windows, so the first chunk is decoded starting at the member boundary
+     * without an initial window. Claim a decoded size that does not match the actual first BGZF block. */
+    index.checkpoints[1].uncompressedOffsetInBytes += 1;
+
+    /* A chunk size smaller than the BGZF block spacing keeps all imported checkpoints. */
+    ParallelGzipReader reader( std::make_unique<BufferViewFileReader>( compressed ), 1, 8_Ki );
+    reader.setBlockOffsets( index );
+
+    bool threw{ false };
+    std::string message;
+    std::vector<char> buffer( 4_Ki );
+    try {
+        while ( reader.read( buffer.data(), buffer.size() ) > 0 ) {}
+    } catch ( const std::exception& exception ) {
+        threw = true;
+        message = exception.what();
+    }
+    REQUIRE( threw );
+    REQUIRE( message.find( "Decoded chunk size" ) != std::string::npos );
+}
+
+
 int
 main( int    argc,
       char** argv )
@@ -1916,6 +1948,7 @@ main( int    argc,
     }
 
     testBgzfWithUnknownFileSize( rootFolder );
+    testImportedFirstCheckpointDecodedSizeIsValidated( rootFolder );
     testImportedIndexRequiresFirstCheckpoint( rootFolder );
 
     for ( const auto* const indexSuffix : { ".index", ".gztool.index", ".gztool.with-lines.index" } ) {
