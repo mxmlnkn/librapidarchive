@@ -779,9 +779,8 @@ private:
          * have no windows for their first checkpoint, so validate that case here as well. A preemptive stop
          * is only legitimate when the input did not end there. */
         const auto fileSize = m_sharedFileReader->size();
-        const auto fileSizeInBits = fileSize
-                                    ? std::optional<uint64_t>( static_cast<uint64_t>( *fileSize ) * BYTE_SIZE )
-                                    : std::nullopt;
+        const auto fileSizeInBits = optional::transform(
+            fileSize, [] ( const uintmax_t size ) { return static_cast<uint64_t>( size ) * BYTE_SIZE; } );
         const auto stoppedBeforeEof = !fileSizeInBits
                                       || ( result.encodedEndOffsetInBits < *fileSizeInBits );
         if ( expectedDecodedSize && !hasInitialWindow

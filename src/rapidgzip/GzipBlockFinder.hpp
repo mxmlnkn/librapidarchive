@@ -40,12 +40,11 @@ public:
 public:
     explicit
     GzipBlockFinder( UniqueFileReader fileReader,
-                     size_t           spacing ) :
+                     uint64_t         spacing ) :
         m_file( std::move( fileReader ) ),
-        m_fileSizeInBits( m_file->size()
-                          ? std::make_optional( *m_file->size() * CHAR_BIT )
-                          : std::nullopt ),
-        m_spacingInBits( spacing * CHAR_BIT )
+        m_fileSizeInBits( optional::transform( m_file ? m_file->size() : std::nullopt,
+                                              [] ( auto size ) { return size * BYTE_SIZE; } ) ),
+        m_spacingInBits( spacing * BYTE_SIZE )
     {
         if ( m_spacingInBits < 32_Ki ) {
             /* Well, actually, it could make sense because this is about the spacing in the compressed data but
@@ -196,6 +195,8 @@ public:
     void
     setBlockOffsets( const std::vector<uint64_t>& blockOffsets )
     {
+        /* An empty list is valid for an empty archive. get() returns FAILURE and find() throws a clear
+         * out_of_range, so no caller dereferences the empty vector. */
         /* Replace all state under the same lock that get(), find(), and size() use. Calling finalize() here
          * would take the non-recursive mutex a second time. */
         const std::scoped_lock lock( m_mutex );

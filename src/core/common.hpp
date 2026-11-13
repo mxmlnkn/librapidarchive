@@ -14,6 +14,7 @@
 #include <iostream>
 #include <memory>
 #include <numeric>
+#include <optional>
 #include <ostream>
 #include <sstream>
 #include <string>
@@ -551,6 +552,60 @@ testFlags( const uint64_t value,
 {
     return ( value & flags ) != 0;
 }
+
+
+/* C++23-style monadic std::optional helpers. They keep the short-circuiting behavior of the member
+ * functions while the project still targets C++17. */
+namespace optional
+{
+/* transform maps a contained value and wraps the result in an optional again. and_then is the monadic
+ * bind: its callable must itself return an optional, so an empty input stays empty. Use transform for a
+ * plain mapping such as converting a size into bits. */
+template<typename T, typename Function>
+[[nodiscard]] constexpr auto
+transform( const std::optional<T>& value,
+           Function&&              function ) -> std::optional<std::invoke_result_t<Function, const T&>>
+{
+    if ( !value ) {
+        return std::nullopt;
+    }
+    return std::invoke( std::forward<Function>( function ), *value );
+}
+
+
+template<typename T>
+struct IsOptional : std::false_type {};
+
+template<typename T>
+struct IsOptional<std::optional<T>> : std::true_type {};
+
+
+template<typename T, typename Function>
+[[nodiscard]] constexpr auto
+and_then( const std::optional<T>& value,
+          Function&&              function ) -> std::decay_t<std::invoke_result_t<Function, const T&>>
+{
+    using Result = std::decay_t<std::invoke_result_t<Function, const T&>>;
+    static_assert( IsOptional<Result>::value,
+                   "optional::and_then requires a callable returning std::optional; use transform instead" );
+    if ( !value ) {
+        return Result{};
+    }
+    return std::invoke( std::forward<Function>( function ), *value );
+}
+
+
+template<typename T, typename Function>
+[[nodiscard]] constexpr std::optional<T>
+or_else( const std::optional<T>& value,
+         Function&&              function )
+{
+    if ( value ) {
+        return std::move( value );
+    }
+    return std::invoke( std::forward<Function>( function ) );
+}
+}  // namespace optional
 
 
 // NOLINTBEGIN(cppcoreguidelines-macro-usage)

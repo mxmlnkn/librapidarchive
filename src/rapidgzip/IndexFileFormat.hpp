@@ -300,10 +300,12 @@ readGzipIndex( UniqueFileReader         indexFile,
     /* We need a seekable archive to add the very first and very last offset pairs.
      * If the archive is not seekable, loading the index makes not much sense anyways.
      * If it is still needed, then use a better index file format instead of BGZI. */
-    if ( !archiveFile || !archiveFile->size().has_value() ) {
-        throw std::invalid_argument( "Cannot import bgzip index without knowing the archive size!" );
-    }
-    const auto archiveSize = archiveFile->size();
+    const auto archiveSize = optional::or_else(
+        archiveFile ? archiveFile->size() : std::nullopt,
+        [] () -> std::optional<uintmax_t> {
+            throw std::invalid_argument( "Cannot import bgzip index without knowing the archive size!" );
+            return std::nullopt;
+        } );
 
     /**
      * Try to interpret it as BGZF index, which is simply a list of 64-bit values stored in little endian:
@@ -677,7 +679,14 @@ writeGzipIndex( const GzipIndex&                                              in
         std::adjacent_difference( uncompressedOffsets.begin(), uncompressedOffsets.end(), uncompressedOffsets.begin() );
         const auto minSpacing = std::accumulate( uncompressedOffsets.begin() + 1, uncompressedOffsets.end(),
                                                  uint64_t( 0 ), [] ( auto a, auto b ) { return std::min( a, b ); } );
+        if ( minSpacing > std::numeric_limits<uint32_t>::max() ) {
+            throw std::invalid_argument( "Checkpoint spacing does not fit into the index format!" );
+        }
         checkpointSpacing = std::max( windowSizeInBytes, static_cast<uint32_t>( minSpacing ) );
+    }
+
+    if ( checkpoints.size() > std::numeric_limits<uint32_t>::max() ) {
+        throw std::invalid_argument( "Too many checkpoints for the index format!" );
     }
 
     writeValue( static_cast<uint64_t>( index.compressedSizeInBytes ) );
@@ -875,10 +884,10 @@ readGzipIndex( UniqueFileReader            indexFile,
         auto& checkpoint = index.checkpoints.emplace_back();
 
         checkpoint.uncompressedOffsetInBytes = readBigEndianValue<uint64_t>( indexFile.get() );
-
         /* First load only compressed offset rounded down in bytes, the bits are loaded down below! */
         checkpoint.compressedOffsetInBits = readBigEndianValue<uint64_t>( indexFile.get() );
-        if ( checkpoint.compressedOffsetInBits > index.compressedSizeInBytes ) {
+        if ( ( checkpoint.compressedOffsetInBits > index.compressedSizeInBytes )
+             || ( checkpoint.compressedOffsetInBits > std::numeric_limits<uint64_t>::max() / 8U ) ) {
             throw std::invalid_argument( "Checkpoint compressed offset is after the file end!" );
         }
         checkpoint.compressedOffsetInBits *= 8;
