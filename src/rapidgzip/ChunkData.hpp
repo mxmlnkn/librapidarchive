@@ -208,7 +208,9 @@ public:
             return *configuration.windowCompressionType;
         }
         /* Only bother with overhead-introducing compression for large chunk compression ratios. */
-        return configuration.windowSparsity || ( decodedSizeInBytes * 8 > 2 * encodedSizeInBits )
+        return configuration.windowSparsity
+               || ( static_cast<uint64_t>( decodedSizeInBytes ) * 8U
+                    > static_cast<uint64_t>( encodedSizeInBits ) * 2U )
                ? CompressionType::ZLIB
                : CompressionType::NONE;
     }
