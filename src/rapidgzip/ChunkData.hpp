@@ -388,8 +388,13 @@ public:
                         << "[Info]    Used window symbols empty : " << subchunk.usedWindowSymbols.empty() << "\n"
                         << "[Info]    Has newline count : " << subchunk.newlineCount.has_value() << "\n";
                 if ( configuration.newlineCharacter.has_value() ) {
-                    message << "[Info]    Newline character : " << static_cast<int>( subchunk.newlineCount.value() )
-                            << "\n";
+                    message << "[Info]    Newline character : ";
+                    if ( subchunk.newlineCount ) {
+                        message << static_cast<int>( *subchunk.newlineCount );
+                    } else {
+                        message << "none";
+                    }
+                    message << "\n";
                 }
             }
         #ifdef RAPIDGZIP_FATAL_PERFORMANCE_WARNINGS
