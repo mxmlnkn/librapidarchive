@@ -1861,6 +1861,25 @@ testImportedFirstCheckpointDecodedSizeIsValidated( const std::filesystem::path& 
 }
 
 
+void
+testEmptyGzipIndexReimport( const std::filesystem::path& rootFolder )
+{
+    /* An empty gzip archive produces no confirmed block offsets. Re-importing its own index must not
+     * dereference the empty offset list and must still report an empty stream. */
+    const auto compressed = readFile<std::vector<uint8_t> >( rootFolder / "empty.gz" );
+
+    ParallelGzipReader original( std::make_unique<BufferViewFileReader>( compressed ), /* parallelization */ 2 );
+    const auto index = original.gzipIndex();
+
+    ParallelGzipReader reimported( std::make_unique<BufferViewFileReader>( compressed ), /* parallelization */ 2 );
+    reimported.setBlockOffsets( index );
+
+    std::vector<char> buffer( 16 );
+    REQUIRE_EQUAL( reimported.read( buffer.data(), buffer.size() ), 0U );
+    REQUIRE( reimported.eof() );
+}
+
+
 int
 main( int    argc,
       char** argv )
@@ -1949,6 +1968,7 @@ main( int    argc,
 
     testBgzfWithUnknownFileSize( rootFolder );
     testImportedFirstCheckpointDecodedSizeIsValidated( rootFolder );
+    testEmptyGzipIndexReimport( rootFolder );
     testImportedIndexRequiresFirstCheckpoint( rootFolder );
 
     for ( const auto* const indexSuffix : { ".index", ".gztool.index", ".gztool.with-lines.index" } ) {

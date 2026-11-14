@@ -181,6 +181,40 @@ testGztoolCheckpointAtDecodedEnd()
 
 
 void
+testGztoolRoundTripOfConcatenatedStreams( const std::filesystem::path& rootFolder )
+{
+    for ( const auto& name : {
+        "empty.gz",
+        "1B-trailing-empty.gz",
+        "empty-leading-1B.gz",
+        "empty-empty.gz",
+        "empty-empty-leading-1B.gz",
+        "1B-trailing-empty-empty.gz",
+        "empty-leading-1B-trailing-empty-empty.gz" } )
+    {
+        const auto compressed = readFile<std::vector<uint8_t> >( rootFolder / name );
+        ParallelGzipReader reader( std::make_unique<BufferViewFileReader>( compressed ) );
+        const auto index = reader.gzipIndex();
+
+        std::vector<char> indexData;
+        gztool::writeGzipIndex(
+            index,
+            [&indexData] ( const void* buffer, size_t size )
+            {
+                const auto* const bytes = reinterpret_cast<const char*>( buffer );
+                indexData.insert( indexData.end(), bytes, bytes + size );
+            } );
+
+        const auto reread = readGzipIndex(
+            std::make_unique<BufferViewFileReader>( indexData ),
+            std::make_unique<BufferViewFileReader>( compressed ) );
+        REQUIRE_EQUAL( reread.compressedSizeInBytes, index.compressedSizeInBytes );
+        REQUIRE_EQUAL( reread.uncompressedSizeInBytes, index.uncompressedSizeInBytes );
+    }
+}
+
+
+void
 testMalformedIndexSizes( const std::filesystem::path& rootFolder )
 {
     const auto compressedPath = rootFolder / "base64-256KiB.gz";
@@ -396,6 +430,7 @@ main( int    argc,
                    0, 4U );
 
     testGztoolCheckpointAtDecodedEnd();
+    testGztoolRoundTripOfConcatenatedStreams( rootFolder );
     testMalformedIndexSizes( rootFolder );
     testCraftedIndexedGzipIndexes();
 

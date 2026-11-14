@@ -28,6 +28,15 @@ function allgzip()
 
 touch empty && allgzip empty
 fname='1B'; printf 'A' > "$fname" && allgzip "$fname"
+
+# Concatenated gzip streams with leading and trailing empty streams. Tests the gztool index writer's
+# treatment of checkpoints at the decoded end.
+cat 1B.gz empty.gz > 1B-trailing-empty.gz
+cat empty.gz 1B.gz > empty-leading-1B.gz
+cat empty.gz empty.gz > empty-empty.gz
+cat empty.gz empty.gz 1B.gz > empty-empty-leading-1B.gz
+cat 1B.gz empty.gz empty.gz > 1B-trailing-empty-empty.gz
+cat empty.gz 1B.gz empty.gz empty.gz > empty-leading-1B-trailing-empty-empty.gz
 fname='32A-fixed-Huffman'; printf 's' '' | tr ' ' 'A' > "$fname" && allgzip "$fname"
 
 # TODO: This file leads to read errors when opening the pgz version with rapidgzip!
