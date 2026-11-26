@@ -437,7 +437,11 @@ public:
          * Implementing compressedType would be another beast because we would have to parse the block type ourselves
          * as there seems to be no API. Should be doable though, especially as we need to store the bit offset anyway.
          */
-        if ( initialWindow ) {
+        /* ISA-L and zlib cannot emit markers, so only the custom decoder may be used before the window is
+         * resolved. AUTOMATIC and ISAL switch to ISA-L as soon as that is safe. */
+        const auto backend = chunkDataConfiguration.inflateBackend;
+        const auto isalAllowed = ( backend == InflateBackend::AUTOMATIC ) || ( backend == InflateBackend::ISAL );
+        if ( initialWindow && isalAllowed ) {
             return finishDecodeChunkWithInexactOffset<IsalInflateWrapper>(
                 bitReader, untilOffset, *initialWindow, maxDecompressedChunkSize,
                 std::move( result ), std::move( subchunks ) );
@@ -499,9 +503,11 @@ public:
                 }
 
             #ifdef LIBRAPIDARCHIVE_WITH_ISAL
-                return finishDecodeChunkWithInexactOffset<IsalInflateWrapper>(
-                    bitReader, untilOffset, /* initialWindow */ {}, maxDecompressedChunkSize, std::move( result ),
-                    std::move( subchunks ) );
+                if ( isalAllowed ) {
+                    return finishDecodeChunkWithInexactOffset<IsalInflateWrapper>(
+                        bitReader, untilOffset, /* initialWindow */ {}, maxDecompressedChunkSize, std::move( result ),
+                        std::move( subchunks ) );
+                }
             #endif
 
                 didReadHeader = true;
@@ -518,7 +524,7 @@ public:
             }
 
         #ifdef LIBRAPIDARCHIVE_WITH_ISAL
-            if ( cleanDataCount >= deflate::MAX_WINDOW_SIZE ) {
+            if ( isalAllowed && ( cleanDataCount >= deflate::MAX_WINDOW_SIZE ) ) {
                 return finishDecodeChunkWithInexactOffset<IsalInflateWrapper>(
                     bitReader, untilOffset, result.getLastWindow( {} ), maxDecompressedChunkSize, std::move( result ),
                     std::move( subchunks ) );
@@ -659,6 +665,43 @@ public:
     }
 
 
+    template<typename InflateWrapper>
+    [[nodiscard]] static ChunkData
+    decodeChunkWithExactOffset( UniqueFileReader &&                        sharedFileReader,
+                                uint64_t                             const blockOffset,
+                                uint64_t                             const untilOffset,
+                                typename ChunkData::SharedWindow     const initialWindow,
+                                std::optional<size_t>                const decodedSize,
+                                ChunkConfiguration                  const& chunkDataConfiguration )
+    {
+        const auto fileSize = sharedFileReader->size();
+        const auto window = initialWindow->decompress();
+        auto result = decodeChunkWithInflateWrapper<InflateWrapper>(
+            std::move( sharedFileReader ),
+            blockOffset,
+            fileSize
+            ? static_cast<uint64_t>( std::min<uintmax_t>( untilOffset, *fileSize * BYTE_SIZE ) )
+            : untilOffset,
+            *window,
+            decodedSize,
+            chunkDataConfiguration );
+
+        if ( decodedSize && ( result.decodedSizeInBytes != *decodedSize ) ) {
+            std::stringstream message;
+            message << "Decoded chunk size does not match the requested decoded size!\n"
+                    << "  Block offset          : " << blockOffset << " b\n"
+                    << "  Until offset          : " << untilOffset << " b\n"
+                    << "  Encoded size          : " << ( untilOffset - blockOffset ) << " b\n"
+                    << "  Actual encoded size   : " << result.encodedSizeInBits << " b\n"
+                    << "  Decoded size          : " << result.decodedSizeInBytes << " B\n"
+                    << "  Expected decoded size : " << *decodedSize << " B\n"
+                    << "  Initial Window        : " << std::to_string( window->size() ) << "\n";
+            throw std::runtime_error( std::move( message ).str() );
+        }
+
+        return result;
+    }
+
     [[nodiscard]] static ChunkData
     decodeChunk( UniqueFileReader &&                      sharedFileReader,
                  uint64_t                           const blockOffset,
@@ -669,40 +712,35 @@ public:
                  ChunkConfiguration                const& chunkDataConfiguration,
                  bool                               const untilOffsetIsExact = false )
     {
-        if ( initialWindow && untilOffsetIsExact ) {
-        #ifdef LIBRAPIDARCHIVE_WITH_ISAL
-            using InflateWrapper = IsalInflateWrapper;
-        #else
-            using InflateWrapper = ZlibInflateWrapper;
-        #endif
-
-            const auto fileSize = sharedFileReader->size();
-            const auto window = initialWindow->decompress();
-            auto result = decodeChunkWithInflateWrapper<InflateWrapper>(
-                std::move( sharedFileReader ),
-                blockOffset,
-                fileSize
-                ? static_cast<uint64_t>( std::min<uintmax_t>( untilOffset, *fileSize * BYTE_SIZE ) )
-                : untilOffset,
-                *window,
-                decodedSize,
-                chunkDataConfiguration );
-
-            if ( decodedSize && ( result.decodedSizeInBytes != *decodedSize ) ) {
-                std::stringstream message;
-                message << "Decoded chunk size does not match the requested decoded size!\n"
-                        << "  Block offset          : " << blockOffset << " b\n"
-                        << "  Until offset          : " << untilOffset << " b\n"
-                        << "  Encoded size          : " << ( untilOffset - blockOffset ) << " b\n"
-                        << "  Actual encoded size   : " << result.encodedSizeInBits << " b\n"
-                        << "  Decoded size          : " << result.decodedSizeInBytes << " B\n"
-                        << "  Expected decoded size : " << *decodedSize << " B\n"
-                        << "  Until offset is exact : " << untilOffsetIsExact << "\n"
-                        << "  Initial Window        : " << std::to_string( window->size() ) << "\n";
-                throw std::runtime_error( std::move( message ).str() );
+        if ( initialWindow && untilOffsetIsExact
+             && ( chunkDataConfiguration.inflateBackend != InflateBackend::CUSTOM ) ) {
+            switch ( chunkDataConfiguration.inflateBackend )
+            {
+            case InflateBackend::ISAL:
+            #ifdef LIBRAPIDARCHIVE_WITH_ISAL
+                return decodeChunkWithExactOffset<IsalInflateWrapper>(
+                    std::move( sharedFileReader ), blockOffset, untilOffset, initialWindow, decodedSize,
+                    chunkDataConfiguration );
+            #else
+                throw std::invalid_argument( "ISA-L was requested but is not compiled in!" );
+            #endif
+            case InflateBackend::ZLIB:
+                return decodeChunkWithExactOffset<ZlibInflateWrapper>(
+                    std::move( sharedFileReader ), blockOffset, untilOffset, initialWindow, decodedSize,
+                    chunkDataConfiguration );
+            case InflateBackend::AUTOMATIC:
+            #ifdef LIBRAPIDARCHIVE_WITH_ISAL
+                return decodeChunkWithExactOffset<IsalInflateWrapper>(
+                    std::move( sharedFileReader ), blockOffset, untilOffset, initialWindow, decodedSize,
+                    chunkDataConfiguration );
+            #else
+                return decodeChunkWithExactOffset<ZlibInflateWrapper>(
+                    std::move( sharedFileReader ), blockOffset, untilOffset, initialWindow, decodedSize,
+                    chunkDataConfiguration );
+            #endif
+            case InflateBackend::CUSTOM:
+                break;
             }
-
-            return result;
         }
 
         gzip::BitReader bitReader( std::move( sharedFileReader ) );

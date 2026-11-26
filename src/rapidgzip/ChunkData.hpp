@@ -117,6 +117,7 @@ struct ChunkData :
          */
         size_t maxDecompressedChunkSize{ std::numeric_limits<size_t>::max() };
         std::optional<char> newlineCharacter{};
+        InflateBackend inflateBackend{ InflateBackend::AUTOMATIC };
     };
 
     struct Subchunk

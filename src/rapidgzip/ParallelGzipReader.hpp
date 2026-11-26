@@ -902,6 +902,31 @@ public:
         applyChunkDataConfiguration();
     }
 
+    /**
+     * Selects the decoder used for chunk decompression. The default AUTOMATIC preserves the existing
+     * behavior: ISA-L for resolved windows and the custom decoder only where markers are required.
+     * The selection is scoped to this reader and must be made before reading starts.
+     */
+    void
+    setInflateBackend( InflateBackend backend )
+    {
+        validateInflateBackend( backend );
+        if ( backend == m_inflateBackend ) {
+            return;
+        }
+        if ( ( tell() != 0 ) || ( m_blockMap && !m_blockMap->empty() ) ) {
+            throw std::invalid_argument( "The inflate backend can only be changed before reading starts!" );
+        }
+        m_inflateBackend = backend;
+        applyChunkDataConfiguration();
+    }
+
+    [[nodiscard]] InflateBackend
+    inflateBackend() const noexcept
+    {
+        return m_inflateBackend;
+    }
+
     void
     setMaxDecompressedChunkSize( uint64_t maxDecompressedChunkSize )
     {
@@ -1391,6 +1416,7 @@ private:
         /* Window sparsity only makes sense when keeping the index. */
         m_chunkConfiguration.windowSparsity = m_keepIndex && m_windowSparsity;
         m_chunkConfiguration.newlineCharacter = m_newlineCharacter;
+        m_chunkConfiguration.inflateBackend = m_inflateBackend;
 
         m_chunkFetcher->setChunkConfiguration( m_chunkConfiguration );
     }
@@ -1546,6 +1572,7 @@ private:
     bool m_keepIndex{ true };
     bool m_windowSparsity{ true };
     std::optional<CompressionType> m_windowCompressionType;
+    InflateBackend m_inflateBackend{ InflateBackend::AUTOMATIC };
     std::unique_ptr<ChunkFetcher> m_chunkFetcher;
     /**
      * Note that the uncompressed offset can point to any byte offset inside the line depending on how the chunks

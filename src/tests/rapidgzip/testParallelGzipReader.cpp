@@ -240,6 +240,75 @@ testParallelDecoder( const std::filesystem::path& encoded,
 
 
 void
+testInflateBackendSelection( const std::filesystem::path& rootFolder )
+{
+    const auto compressed = readFile<std::vector<uint8_t> >( rootFolder / "base64-256KiB.gz" );
+    const auto expected = readFile<std::vector<char> >( rootFolder / "base64-256KiB" );
+    const auto index = readFile<std::vector<uint8_t> >( rootFolder / "base64-256KiB.gz.index" );
+
+    const auto decode =
+        [&] ( const InflateBackend backend,
+              const size_t         parallelization,
+              const bool           useIndex )
+        {
+            ParallelGzipReader<ChunkData> reader(
+                std::make_unique<BufferViewFileReader>( compressed ), parallelization, /* chunk size */ 64_Ki );
+            reader.setInflateBackend( backend );
+            reader.setCRC32Enabled( true );
+            if ( useIndex ) {
+                reader.importIndex( std::make_unique<BufferViewFileReader>( index ) );
+            }
+
+            std::vector<char> decoded( expected.size() );
+            size_t nBytesRead{ 0 };
+            while ( nBytesRead < decoded.size() ) {
+                const auto nBytesReadPerCall =
+                    reader.read( decoded.data() + nBytesRead, decoded.size() - nBytesRead );
+                if ( nBytesReadPerCall == 0 ) {
+                    break;
+                }
+                nBytesRead += nBytesReadPerCall;
+            }
+            REQUIRE_EQUAL( nBytesRead, expected.size() );
+            REQUIRE( decoded == expected );
+            REQUIRE( reader.inflateBackend() == backend );
+        };
+
+    for ( const auto parallelization : { 1U, 4U } ) {
+        std::cerr << "Testing inflate backend selection without index with parallelization "
+                  << parallelization << "\n";
+        decode( InflateBackend::AUTOMATIC, parallelization, false );
+        decode( InflateBackend::CUSTOM, parallelization, false );
+        decode( InflateBackend::ZLIB, parallelization, false );
+    #ifdef LIBRAPIDARCHIVE_WITH_ISAL
+        /* Unresolved windows still require the custom decoder, so this mostly exercises the fallback. */
+        decode( InflateBackend::ISAL, parallelization, false );
+    #endif
+    }
+
+    /* An imported index provides exact windows and block ends, which is the only path that can use all
+     * backends unconditionally. */
+    std::cerr << "Testing inflate backend selection with imported index\n";
+    decode( InflateBackend::AUTOMATIC, 4, true );
+    decode( InflateBackend::CUSTOM, 4, true );
+    decode( InflateBackend::ZLIB, 4, true );
+#ifdef LIBRAPIDARCHIVE_WITH_ISAL
+    decode( InflateBackend::ISAL, 4, true );
+#else
+    bool rejectedExplicitIsal{ false };
+    try {
+        ParallelGzipReader<ChunkData> reader(
+            std::make_unique<BufferViewFileReader>( compressed ), /* parallelization */ 1, /* chunk size */ 64_Ki );
+        reader.setInflateBackend( InflateBackend::ISAL );
+    } catch ( const std::invalid_argument& ) {
+        rejectedExplicitIsal = true;
+    }
+    REQUIRE( rejectedExplicitIsal );
+#endif
+}
+
+
+void
 testParallelDecoderNano()
 {
     for ( int nCopies = 1; nCopies < 16; ++nCopies ) {
@@ -1924,6 +1993,7 @@ main( int    argc,
     testGatherLineOffsetsWithoutIndex( rootFolder );
     testJoinThreadsMidStream( rootFolder );
     testParallelDecoderNano();
+    testInflateBackendSelection( rootFolder );
 
     const auto tmpFolder = createTemporaryDirectory( "rapidgzip.testParallelGzipReader" );
 

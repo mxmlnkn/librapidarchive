@@ -58,6 +58,7 @@ struct RapidgzipArguments :
 
     IndexFormat indexFormat{ IndexFormat::INDEXED_GZIP };
     deflate::AnalyzeFeatureSet analyzeFeatures{ deflate::AnalyzeFeatureSet::all() };
+    InflateBackend inflateBackend{ InflateBackend::AUTOMATIC };
 };
 
 
@@ -183,6 +184,7 @@ decompressParallel( RapidgzipArguments& args,
     if ( args.maxDecompressedChunkSize ) {
         reader->setMaxDecompressedChunkSize( *args.maxDecompressedChunkSize );
     }
+    reader->setInflateBackend( args.inflateBackend );
     reader->setCRC32Enabled( args.crc32Enabled );
     reader->setKeepIndex( args.indexSaveFile || args.indexLoadFile || args.keepIndex );
     reader->setWindowSparsity( args.windowSparsity );
@@ -370,6 +372,9 @@ rapidgzipCLI( int                  argc,
                    "output and forces the chunk pipeline when the sequential fast path would otherwise be used. " }
       + ( vmspliceSupported ? "Enabled by default." : "Not available in this build." ) )
     ( "no-vmsplice", "Do not use vmsplice for writing to stdout." )
+    ( "inflate-backend", "Select the chunk decoder backend: automatic, custom, isa-l, or zlib. "
+                         "Marker-producing chunks always require the custom decoder.",
+      cxxopts::value<std::string>()->default_value( "automatic" ) )
     ( "verify", "Verify CRC32 checksum during decompression. Will slow down decompression and there are already "
                 "some implicit and explicit checks like whether the end of the file could be reached and whether "
                 "the stream size is correct. If no action is specified, this will do nothing. Use --test to "
@@ -738,6 +743,21 @@ rapidgzipCLI( int                  argc,
         args.maxDecompressedChunkSize = parseByteSize( parsedArgs["max-decompressed-chunk-size"].as<std::string>() );
     }
 
+    const auto backendName = parsedArgs["inflate-backend"].as<std::string>();
+    if ( backendName == "automatic" ) {
+        args.inflateBackend = InflateBackend::AUTOMATIC;
+    } else if ( backendName == "custom" ) {
+        args.inflateBackend = InflateBackend::CUSTOM;
+    } else if ( backendName == "isa-l" ) {
+        args.inflateBackend = InflateBackend::ISAL;
+        validateInflateBackend( args.inflateBackend );
+    } else if ( backendName == "zlib" ) {
+        args.inflateBackend = InflateBackend::ZLIB;
+    } else {
+        std::cerr << "Unknown inflate backend: " << backendName << "\n";
+        return 1;
+    }
+
     auto errorCode = DecompressErrorCode::SUCCESS;
     const auto hasOutputFiles = ( outputFileDescriptor != -1 ) || ( stdoutFileDescriptor != -1 );
 #ifndef LIBRAPIDARCHIVE_WITH_ISAL
@@ -750,7 +770,8 @@ rapidgzipCLI( int                  argc,
         && !args.indexSaveFile
         && !args.verbose
         && !args.gatherLineOffsets
-        && !( args.vmsplice && stdoutIsPipe );
+        && !( args.vmsplice && stdoutIsPipe )
+        && ( args.inflateBackend == InflateBackend::AUTOMATIC );
 #else
     constexpr bool useSequentialFastPath = false;
 #endif

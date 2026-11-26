@@ -7,6 +7,7 @@
  *
  * cmake --build . --target benchmarkGzipDecode &&
  * taskset -c 6 src/benchmarks/benchmarkGzipDecode <file.gz> [-p N] [-c BYTES] [-i N] [--no-crc] [--sequential]
+ *                                        [--backend automatic|custom|isa-l|zlib]
  */
 
 #include <algorithm>
@@ -50,6 +51,25 @@ decompressSequential( const std::string& fileName,
 }
 
 
+[[nodiscard]] InflateBackend
+parseInflateBackend( const std::string& value )
+{
+    if ( value == "automatic" ) {
+        return InflateBackend::AUTOMATIC;
+    }
+    if ( value == "custom" ) {
+        return InflateBackend::CUSTOM;
+    }
+    if ( value == "isa-l" ) {
+        return InflateBackend::ISAL;
+    }
+    if ( value == "zlib" ) {
+        return InflateBackend::ZLIB;
+    }
+    throw std::invalid_argument( "Unknown inflate backend: " + value );
+}
+
+
 struct Arguments
 {
     std::string fileName{};
@@ -64,6 +84,7 @@ struct Arguments
     bool windowCompression{ true };
     bool keepIndex{ true };
     bool discardOutput{ false };
+    InflateBackend backend{ InflateBackend::AUTOMATIC };
 };
 
 
@@ -75,6 +96,7 @@ decompressParallel( const Arguments& arguments )
     if ( arguments.maxDecompressedChunkSize ) {
         reader.setMaxDecompressedChunkSize( *arguments.maxDecompressedChunkSize );
     }
+    reader.setInflateBackend( arguments.backend );
     reader.setCRC32Enabled( arguments.verifyChecksum );
     reader.setWindowSparsity( arguments.windowSparsity );
     if ( !arguments.windowCompression ) {
@@ -108,7 +130,7 @@ main( int    argc,
     if ( argc < 2 ) {
         std::cerr << "Usage: " << argv[0] << " <file.gz> [-p N] [-c BYTES] [-i N] [--max-decompressed-chunk-size BYTES]"
                   << " [--no-crc] [--sequential] [--stats] [--no-sparsity] [--no-window-compression]"
-                  << " [--no-keep-index] [--discard-output]\n";
+                  << " [--no-keep-index] [--discard-output] [--backend automatic|custom|isa-l|zlib]\n";
         return 1;
     }
 
@@ -141,6 +163,8 @@ main( int    argc,
             arguments.discardOutput = true;
         } else if ( argument == "--sequential" ) {
             arguments.sequential = true;
+        } else if ( ( argument == "--backend" ) && ( i + 1 < argc ) ) {
+            arguments.backend = parseInflateBackend( argv[++i] );
         } else {
             std::cerr << "Unknown argument: " << argument << "\n";
             return 2;
