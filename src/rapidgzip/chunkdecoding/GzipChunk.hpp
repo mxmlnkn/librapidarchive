@@ -81,6 +81,10 @@ public:
         try {
             bitReader.seek( subchunk.encodedOffset + subchunk.encodedSize );
             subchunk.usedWindowSymbols = deflate::getUsedWindowSymbols( bitReader );
+        } catch ( const deflate::SparseWindowVerificationError& ) {
+            /* A failed verification is a real bug, not the expected EOF/decompression error for data after
+             * the requested chunk size. Never turn it into a silently non-sparse window. */
+            throw;
         } catch ( const std::exception& ) {
             /* Ignore errors such as EOF and even decompression errors because we are only collecting extra
              * data and might already be at the end of the given chunk size, so shouldn't return errors for

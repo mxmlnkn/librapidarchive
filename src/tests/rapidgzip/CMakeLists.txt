@@ -1,3 +1,6 @@
+# Keep the expensive sparse-window verification in all in-tree tests, including Release builds.
+add_compile_definitions( RAPIDGZIP_VERIFY_SPARSE_WINDOWS )
+
 function(addRapidgzipTest name)
     add_executable(${name})
     target_sources(${name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}/${name}.cpp)

@@ -985,6 +985,10 @@ testUsedWindowSymbolsWithFile( const std::filesystem::path& filePath )
         bitReader.seek( boundary.encodedOffset );
         const auto usedWindowSymbols = deflate::getUsedWindowSymbols( bitReader );
 
+        bitReader.seek( boundary.encodedOffset );
+        const auto trackedWindowSymbols = deflate::getUsedWindowSymbols</* check */ false>( bitReader );
+        REQUIRE( trackedWindowSymbols == usedWindowSymbols );
+
     #if 0
         /* This is really time-consuming. Therefore do not run it continuously. */
 

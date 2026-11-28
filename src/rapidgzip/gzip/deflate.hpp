@@ -688,6 +688,14 @@ public:
     read( gzip::BitReader& bitReader,
           size_t           nMaxToDecode = std::numeric_limits<size_t>::max() );
 
+    /**
+     * Decodes only the deflate symbol stream and records backreferences into the initial window. Literals and
+     * back-reference copies are not written. This is only for computing the used-window mask without output.
+     */
+    [[nodiscard]] std::pair<size_t, Error>
+    readTrackOnly( gzip::BitReader& bitReader,
+                   size_t           nMaxToDecode = std::numeric_limits<size_t>::max() );
+
     [[nodiscard]] DecodedDataView
     lastDecodedData( size_t size )
     {
@@ -873,6 +881,16 @@ private:
                             size_t               nMaxToDecode,
                             Window&              window,
                             const HuffmanCoding& coding );
+
+    [[nodiscard]] std::pair<size_t, Error>
+    readInternalUncompressedTrackOnly( gzip::BitReader& bitReader,
+                                       size_t           nMaxToDecode );
+
+    template<typename HuffmanCoding>
+    [[nodiscard]] noinline std::pair<size_t, Error>
+    readInternalCompressedTrackOnly( gzip::BitReader&     bitReader,
+                                     size_t               nMaxToDecode,
+                                     const HuffmanCoding& coding );
 
 #if defined( LIBRAPIDARCHIVE_WITH_ISAL ) || defined( WITH_MULTI_CACHED_HUFFMAN_DECODER )
     template<typename Window>
@@ -1708,42 +1726,47 @@ Block<ENABLE_STATISTICS>::readInternal( gzip::BitReader& bitReader,
                                         size_t           nMaxToDecode,
                                         Window&          window )
 {
-    if ( m_compressionType == CompressionType::UNCOMPRESSED ) {
+    switch ( m_compressionType )
+    {
+    case CompressionType::DYNAMIC_HUFFMAN:
+    #ifdef LIBRAPIDARCHIVE_WITH_ISAL
+        if constexpr ( std::is_same_v<LiteralOrLengthHuffmanCoding, HuffmanCodingISAL> ) {
+            return readInternalCompressedMultiCached( bitReader, nMaxToDecode, window, m_literalHC );
+        } else {
+            return readInternalCompressed( bitReader, nMaxToDecode, window, m_literalHC );
+        }
+    #elif defined( WITH_MULTI_CACHED_HUFFMAN_DECODER )
+        return readInternalCompressedMultiCached( bitReader, nMaxToDecode, window, m_literalHC );
+    #elif defined( WITH_DEFLATE_SPECIFIC_HUFFMAN_DECODER )
+        return readInternalCompressedSpecialized( bitReader, nMaxToDecode, window, m_literalHC );
+    #else
+        return readInternalCompressed( bitReader, nMaxToDecode, window, m_literalHC );
+    #endif
+    case CompressionType::UNCOMPRESSED:
         /* This does not take into account nMaxToDecode to avoid additional state to keep track off. */
         return readInternalUncompressed( bitReader, window );
-    }
-
-    if ( m_compressionType == CompressionType::FIXED_HUFFMAN ) {
+    case CompressionType::FIXED_HUFFMAN:
     #ifdef LIBRAPIDARCHIVE_WITH_ISAL
         /* Decode fixed blocks with the batched multi-literal ISAL loop instead of the single-coded
          * fixed table: dynamic ISAL blocks reach ~390 MB/s where the fixed path is ~160 MB/s. */
         return readInternalCompressedMultiCached( bitReader, nMaxToDecode, window, createFixedHCISAL() );
     #elif defined( _MSC_VER )
+        {
         /**
          * Initialization of a local static variable is thread-safe and happens on first pass as opposed to
          * the static initialization ordering fiasco for global or class-scope static variables.
          * @see https://stackoverflow.com/questions/8102125/is-local-static-variable-initialization-thread-safe-in-c11
          */
-        static const auto fixedHC = createFixedHC();
-        return readInternalCompressed( bitReader, nMaxToDecode, window, fixedHC );
+            static const auto fixedHC = createFixedHC();
+            return readInternalCompressed( bitReader, nMaxToDecode, window, fixedHC );
+        }
     #else
         return readInternalCompressed( bitReader, nMaxToDecode, window, m_fixedHC );
     #endif
+    case CompressionType::RESERVED:
+        break;
     }
-
-#ifdef LIBRAPIDARCHIVE_WITH_ISAL
-    if constexpr ( std::is_same_v<LiteralOrLengthHuffmanCoding, HuffmanCodingISAL> ) {
-        return readInternalCompressedMultiCached( bitReader, nMaxToDecode, window, m_literalHC );
-    } else {
-        return readInternalCompressed( bitReader, nMaxToDecode, window, m_literalHC );
-    }
-#elif defined( WITH_MULTI_CACHED_HUFFMAN_DECODER )
-    return readInternalCompressedMultiCached( bitReader, nMaxToDecode, window, m_literalHC );
-#elif defined( WITH_DEFLATE_SPECIFIC_HUFFMAN_DECODER )
-    return readInternalCompressedSpecialized( bitReader, nMaxToDecode, window, m_literalHC );
-#else
-    return readInternalCompressed( bitReader, nMaxToDecode, window, m_literalHC );
-#endif
+    return { 0, Error::INVALID_COMPRESSION };
 }
 
 
@@ -1811,6 +1834,14 @@ template<typename T>
 struct HasDecodePacked<T, std::void_t<decltype( std::declval<const T&>().decodePacked(
                                                     std::declval<gzip::BitReader&>() ) )>> : std::true_type {};
 
+/** ISA-L and the multi-cached literal coder return a packed symbol group instead of a single symbol. */
+template<typename T>
+struct DecodesPair :
+    std::is_same<
+        std::decay_t<decltype( std::declval<const T&>().decode( std::declval<gzip::BitReader&>() ) )>,
+        std::pair<uint32_t, uint32_t> >
+{};
+
 template<typename HuffmanCoding>
 [[nodiscard]] forceinline uint32_t
 decodePacked( const HuffmanCoding& coding,
@@ -1847,10 +1878,6 @@ Block<ENABLE_STATISTICS>::readInternalCompressed( gzip::BitReader&     bitReader
     for ( nBytesRead = 0; nBytesRead < nMaxToDecode; )
     {
         const auto code = decodePackedDetail::decodePacked( coding, bitReader );
-        if ( UNLIKELY( code == std::numeric_limits<uint32_t>::max() ) ) [[unlikely]] {
-            return { nBytesRead, Error::INVALID_HUFFMAN_CODE };
-        }
-
         if ( code <= 255 ) {
             if constexpr ( ENABLE_STATISTICS ) {
                 symbolTypes.literal++;
@@ -1866,6 +1893,7 @@ Block<ENABLE_STATISTICS>::readInternalCompressed( gzip::BitReader&     bitReader
             break;
         }
 
+        /* Also rejects the UINT32_MAX invalid sentinel returned by decodePacked. */
         if ( UNLIKELY( code > 285 ) ) [[unlikely]] {
             return { nBytesRead, Error::INVALID_HUFFMAN_CODE };
         }
@@ -1895,6 +1923,153 @@ Block<ENABLE_STATISTICS>::readInternalCompressed( gzip::BitReader&     bitReader
         }
     }
 
+    m_decodedBytes += nBytesRead;
+    return { nBytesRead, Error::NONE };
+}
+
+
+template<bool ENABLE_STATISTICS>
+std::pair<size_t, Error>
+Block<ENABLE_STATISTICS>::readTrackOnly( gzip::BitReader& bitReader,
+                                         const size_t     nMaxToDecode )
+{
+    if ( eob() ) {
+        return { 0, Error::NONE };
+    }
+
+    switch ( m_compressionType )
+    {
+    case CompressionType::DYNAMIC_HUFFMAN:
+        return readInternalCompressedTrackOnly( bitReader, nMaxToDecode, m_literalHC );
+    case CompressionType::UNCOMPRESSED:
+        return readInternalUncompressedTrackOnly( bitReader, nMaxToDecode );
+    case CompressionType::FIXED_HUFFMAN:
+    {
+    #if defined( _MSC_VER )
+        static const auto fixedHC = createFixedHC();
+        return readInternalCompressedTrackOnly( bitReader, nMaxToDecode, fixedHC );
+    #else
+        return readInternalCompressedTrackOnly( bitReader, nMaxToDecode, m_fixedHC );
+    #endif
+    }
+    case CompressionType::RESERVED:
+        break;
+    }
+
+    return { 0, Error::INVALID_COMPRESSION };
+}
+
+
+template<bool ENABLE_STATISTICS>
+std::pair<size_t, Error>
+Block<ENABLE_STATISTICS>::readInternalUncompressedTrackOnly( gzip::BitReader& bitReader,
+                                                             const size_t     nMaxToDecode )
+{
+    const auto nBytesRead = std::min<size_t>( m_uncompressedSize, nMaxToDecode );
+    const auto nBytesSkipped = bitReader.read( /* outputBuffer */ nullptr, nBytesRead );
+    m_decodedBytes += nBytesSkipped;
+    if ( nBytesSkipped != nBytesRead ) {
+        return { nBytesSkipped, Error::END_OF_FILE };
+    }
+    m_atEndOfBlock = ( nBytesRead == m_uncompressedSize );
+    return { nBytesRead, Error::NONE };
+}
+
+
+template<bool ENABLE_STATISTICS>
+template<typename HuffmanCoding>
+std::pair<size_t, Error>
+Block<ENABLE_STATISTICS>::readInternalCompressedTrackOnly( gzip::BitReader&     bitReader,
+                                                           size_t               nMaxToDecode,
+                                                           const HuffmanCoding& coding )
+{
+    if ( !coding.isValid() ) {
+        throw std::invalid_argument( "No Huffman coding loaded! Call readHeader first!" );
+    }
+
+    nMaxToDecode = std::min( nMaxToDecode, MAX_WINDOW_SIZE );
+    size_t nBytesRead{ 0 };
+    for ( ; nBytesRead < nMaxToDecode; ) {
+        if constexpr ( decodePackedDetail::DecodesPair<HuffmanCoding>::value ) {
+            /* ISA-L and the per-block multi-cached coder return a packed group with up to three symbols. */
+            auto [symbol, symbolCount] = coding.decode( bitReader );
+            if ( UNLIKELY( symbolCount == 0 ) ) [[unlikely]] {
+                return { nBytesRead, Error::INVALID_HUFFMAN_CODE };
+            }
+
+            for ( ; symbolCount > 0; --symbolCount, symbol >>= 8U ) {
+                const auto code = static_cast<uint16_t>( symbol & 0xFFFFU );
+                if ( ( code <= 255 ) || ( symbolCount > 1 ) ) {
+                    ++nBytesRead;
+                    continue;
+                }
+
+                if ( UNLIKELY( code == END_OF_BLOCK_SYMBOL /* 256 */ ) ) [[unlikely]] {
+                    m_atEndOfBlock = true;
+                    m_decodedBytes += nBytesRead;
+                    return { nBytesRead, Error::NONE };
+                }
+
+                if ( UNLIKELY( code > 512U ) ) [[unlikely]] {
+                    return { nBytesRead, Error::INVALID_HUFFMAN_CODE };
+                }
+
+                const auto length = static_cast<uint16_t>( symbol - 254U );
+                if ( length == 0 ) {
+                    continue;
+                }
+
+                const auto [distance, error] = getDistance( bitReader );
+                if ( error != Error::NONE ) {
+                    return { nBytesRead, error };
+                }
+
+                const auto decodedBytesInBlock = m_decodedBytes - m_decodedBytesAtBlockStart + nBytesRead;
+                if ( distance > decodedBytesInBlock ) {
+                    m_backreferences.emplace_back( Backreference{
+                            static_cast<uint16_t>( distance - decodedBytesInBlock ),
+                            static_cast<uint16_t>( std::min<size_t>( length, distance ) )
+                        } );
+                }
+                nBytesRead += length;
+            }
+        } else {
+            const auto code = decodePackedDetail::decodePacked( coding, bitReader );
+            if ( code <= 255 ) {
+                ++nBytesRead;
+                continue;
+            }
+
+            if ( UNLIKELY( code == END_OF_BLOCK_SYMBOL /* 256 */ ) ) [[unlikely]] {
+                m_atEndOfBlock = true;
+                break;
+            }
+
+            /* Also rejects the UINT32_MAX invalid sentinel returned by decodePacked. */
+            if ( UNLIKELY( code > 285 ) ) [[unlikely]] {
+                return { nBytesRead, Error::INVALID_HUFFMAN_CODE };
+            }
+
+            const auto length = getLength( code, bitReader );
+            if ( length == 0 ) {
+                continue;
+            }
+
+            const auto [distance, error] = getDistance( bitReader );
+            if ( error != Error::NONE ) {
+                return { nBytesRead, error };
+            }
+
+            const auto decodedBytesInBlock = m_decodedBytes - m_decodedBytesAtBlockStart + nBytesRead;
+            if ( distance > decodedBytesInBlock ) {
+                m_backreferences.emplace_back( Backreference{
+                        static_cast<uint16_t>( distance - decodedBytesInBlock ),
+                        static_cast<uint16_t>( std::min<size_t>( length, distance ) )
+                    } );
+            }
+            nBytesRead += length;
+        }
+    }
     m_decodedBytes += nBytesRead;
     return { nBytesRead, Error::NONE };
 }
@@ -2138,6 +2313,15 @@ Block<ENABLE_STATISTICS>::setInitialWindow( VectorView<uint8_t> const& initialWi
 }
 
 
+/** Thrown when the sparse-window verification finds a required window byte cleared. */
+class SparseWindowVerificationError :
+    public std::logic_error
+{
+public:
+    using std::logic_error::logic_error;
+};
+
+
 [[nodiscard]] inline bool
 verifySparseWindow( gzip::BitReader&          bitReader,
                     const std::vector<bool>&  windowByteIsRequired,
@@ -2198,12 +2382,51 @@ verifySparseWindow( gzip::BitReader&          bitReader,
 }
 
 
+template<typename Backreference>
+inline void
+markUsedWindowSymbols( std::vector<bool>&                window,
+                       const std::vector<Backreference>& backreferences,
+                       const size_t                      nBytesRead )
+{
+    for ( const auto& reference : backreferences ) {
+        /* The back-references are relative to the current block, so we need to subtract nBytesRead
+         * from the relative distance to get the distance relative to the first block start.
+         * If the result would become negative, then nothing from the window is needed and we can skip it. */
+        if ( reference.distance < nBytesRead ) {
+            continue;
+        }
+
+        const auto distanceFromEnd = reference.distance - nBytesRead;
+        if ( distanceFromEnd > window.size() ) {
+            std::stringstream message;
+            message << "The back-reference distance should not exceed MAX_WINDOW_SIZE ("
+                    << formatBytes( MAX_WINDOW_SIZE ) << ") but got: " << formatBytes( distanceFromEnd ) << "!";
+            throw std::logic_error( std::move( message ).str() );
+        }
+        if ( reference.length == 0 ) {
+            continue;
+        }
+        const auto startOffset = window.size() - distanceFromEnd;
+
+        for ( size_t i = 0; ( i < reference.length ) && ( startOffset + i < window.size() ); ++i ) {
+            window[startOffset + i] = true;
+        }
+    }
+}
+
+
+template<bool CHECK_CORRECTNESS =
+         #if !defined( NDEBUG ) || defined( RAPIDGZIP_VERIFY_SPARSE_WINDOWS )
+             true
+         #else
+             false
+         #endif
+>
 [[nodiscard]] inline std::vector<bool>
 getUsedWindowSymbols( gzip::BitReader& bitReader )
 {
     std::vector<bool> window( MAX_WINDOW_SIZE, false );
 
-    static constexpr bool CHECK_CORRECTNESS{ true };
     /* Store the decompressed data to check for sparsity correctness. Initialize to 0 for correctness and also
      * in order to set a dummy window with only zeros so that we do not get any marker bytes! This simplifies
      * the correctness check and assuming that the sparse bytes are cleared to 0, then using zeros for the
@@ -2215,7 +2438,7 @@ getUsedWindowSymbols( gzip::BitReader& bitReader )
 
     /* Anonymous namespace to ensure that the 208kB deflate::Block is cleared from the stack before
      * allocating another such block inside verifySparseWindow! */
-    {
+    if constexpr ( CHECK_CORRECTNESS ) {
         /* Size of deflate::Block is 207616. Allocation on stack did result in a SIGBUS
          * because of a stack overflow on MacOS:
          * #0 rapidgzip::deflate::Block<false>::setInitialWindow
@@ -2291,32 +2514,38 @@ getUsedWindowSymbols( gzip::BitReader& bitReader )
                 }
             }
 
-            const auto& backreferences = block.backreferences();
-            for ( const auto& reference : backreferences ) {
-                /* The back-references are relative to the current block, so we need to subtract nBytesRead
-                 * from the relative distance to get the distance relative to the first block start.
-                 * If the result would become negative, then nothing from the window is needed and we can skip it. */
-                if ( reference.distance < nBytesRead ) {
-                    continue;
-                }
+            markUsedWindowSymbols( window, block.backreferences(), nBytesRead );
 
-                const auto distanceFromEnd = reference.distance - nBytesRead;
-                if ( distanceFromEnd > window.size() ) {
-                    std::stringstream message;
-                    message << "The back-reference distance should not exceed MAX_WINDOW_SIZE ("
-                            << formatBytes( MAX_WINDOW_SIZE ) << ") but got: " << formatBytes( distanceFromEnd ) << "!";
-                    throw std::logic_error( std::move( message ).str() );
-                }
-                if ( reference.length == 0 ) {
-                    continue;
-                }
-                const auto startOffset = window.size() - distanceFromEnd;
+            nBytesRead += nBytesReadFromBlock;
+            if ( block.eos() ) {
+                break;
+            }
+        }
+    } else {
+        /* The symbol stream is independent of the decoded content. Decode headers and symbols only and record
+         * the back-references that reach into the previous window. No literal or back-reference copy is written. */
+        Block</* ENABLE_STATISTICS */ false> block;
+        block.setTrackBackreferences( true );
 
-                for ( size_t i = 0; ( i < reference.length ) && ( startOffset + i < window.size() ); ++i ) {
-                    window[startOffset + i] = true;
-                }
+        for ( ; nBytesRead < MAX_WINDOW_SIZE; ) {
+            const auto headerError = block.readHeader( bitReader );
+            if ( headerError == Error::END_OF_FILE ) {
+                break;
+            }
+            if ( headerError != Error::NONE ) {
+                throw std::invalid_argument( "Failed to decode the deflate block header! " + toString( headerError ) );
             }
 
+            size_t nBytesReadFromBlock{ 0 };
+            while ( ( nBytesRead + nBytesReadFromBlock < MAX_WINDOW_SIZE ) && !block.eob() ) {
+                const auto [nBytesTracked, readError] = block.readTrackOnly( bitReader, MAX_WINDOW_SIZE - nBytesRead );
+                if ( readError != Error::NONE ) {
+                    throw std::invalid_argument( "Failed to read deflate block data! " + toString( readError ) );
+                }
+                nBytesReadFromBlock += nBytesTracked;
+            }
+
+            markUsedWindowSymbols( window, block.backreferences(), nBytesRead );
             nBytesRead += nBytesReadFromBlock;
             if ( block.eos() ) {
                 break;
@@ -2331,7 +2560,7 @@ getUsedWindowSymbols( gzip::BitReader& bitReader )
             message << "[Warning] Sparse window detection failed at offset " << formatBits( oldOffset )
                     << ". Will fall back to full window\n";
         #ifdef RAPIDGZIP_FATAL_PERFORMANCE_WARNINGS
-            throw std::logic_error( std::move( message ).str() );
+            throw SparseWindowVerificationError( std::move( message ).str() );
         #else
             std::cerr << std::move( message ).str();
         #endif
