@@ -68,8 +68,13 @@ if(LIBRAPIDARCHIVE_WITH_VMSPLICE AND TARGET rapidgzip)
                  COMMAND ${BASH_EXECUTABLE} ${CMAKE_CURRENT_LIST_DIR}/testVmspliceDelayedReader.sh
                          $<TARGET_FILE:rapidgzip>)
         set_tests_properties(testVmspliceDelayedReader PROPERTIES TIMEOUT 60)
+
+        add_test(NAME testVmspliceOption
+                 COMMAND ${BASH_EXECUTABLE} ${CMAKE_CURRENT_LIST_DIR}/testVmspliceOption.sh
+                         $<TARGET_FILE:rapidgzip>)
+        set_tests_properties(testVmspliceOption PROPERTIES TIMEOUT 60)
     else()
-        message(STATUS "Skipping testVmspliceDelayedReader because bash was not found")
+        message(STATUS "Skipping testVmspliceDelayedReader and testVmspliceOption because bash was not found")
     endif()
 
     find_program(PYTHON3_EXECUTABLE python3)

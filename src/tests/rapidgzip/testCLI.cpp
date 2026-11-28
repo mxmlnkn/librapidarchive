@@ -617,6 +617,30 @@ testAnalyzeFeatureSelection( const std::filesystem::path& dataFolder )
 
 
 void
+testVmspliceOptions( const std::filesystem::path& dataFolder )
+{
+    const auto compressedFilePath = ( dataFolder / "base64-256KiB.gz" ).string();
+
+#ifdef LIBRAPIDARCHIVE_WITH_VMSPLICE
+    callCLI( "./rapidgzip", rapidgzipCLI, { "--count", "--vmsplice", compressedFilePath } );
+#else
+    const auto requested = callCLI( "./rapidgzip", rapidgzipCLI,
+                                    { "--count", "--vmsplice", compressedFilePath },
+                                    /* expectSuccess */ false );
+    REQUIRE( requested.exitCode != 0 );
+    REQUIRE( requested.err.find( "without vmsplice support" ) != std::string::npos );
+#endif
+    callCLI( "./rapidgzip", rapidgzipCLI, { "--count", "--no-vmsplice", compressedFilePath } );
+
+    const auto combined = callCLI( "./rapidgzip", rapidgzipCLI,
+                                   { "--count", "--vmsplice", "--no-vmsplice", compressedFilePath },
+                                   /* expectSuccess */ false );
+    REQUIRE( combined.exitCode != 0 );
+    REQUIRE( combined.err.find( "cannot be combined" ) != std::string::npos );
+}
+
+
+void
 testOutputPathDeduction( const std::filesystem::path& dataFolder )
 {
     const auto tmpFolder = createTemporaryDirectory( std::filesystem::is_directory( "/dev/shm" )
@@ -666,6 +690,7 @@ main( int    argc,
     testLineRanges( rootFolder, /* with imported index */ false );
     testAnalyzeFeatureSelection( rootFolder );
     testOutputPathDeduction( rootFolder );
+    testVmspliceOptions( rootFolder );
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";
 

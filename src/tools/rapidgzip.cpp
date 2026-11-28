@@ -32,6 +32,13 @@
 
 namespace rapidgzip
 {
+#ifdef LIBRAPIDARCHIVE_WITH_VMSPLICE
+constexpr bool vmspliceSupported{ true };
+#else
+constexpr bool vmspliceSupported{ false };
+#endif
+
+
 struct RapidgzipArguments :
     public Arguments
 {
@@ -42,6 +49,7 @@ struct RapidgzipArguments :
     bool windowSparsity{ true };
     bool gatherLineOffsets{ false };
     bool crc32Enabled{ true };
+    bool vmsplice{ vmspliceSupported };
 
     IndexFormat indexFormat{ IndexFormat::INDEXED_GZIP };
     deflate::AnalyzeFeatureSet analyzeFeatures{ deflate::AnalyzeFeatureSet::all() };
@@ -243,6 +251,11 @@ rapidgzipCLI( int                  argc,
       "Stop decoding a chunk preemptively when it decompresses to more than this many bytes. Defaults to 20 times "
       "the chunk size. Sizes accept SI and binary suffixes, e.g. 64Mi.",
       cxxopts::value<std::string>() )
+    ( "vmsplice",
+      std::string{ "Write decoded data to a stdout pipe with vmsplice to avoid a copy. This only affects pipe "
+                   "output and forces the chunk pipeline when the sequential fast path would otherwise be used. " }
+      + ( vmspliceSupported ? "Enabled by default." : "Not available in this build." ) )
+    ( "no-vmsplice", "Do not use vmsplice for writing to stdout." )
     ( "verify", "Verify CRC32 checksum during decompression. Will slow down decompression and there are already "
                 "some implicit and explicit checks like whether the end of the file could be reached and whether "
                 "the stream size is correct. If no action is specified, this will do nothing. Use --test to "
@@ -359,6 +372,19 @@ rapidgzipCLI( int                  argc,
     }
     args.decompress = args.requestsDecodedOutput();
 
+    const auto vmspliceRequested = parsedArgs.count( "vmsplice" ) > 0;
+    const auto vmspliceDisabled = parsedArgs.count( "no-vmsplice" ) > 0;
+    if ( vmspliceRequested && vmspliceDisabled ) {
+        std::cerr << "--vmsplice and --no-vmsplice cannot be combined.\n";
+        return 1;
+    }
+    if ( vmspliceRequested && !vmspliceSupported ) {
+        std::cerr << "--vmsplice was requested, but this build was compiled without vmsplice support. "
+                  << "Rebuild with -DLIBRAPIDARCHIVE_WITH_VMSPLICE=ON or use --no-vmsplice.\n";
+        return 1;
+    }
+    args.vmsplice = vmspliceRequested || ( !vmspliceDisabled && vmspliceSupported );
+
     /* Parse ranges. */
     if ( args.fileRanges ) {
         /* Check whether the index needs to be kept because the ranges do not traverse the file in order. */
@@ -406,12 +432,18 @@ rapidgzipCLI( int                  argc,
     const auto outputFileDescriptor = args.outputFile ? args.outputFile->fd() : -1;
     const auto stdoutFileDescriptor = args.stdoutFile ? args.stdoutFile->fd() : -1;
 
+    [[maybe_unused]] bool stdoutIsPipe = false;
+    if ( stdoutFileDescriptor != -1 ) {
+        struct stat stdoutStats{};
+        stdoutIsPipe = ( ::fstat( stdoutFileDescriptor, &stdoutStats ) == 0 ) && S_ISFIFO( stdoutStats.st_mode );
+    }
+
     /* The CLI owns one splice session for its stdout stream. The session destructor leaks the final tail
      * because the reader can still reference it after the writer has finished. */
     SpliceVault* stdoutSpliceVault = nullptr;
 #ifdef LIBRAPIDARCHIVE_WITH_VMSPLICE
     std::unique_ptr<SpliceVault> stdoutSpliceVaultOwner;
-    if ( stdoutFileDescriptor != -1 ) {
+    if ( args.vmsplice && stdoutIsPipe ) {
         stdoutSpliceVaultOwner = std::make_unique<SpliceVault>( stdoutFileDescriptor );
         stdoutSpliceVault = stdoutSpliceVaultOwner.get();
     }
@@ -492,13 +524,16 @@ rapidgzipCLI( int                  argc,
     auto errorCode = DecompressErrorCode::SUCCESS;
     const auto hasOutputFiles = ( outputFileDescriptor != -1 ) || ( stdoutFileDescriptor != -1 );
 #ifndef LIBRAPIDARCHIVE_WITH_ISAL
+    /* vmsplice needs the chunk pipeline because it retains the decoded chunk buffers until the pipe reader
+     * has consumed them. Keep the plain write fast path for regular files, /dev/null, and --no-vmsplice. */
     const auto useSequentialFastPath =
         ( args.decoderParallelism == 1 )
         && !args.fileRanges
         && !args.indexLoadFile
         && !args.indexSaveFile
         && !args.verbose
-        && !args.gatherLineOffsets;
+        && !args.gatherLineOffsets
+        && !( args.vmsplice && stdoutIsPipe );
 #else
     constexpr bool useSequentialFastPath = false;
 #endif
