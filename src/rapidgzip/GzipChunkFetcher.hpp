@@ -45,7 +45,19 @@ public:
     using SharedDecompressedWindow = std::shared_ptr<const FasterVector<uint8_t> >;
     using WindowView = VectorView<uint8_t>;
     using BlockFinder = typename BaseType::BlockFinder;
-    using PostProcessingFutures = std::map</* block offset */ uint64_t, std::future<void> >;
+    struct MarkerReplacement
+    {
+        std::shared_ptr<ChunkData> chunkData;
+        std::future<void> future;
+    };
+    /* Keyed by object identity, not by block offset. Two differently decoded chunk objects can share the
+     * same encoded offset after a schedule change, and the second object still needs its own applyWindow.
+     * The value keeps the owning shared_ptr: the task lambda holds a reference only while the task runs,
+     * but the entry can outlive completion. Dropping the last reference then would let a new ChunkData
+     * reuse the same address as the pointer key. The map reference pins the key until the entry is erased.
+     * With up to 256 workers the number of in-flight replacements can reach several hundred, so use a
+     * hash map and reserve for the expected maximum instead of a tree. Iteration order is not used. */
+    using PostProcessingFutures = std::unordered_map<const ChunkData*, MarkerReplacement>;
     using UniqueSharedFileReader = std::unique_ptr<SharedFileReader>;
     using ProcessChunk = std::function<void( const std::shared_ptr<const ChunkData>& /* chunk */,
                                              FasterVector<uint8_t>                   /* lastWindow */ )>;
@@ -241,8 +253,7 @@ public:
     }
 
     /**
-     * Waits for in-flight marker replacements before clearing the caches. Otherwise, a stale future for a newly
-     * decoded chunk with the same encoded offset would prevent the new chunk from being post-processed.
+     * Waits for in-flight marker replacements before clearing the caches.
      */
     void
     clearCache() override
@@ -250,10 +261,11 @@ public:
     #ifdef WITH_PYTHON_SUPPORT
         const ScopedGILUnlock unlockedGIL;
     #endif
-        for ( auto& [blockOffset, future] : m_markersBeingReplaced ) {
-            if ( future.valid() ) {
+        for ( auto& [chunk, replacement] : m_markersBeingReplaced ) {
+            (void)chunk;
+            if ( replacement.future.valid() ) {
                 try {
-                    future.get();
+                    replacement.future.get();
                 } catch ( const std::exception& ) {
                     /* Errors are rethrown when the chunk is requested directly. */
                 }
@@ -509,7 +521,7 @@ private:
     {
         using namespace std::chrono_literals;
 
-        auto markerReplaceFuture = m_markersBeingReplaced.find( chunkData->encodedOffsetInBits );
+        auto markerReplaceFuture = m_markersBeingReplaced.find( chunkData.get() );
         if ( ( markerReplaceFuture == m_markersBeingReplaced.end() ) && chunkData->hasBeenPostProcessed() ) {
             return;
         }
@@ -529,7 +541,7 @@ private:
                 continue;
             }
 
-            auto& future = it->second;
+            auto& future = it->second.future;
             if ( !future.valid() || ( future.wait_for( 0s ) == std::future_status::ready ) ) {
                 /* Erase before get() so that a stored exception does not leave an invalid future in the map.
                  * A later call would then call get() on it again and mask the original exception. */
@@ -544,7 +556,7 @@ private:
         queuePrefetchedChunkPostProcessing();
         m_statistics.queuePostProcessingDuration += duration( t0 );
 
-        auto futureToGet = std::move( markerReplaceFuture->second );
+        auto futureToGet = std::move( markerReplaceFuture->second.future );
         m_markersBeingReplaced.erase( markerReplaceFuture );
         futureToGet.get();
     }
@@ -562,7 +574,7 @@ private:
             const auto chunkData = cacheElements.at( triedStartOffset );
 
             /* Ignore blocks already enqueued for marker replacement. */
-            if ( m_markersBeingReplaced.find( chunkData->encodedOffsetInBits ) != m_markersBeingReplaced.end() ) {
+            if ( m_markersBeingReplaced.find( chunkData.get() ) != m_markersBeingReplaced.end() ) {
                 continue;
             }
 
@@ -582,7 +594,7 @@ private:
         }
     }
 
-    PostProcessingFutures::iterator
+    typename PostProcessingFutures::iterator
     queueChunkForPostProcessing( const std::shared_ptr<ChunkData>& chunkData,
                                  SharedDecompressedWindow          previousWindow )
     {
@@ -607,11 +619,13 @@ private:
         }
 
         return m_markersBeingReplaced.emplace(
-            chunkData->encodedOffsetInBits,
-            this->submitTaskWithHighPriority(
-                [chunkData, window = std::move( previousWindow )] () {
-                    chunkData->applyWindow( *window, chunkData->windowCompressionType() );
-                } ) ).first;
+            chunkData.get(),
+            MarkerReplacement{
+                chunkData,
+                this->submitTaskWithHighPriority(
+                    [chunkData, window = std::move( previousWindow )] () {
+                        chunkData->applyWindow( *window, chunkData->windowCompressionType() );
+                    } ) } ).first;
     }
 
     /**
