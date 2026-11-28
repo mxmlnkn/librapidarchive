@@ -101,7 +101,14 @@ main( int    argc,
 
             bitReader.seek( checkpoint.compressedOffsetInBits );
             const auto decompressedWindow = fullWindow->decompress();
-            const auto sparseWindow = rapidgzip::deflate::getSparseWindow( bitReader, *decompressedWindow );
+            const auto& window = *decompressedWindow;
+            std::vector<uint8_t> sparseWindow( std::min<size_t>( deflate::MAX_WINDOW_SIZE, window.size() ), 0 );
+            for ( size_t i = 0; i < sparseWindow.size(); ++i ) {
+                if ( usedSymbols[i + ( usedSymbols.size() - sparseWindow.size() )] ) {
+                    sparseWindow[i] = window[i + ( window.size() - sparseWindow.size() )];
+                }
+            };
+
             windows.emplace( checkpoint.compressedOffsetInBits, sparseWindow, CompressionType::GZIP );
 
             allWindows.insert( allWindows.end(), sparseWindow.begin(), sparseWindow.end() );

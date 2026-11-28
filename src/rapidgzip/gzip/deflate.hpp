@@ -2315,20 +2315,4 @@ getUsedWindowSymbols( gzip::BitReader& bitReader )
 
     return window;
 }
-
-
-template<typename Container>
-[[nodiscard]] std::vector<uint8_t>
-getSparseWindow( gzip::BitReader& bitReader,
-                 const Container& window )
-{
-    const auto usedSymbols = getUsedWindowSymbols( bitReader );
-    std::vector<uint8_t> sparseWindow( std::min<size_t>( 32_Ki, window.size() ), 0 );
-    for ( size_t i = 0; i < sparseWindow.size(); ++i ) {
-        if ( usedSymbols[i + ( usedSymbols.size() - sparseWindow.size() )] ) {
-            sparseWindow[i] = window[i + ( window.size() - sparseWindow.size() )];
-        }
-    };
-    return sparseWindow;
-}
 }  // namespace rapidgzip::deflate

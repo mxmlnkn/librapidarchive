@@ -954,7 +954,14 @@ testUsedWindowSymbolsWithFile( const std::filesystem::path& filePath )
     for ( const auto boundary : chunkData.blockBoundaries ) {
         bitReader.seek( boundary.encodedOffset );
         const auto window = chunkData.getWindowAt( {}, boundary.decodedOffset );
-        const auto sparseWindow = deflate::getSparseWindow( bitReader, window );
+
+        const auto usedSymbols = deflate::getUsedWindowSymbols( bitReader );
+        std::vector<uint8_t> sparseWindow( std::min<size_t>( deflate::MAX_WINDOW_SIZE, window.size() ), 0 );
+        for ( size_t i = 0; i < sparseWindow.size(); ++i ) {
+            if ( usedSymbols[i + ( usedSymbols.size() - sparseWindow.size() )] ) {
+                sparseWindow[i] = window[i + ( window.size() - sparseWindow.size() )];
+            }
+        };
 
         bitReader.seek( boundary.encodedOffset );
         const auto partialChunkData = GzipChunk<ChunkData>::decodeChunkWithRapidgzip(
