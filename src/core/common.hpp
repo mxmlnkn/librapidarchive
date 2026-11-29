@@ -543,7 +543,7 @@ interleave( const std::vector<Container>& values )
 }
 
 
-[[nodiscard]] inline bool
+[[nodiscard]] constexpr bool
 testFlags( const uint64_t value,
            const uint64_t flags )
 {
