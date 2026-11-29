@@ -2146,11 +2146,13 @@ verifySparseWindow( gzip::BitReader&          bitReader,
     Block</* ENABLE_STATISTICS */ false> block;
 
     /* Check that the created sparse window is correct by setting all sparse bytes to some arbitrary canary token.
-     * If not (should not happen), show a warning and fall back to a non-sparse window. */
-    std::vector<uint8_t> initialWindow( MAX_WINDOW_SIZE, 0 );
+     * If not (should not happen), show a warning and fall back to a non-sparse window.
+     * Reuse the canary buffer because this runs for every subchunk window. */
+    static thread_local std::vector<uint8_t> initialWindow( MAX_WINDOW_SIZE, 1 );
+    std::fill( initialWindow.begin(), initialWindow.end(), 1 );
     for ( size_t i = 0; i < windowByteIsRequired.size(); ++i ) {
-        if ( !windowByteIsRequired[i] ) {
-            initialWindow[i] = 1;
+        if ( windowByteIsRequired[i] != 0 ) {
+            initialWindow[i] = 0;
         }
     }
     block.setInitialWindow( { initialWindow.data(), initialWindow.size() } );
@@ -2207,7 +2209,7 @@ getUsedWindowSymbols( gzip::BitReader& bitReader )
      * the correctness check and assuming that the sparse bytes are cleared to 0, then using zeros for the
      * dummy window is perfect because it will not give mismatches in the case some sparsity is wrong but the
      * data to be sparsed out is 0 anyway! */
-    [[maybe_unused]] std::vector<uint8_t> decompressed;
+    [[maybe_unused]] static thread_local std::vector<uint8_t> decompressed;
     [[maybe_unused]] const auto oldOffset = bitReader.tell();
     size_t nBytesRead{ 0 };
 
@@ -2248,7 +2250,8 @@ getUsedWindowSymbols( gzip::BitReader& bitReader )
         block.setTrackBackreferences( true );
 
         if constexpr ( CHECK_CORRECTNESS ) {
-            decompressed.assign( MAX_WINDOW_SIZE, 0 );
+            decompressed.resize( MAX_WINDOW_SIZE );
+            std::fill( decompressed.begin(), decompressed.end(), 0 );
             block.setInitialWindow( { decompressed.data(), decompressed.size() } );
         }
 
