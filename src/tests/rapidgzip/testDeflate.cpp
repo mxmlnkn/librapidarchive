@@ -724,6 +724,57 @@ testStoredBlockFastPaths()
 }
 
 
+void
+testUpdateDistanceToLastMarker()
+{
+    using namespace deflate;
+
+    const auto naive =
+        [] ( const std::vector<uint16_t>& copied, const size_t previous )
+        {
+            for ( size_t remaining = copied.size(); remaining > 0; --remaining ) {
+                if ( copied[remaining - 1] > std::numeric_limits<uint8_t>::max() ) {
+                    return copied.size() - remaining;
+                }
+            }
+            return previous + copied.size();
+        };
+
+    std::vector<uint16_t> copied;
+    copied.reserve( 258 );
+    for ( size_t size = 1; size <= 258; ++size ) {
+        copied.assign( size, static_cast<uint16_t>( 'A' ) );
+
+        /* A marker-free range must add the copy length, both on the early-out and on the full scan. */
+        for ( const size_t previous : { size_t( 0 ), size_t( 4 ), size_t( 64 ) } ) {
+            for ( const uint16_t distance : { uint16_t( 0 ), uint16_t( 3 ), uint16_t( 1000 ) } ) {
+                auto actual = previous;
+                updateDistanceToLastMarker( VectorView<uint16_t>{ copied.data(), copied.size() }, distance, actual );
+                REQUIRE_EQUAL( actual, naive( copied, previous ) );
+            }
+        }
+
+        /* A single marker at every position, including the 1-3 symbol prefix word. */
+        for ( size_t markerIndex = 0; markerIndex < size; ++markerIndex ) {
+            copied[markerIndex] = static_cast<uint16_t>( MAX_WINDOW_SIZE + 7 );
+            auto actual = size_t( 0 );
+            updateDistanceToLastMarker( VectorView<uint16_t>{ copied.data(), copied.size() },
+                                        uint16_t( MAX_WINDOW_SIZE ), actual );
+            REQUIRE_EQUAL( actual, naive( copied, 0 ) );
+            copied[markerIndex] = static_cast<uint16_t>( 'A' );
+        }
+
+        /* With several markers only the one closest to the end counts. */
+        copied[size - 1] = static_cast<uint16_t>( MAX_WINDOW_SIZE + 1 );
+        copied[size / 2] = static_cast<uint16_t>( MAX_WINDOW_SIZE + 2 );
+        auto actual = size_t( 0 );
+        updateDistanceToLastMarker( VectorView<uint16_t>{ copied.data(), copied.size() },
+                                    uint16_t( MAX_WINDOW_SIZE ), actual );
+        REQUIRE_EQUAL( actual, size_t( 0 ) );
+    }
+}
+
+
 int
 main()
 {
@@ -736,6 +787,7 @@ main()
     testInvalidDynamicHuffmanCodeCount();
     testInvalidDeflateErrors();
     testMarkerBackreferenceCopies();
+    testUpdateDistanceToLastMarker();
     testStoredBlockFastPaths();
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";

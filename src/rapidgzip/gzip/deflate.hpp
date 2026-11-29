@@ -553,6 +553,25 @@ public:
 
 
 /**
+ * @return Index of the highest set bit. The result is undefined for zero, matching the hardware
+ *         instruction. C++20 provides std::countl_zero, which is well-defined for zero.
+ */
+[[nodiscard]] forceinline unsigned int
+highestSetBit( const uint64_t value ) noexcept
+{
+#if defined( __GNUC__ ) || defined( __clang__ )
+    return 63U - static_cast<unsigned int>( __builtin_clzll( value ) );
+#else
+    unsigned int result{ 63 };
+    for ( auto mask = uint64_t( 1 ) << 63U; ( value & mask ) == 0; mask >>= 1U ) {
+        --result;
+    }
+    return result;
+#endif
+}
+
+
+/**
  * Update @p distanceToLastMarkerByte after copying @p copied marker symbols.
  *
  * @param copied Freshly copied marker symbols. Must not be zero-length.
@@ -570,30 +589,32 @@ updateDistanceToLastMarker( const VectorView<uint16_t> copied,
         return;
     }
 
-    /* Matches into the unknown window usually end in a marker, which the scalar check finds immediately. */
-    if ( copied[copied.size() - 1] > std::numeric_limits<uint8_t>::max() ) {
-        distanceToLastMarkerByte = 0;
-        return;
-    }
-
-    /* Only the distance to the last marker is needed, so scan 64-bit words from the end and inspect the
-     * individual symbols only for the one word that contains a marker. The mask checks the high byte of each
-     * 16-bit lane. Do not use loadUnaligned here because it interprets the bytes as a little-endian stream,
-     * while the window is a host-order uint16_t array. On big-endian, the mask would select the low bytes. */
+    /* Only the distance to the last marker is needed. Scan 64-bit words from the end and locate the highest
+     * marker lane with a bit scan instead of checking the remaining individual symbols one by one. The mask
+     * checks the high byte of each 16-bit lane. Do not use loadUnaligned here because it interprets the bytes
+     * as a little-endian stream, while the window is a host-order uint16_t array. On big-endian, the mask
+     * would select the low bytes. */
     constexpr auto HIGH_BYTE_MASK = 0xFF00FF00FF00FF00ULL;
-    size_t remaining = copied.size() - 1;
+    size_t remaining = copied.size();
     for ( ; remaining >= 4; remaining -= 4 ) {
         uint64_t word;
         std::memcpy( &word, copied.data() + remaining - 4, sizeof( word ) );
-        if ( ( word & HIGH_BYTE_MASK ) != 0U ) {
-            break;
+        const auto markerBits = word & HIGH_BYTE_MASK;
+        if ( markerBits != 0U ) {
+            const auto lane = ( highestSetBit( markerBits ) - 8U ) / 16U;
+            distanceToLastMarkerByte = copied.size() - remaining + ( 3U - lane );
+            return;
         }
     }
-    /* After skipping over chunks of 4x16-bit symbols, all without high bits set,
-     * now analyze the tail or the match with high bits set. */
-    for ( ; remaining > 0; --remaining ) {
-        if ( copied[remaining - 1] > std::numeric_limits<uint8_t>::max() ) {
-            distanceToLastMarkerByte = copied.size() - remaining;
+    /* The remaining 0-3 symbols at the front of the range. Only the copied symbols are valid, so the rest of
+     * the word stays zero and cannot produce a false marker. */
+    if ( remaining > 0 ) {
+        uint64_t word{ 0 };
+        std::memcpy( &word, copied.data(), remaining * sizeof( uint16_t ) );
+        const auto markerBits = word & HIGH_BYTE_MASK;
+        if ( markerBits != 0U ) {
+            const auto lane = ( highestSetBit( markerBits ) - 8U ) / 16U;
+            distanceToLastMarkerByte = copied.size() - 1 - lane;
             return;
         }
     }
