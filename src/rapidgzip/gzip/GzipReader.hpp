@@ -156,7 +156,7 @@ public:
             return m_blockMap->back().second;
         }
 
-        throw std::invalid_argument( "Can't get stream size when not finished reading at least once!" );
+        return std::nullopt;
     }
 
     uintmax_t
