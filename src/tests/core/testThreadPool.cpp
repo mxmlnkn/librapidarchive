@@ -1,9 +1,11 @@
 #include <algorithm>
+#include <atomic>
 #include <iostream>
 #include <thread>
 #include <vector>
 
 #include <core/common.hpp>
+#include <core/TestHelpers.hpp>
 #include <core/ThreadPool.hpp>
 
 
@@ -49,6 +51,36 @@ testThreadPool( unsigned int nThreads,
 }
 
 
+void
+testCompletionNotification()
+{
+    ThreadPool threadPool( 2 );
+    auto observed = threadPool.completedTaskCount();
+    auto future = threadPool.submit( [] () { return 42; } );
+    REQUIRE( threadPool.waitForAnyCompletion( observed, std::chrono::seconds( 5 ) ) );
+    REQUIRE_EQUAL( future.get(), 42 );
+    REQUIRE( observed >= 1 );
+
+    const auto beforeTimeout = threadPool.completedTaskCount();
+    observed = beforeTimeout;
+    REQUIRE( !threadPool.waitForAnyCompletion( observed, std::chrono::milliseconds( 20 ) ) );
+    REQUIRE_EQUAL( observed, beforeTimeout );
+
+    /* stop() must wake a waiter even if no task completes. */
+    ThreadPool stoppedPool( 1 );
+    auto stoppedObserved = stoppedPool.completedTaskCount();
+    std::atomic<bool> stoppedWakeup{ false };
+    std::thread waiter( [&] () {
+                            stoppedWakeup = stoppedPool.waitForAnyCompletion( stoppedObserved,
+                                                                              std::chrono::seconds( 10 ) );
+                        } );
+    std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
+    stoppedPool.stop();
+    waiter.join();
+    REQUIRE( stoppedWakeup );
+}
+
+
 int
 main()
 {
@@ -60,6 +92,7 @@ main()
     testThreadPool( 2, 6 );
     testThreadPool( 16, 16 );
     testThreadPool( 16, 17 );
+    testCompletionNotification();
 
     return 0;
 }

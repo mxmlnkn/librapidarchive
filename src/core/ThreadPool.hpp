@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
+#include <cstdint>
 #include <deque>
 #include <future>
 #include <map>
@@ -120,6 +122,12 @@ public:
             m_threadPoolRunning = false;
             m_pingWorkers.notify_all();
         }
+        /* Wake waitForAnyCompletion() so it can observe the stopped pool instead of waiting for a task.
+         * The empty critical section prevents a lost wakeup between its predicate check and wait. */
+        {
+            const std::scoped_lock lock( m_completionMutex );
+        }
+        m_completionCondition.notify_all();
 
     #ifdef WITH_PYTHON_SUPPORT
         /* The GIL needs to be unlocked for the worker threads to not wait infinitely when calling methods
@@ -184,7 +192,56 @@ public:
                                 [] ( size_t sum, const auto& tasks ) { return sum + tasks.second.size(); } );
     }
 
+    /** Number of tasks whose packaged task has stored its result or exception. */
+    [[nodiscard]] uint64_t
+    completedTaskCount() const
+    {
+        const std::scoped_lock lock( m_completionMutex );
+        return m_completedTaskCount;
+    }
+
+    /**
+     * Waits until at least one task has completed since @p observedCompletedTaskCount, the pool is
+     * stopped, or the timeout expires. This is the pool-level equivalent of std::when_any (C++26),
+     * reduced to the only fact the prefetch pipeline needs: that some task completed. C++17 has no
+     * when_any or future continuation, so a single std::future cannot observe the other in-flight
+     * tasks; polling one future every few milliseconds was the old workaround.
+     *
+     * The counter is incremented after the packaged task has stored its result or exception, so a
+     * caller woken by the change can read a ready future. The caller must snapshot the counter before
+     * checking the condition it waits for: any completion that changes that condition must also
+     * change the counter, otherwise the wait can miss it. Deferred tasks from a zero-thread pool do
+     * not notify; a caller that can submit deferred tasks must handle std::future_status::deferred.
+     *
+     * @param observedCompletedTaskCount Snapshot from completedTaskCount(). Updated to the current count.
+     * @return True if the count changed or the pool stopped, false on timeout.
+     */
+    [[nodiscard]] bool
+    waitForAnyCompletion( uint64_t&                       observedCompletedTaskCount,
+                          const std::chrono::milliseconds timeout ) const
+    {
+        std::unique_lock lock( m_completionMutex );
+        const auto changed = m_completionCondition.wait_for(
+            lock, timeout,
+            [&] () {
+                return ( m_completedTaskCount != observedCompletedTaskCount )
+                       || !m_threadPoolRunning.load();
+            } );
+        observedCompletedTaskCount = m_completedTaskCount;
+        return changed;
+    }
+
 private:
+    /** Does not lock the completion mutex. Call under a lock or from notifyTaskCompletion(). */
+    void
+    notifyTaskCompletion()
+    {
+        {
+            const std::scoped_lock lock( m_completionMutex );
+            ++m_completedTaskCount;
+        }
+        m_completionCondition.notify_all();
+    }
     /**
      * Does not lock! Therefore it is a private method that should only be called with a lock.
      */
@@ -219,7 +276,16 @@ private:
                 auto task = std::move( nonEmptyTasks->second.front() );
                 nonEmptyTasks->second.pop_front();
                 tasksLock.unlock();
-                task();
+
+                /* The packaged task has stored its result or exception before operator() returns. Wake
+                 * waiters only after that point so that a future observed after the wakeup is ready. */
+                try {
+                    task();
+                } catch ( ... ) {
+                    notifyTaskCompletion();
+                    throw;
+                }
+                notifyTaskCompletion();
             }
         }
     }
@@ -232,6 +298,10 @@ private:
 
 private:
     std::atomic<bool> m_threadPoolRunning = true;
+
+    mutable std::mutex m_completionMutex;
+    mutable std::condition_variable m_completionCondition;
+    uint64_t m_completedTaskCount{ 0 };
 
     const size_t m_threadCount;
     const ThreadPinning m_threadPinning;

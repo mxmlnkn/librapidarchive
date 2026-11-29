@@ -199,7 +199,10 @@ public:
             /* Clear caches while updating the unused entries statistic. */
             m_cache.shrinkTo( 0 );
             m_prefetchCache.shrinkTo( 0 );
-            std::cerr << ( ThreadSafeOutput() << "[BlockFetcher::~BlockFetcher]" << statistics().print() );
+            std::cerr << ( ThreadSafeOutput() << "[BlockFetcher::~BlockFetcher]" << statistics().print()
+                           << "\n    Thread Pool"
+                           << "\n        Completed Tasks               : " << m_threadPool.completedTaskCount()
+                           << "\n" );
         }
     }
 
@@ -311,8 +314,15 @@ public:
 
         [[maybe_unused]] const auto tFutureGetStart = now();
         using namespace std::chrono_literals;
-        /* At ~4 MiB compressed blocks and ~200 MB/s compressed bandwidth for base64, one block might take ~20ms. */
-        while ( queuedResult.wait_for( 1ms ) == std::future_status::timeout ) {
+        /* The thread pool wakes us when any task completes, which is enough to refill the pipeline. The
+         * 1 s timeout is only a safety net for a stopped pool. Deferred futures from a zero-thread pool
+         * return std::future_status::deferred and skip this loop entirely.
+         * Take the snapshot before checking the future: the worker increments the counter after storing
+         * the result, so a completion that makes queuedResult ready between the check and the wait also
+         * changes the counter. This ordering makes the wakeup impossible to miss. */
+        auto observedTaskCompletions = m_threadPool.completedTaskCount();
+        while ( queuedResult.wait_for( 0s ) == std::future_status::timeout ) {
+            (void)m_threadPool.waitForAnyCompletion( observedTaskCompletions, 1s );
             prefetchNewBlocks( getPartitionOffsetFromOffset, resultIsReady );
         }
         std::shared_ptr<BlockData> result;
