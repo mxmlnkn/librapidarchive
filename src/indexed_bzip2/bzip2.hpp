@@ -141,19 +141,6 @@ expandRLEAvx512( const uint8_t* source,
 using BitReader = rapidgzip::BitReader<true, uint64_t>;
 
 
-#if defined( __ARM_NEON )
-/**
- * @return four mask bits per byte, set for equal bytes, so that ctz(mask) / 4 is the first equal byte.
- */
-[[nodiscard]] inline uint64_t
-equalByteMask( const uint8x16_t equal ) noexcept
-{
-    const auto narrowed = vshrn_n_u16( vreinterpretq_u16_u8( equal ), 4 );
-    return vget_lane_u64( vreinterpret_u64_u8( narrowed ), 0 );
-}
-#endif
-
-
 /**
  * @return 1..9 representing the bzip2 block size of 100k to 900k
  */
@@ -1002,7 +989,7 @@ Block::BurrowsWheelerTransformData::decodeBlock( const size_t nMaxBytesToDecode,
             }
         #endif
 
-        #if LIBRAPIDARCHIVE_HAS_SSE2 || defined( __ARM_NEON )
+        #if LIBRAPIDARCHIVE_HAS_SSE2 || LIBRAPIDARCHIVE_HAS_NEON
             /* Scan 16 positions at once. The scalar loop short-circuits after the first mismatch, but it still costs
              * one load and one compare per literal. A 128-bit/16-byte compare finds the first run start and lets whole
              * blocks of literals be copied with one load and one store. */
@@ -1038,7 +1025,9 @@ Block::BurrowsWheelerTransformData::decodeBlock( const size_t nMaxBytesToDecode,
                 const auto v3 = vld1q_u8( source + 3 );
                 const auto equal = vandq_u8( vandq_u8( vceqq_u8( v0, v1 ), vceqq_u8( v0, v2 ) ),
                                              vceqq_u8( v0, v3 ) );
-                const auto runStartMask = equalByteMask( equal );
+                /* Four mask bits per byte, set for equal bytes, so that ctz(mask) / 4 is the first equal byte. */
+                const auto narrowed = vshrn_n_u16( vreinterpretq_u16_u8( equal ), 4 );
+                const auto runStartMask = vget_lane_u64( vreinterpret_u64_u8( narrowed ), 0 );
                 if ( runStartMask == 0 ) {
                     vst1q_u8( reinterpret_cast<uint8_t*>( outputBuffer + nBytesDecoded ), v0 );
                     nBytesDecoded += 16;

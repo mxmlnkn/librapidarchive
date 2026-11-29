@@ -27,15 +27,6 @@
 /* Also provides LIBRAPIDARCHIVE_HAS_SSE2 and the SSE2 intrinsics used by createLastToFirstMapping. */
 #include "Bzip2MoveToFront.hpp"
 
-/* AArch64 has the table lookup and byte-extension instructions the NEON kernel needs. ARMv7 keeps the
- * portable kernel; its NEON Move-to-Front helper is still used by it. */
-#if defined( __aarch64__ ) && defined( __ARM_NEON )
-    #include <arm_neon.h>
-    #define LIBRAPIDARCHIVE_BZIP2_NEON_KERNELS 1
-#else
-    #define LIBRAPIDARCHIVE_BZIP2_NEON_KERNELS 0
-#endif
-
 #if defined( __GNUC__ ) || defined( __clang__ )
     #define LIBRAPIDARCHIVE_BZIP2_RESTRICT __restrict__
 #elif defined( _MSC_VER )
@@ -86,7 +77,7 @@ isSupported( const SimdKernel kernel ) noexcept
     case SimdKernel::AVX512:
         break;
     #endif
-    #if LIBRAPIDARCHIVE_BZIP2_NEON_KERNELS
+    #if LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS
     case SimdKernel::NEON:
         return true;
     #else
@@ -519,7 +510,7 @@ alignas( 64 ) static constexpr std::array<uint8_t, 64> SYMBOL_KERNEL_FRONT_SHIFT
 
 #endif  // LIBRAPIDARCHIVE_COMPILE_X86_64_SIMD_KERNELS
 
-#if LIBRAPIDARCHIVE_BZIP2_NEON_KERNELS
+#if LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS
 
 /* Two 16-byte table lookup controls per symbol: how to permute the 32 front list entries. */
 alignas( 16 ) static constexpr std::array<uint8_t, ( SIMD_KERNEL_FRONT_SIZE + 1 ) * 32>
@@ -549,7 +540,7 @@ alignas( 16 ) static constexpr std::array<uint8_t, 256> SYMBOL_KERNEL_POSITIONS_
         return result;
     }();
 
-#endif  // LIBRAPIDARCHIVE_BZIP2_NEON_KERNELS
+#endif  // LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS
 
 
 #define LIBRAPIDARCHIVE_BZIP2_KERNEL_VARIANT 0
@@ -588,7 +579,7 @@ alignas( 16 ) static constexpr std::array<uint8_t, 256> SYMBOL_KERNEL_POSITIONS_
 
 #endif  // LIBRAPIDARCHIVE_COMPILE_X86_64_SIMD_KERNELS
 
-#if LIBRAPIDARCHIVE_BZIP2_NEON_KERNELS
+#if LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS
 
 #define LIBRAPIDARCHIVE_BZIP2_KERNEL_VARIANT 3
 #define LIBRAPIDARCHIVE_BZIP2_KERNEL_NAME decodeSymbolsNEON
@@ -598,7 +589,7 @@ alignas( 16 ) static constexpr std::array<uint8_t, 256> SYMBOL_KERNEL_POSITIONS_
 #undef LIBRAPIDARCHIVE_BZIP2_KERNEL_NAME
 #undef LIBRAPIDARCHIVE_BZIP2_KERNEL_TARGET
 
-#endif  // LIBRAPIDARCHIVE_BZIP2_NEON_KERNELS
+#endif  // LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS
 
 using SymbolKernel = rapidgzip::simd::SimdKernel;
 
@@ -665,7 +656,7 @@ decodeSymbols( SymbolDecoderState&  state,
                size_t&              bitOffset,
                const SymbolKernel   kernel ) noexcept
 {
-#if LIBRAPIDARCHIVE_COMPILE_X86_64_SIMD_KERNELS || LIBRAPIDARCHIVE_BZIP2_NEON_KERNELS
+#if LIBRAPIDARCHIVE_COMPILE_X86_64_SIMD_KERNELS || LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS
     switch ( kernel )
     {
 #if LIBRAPIDARCHIVE_COMPILE_X86_64_SIMD_KERNELS
@@ -676,7 +667,7 @@ decodeSymbols( SymbolDecoderState&  state,
     case SymbolKernel::SSE41:
         return decodeSymbolsSSE41( state, buffer, bufferSize, bitOffset );
 #endif
-#if LIBRAPIDARCHIVE_BZIP2_NEON_KERNELS
+#if LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS
     case SymbolKernel::NEON:
         return decodeSymbolsNEON( state, buffer, bufferSize, bitOffset );
 #endif
@@ -924,7 +915,7 @@ createLastToFirstMappingAVX512( const uint8_t* LIBRAPIDARCHIVE_BZIP2_RESTRICT  r
 
 #endif  // LIBRAPIDARCHIVE_COMPILE_X86_64_SIMD_KERNELS
 
-#if LIBRAPIDARCHIVE_BZIP2_NEON_KERNELS
+#if LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS
 
 [[nodiscard]] inline uint32_t
 createLastToFirstMappingNEON( const uint8_t* LIBRAPIDARCHIVE_BZIP2_RESTRICT  records,
@@ -986,7 +977,7 @@ createLastToFirstMappingNEON( const uint8_t* LIBRAPIDARCHIVE_BZIP2_RESTRICT  rec
     return static_cast<uint32_t>( target - lastToFirstMapping );
 }
 
-#endif  // LIBRAPIDARCHIVE_BZIP2_NEON_KERNELS
+#endif  // LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS
 
 
 /**
@@ -1001,7 +992,7 @@ createLastToFirstMapping( const uint8_t* LIBRAPIDARCHIVE_BZIP2_RESTRICT  records
                           uint32_t* LIBRAPIDARCHIVE_BZIP2_RESTRICT const lastToFirstMapping,
                           std::array<uint32_t, 256>&                     byteCounts ) noexcept
 {
-#if LIBRAPIDARCHIVE_BZIP2_NEON_KERNELS
+#if LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS
     return createLastToFirstMappingNEON( records, recordCount, lastToFirstMapping, byteCounts );
 #elif LIBRAPIDARCHIVE_COMPILE_X86_64_SIMD_KERNELS
     using Function = uint32_t ( * )( const uint8_t*, size_t, uint32_t*, std::array<uint32_t, 256>& ) noexcept;

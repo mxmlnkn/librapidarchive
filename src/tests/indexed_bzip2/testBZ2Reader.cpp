@@ -234,7 +234,7 @@ testLastToFirstMappingKernels()
         compare( bzip2::createLastToFirstMappingAVX512 );
     }
 #endif
-#if LIBRAPIDARCHIVE_BZIP2_NEON_KERNELS
+#if LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS
     compare( bzip2::createLastToFirstMappingNEON );
 #endif
 }

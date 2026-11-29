@@ -11,14 +11,6 @@
 #include <core/common.hpp>
 #include <core/simd.hpp>
 
-#if LIBRAPIDARCHIVE_HAS_SSE2
-    #include <emmintrin.h>
-#endif
-#if defined( __ARM_NEON )
-    #include <arm_neon.h>
-#endif
-
-
 namespace bzip2
 {
 /**
@@ -29,7 +21,7 @@ namespace bzip2
 using PackedMTF = std::array<uint64_t, 256 / 8>;
 
 
-#if defined( __ARM_NEON ) && defined( __BYTE_ORDER__ ) && ( __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__ )
+#if LIBRAPIDARCHIVE_HAS_NEON && defined( __BYTE_ORDER__ ) && ( __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__ )
 /* Compares each of the first 64 list positions against the insert position. */
 constexpr std::array<uint8_t, 64> MTF_INDEX_BYTES =
     [] ()
@@ -266,7 +258,7 @@ moveToFront( PackedMTF&   mtf,
         return head;
     }
 #endif
-#if defined( __ARM_NEON ) && defined( __BYTE_ORDER__ ) && ( __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__ )
+#if LIBRAPIDARCHIVE_HAS_NEON && defined( __BYTE_ORDER__ ) && ( __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__ )
     if ( position < 64 ) {
         auto* const data = reinterpret_cast<uint8_t*>( mtf.data() );
         const auto head = data[position];

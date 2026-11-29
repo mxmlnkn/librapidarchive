@@ -24,6 +24,22 @@
     #define LIBRAPIDARCHIVE_COMPILE_X86_64_SIMD_KERNELS 0
 #endif
 
+/* NEON is available on AArch64 and on ARMv7 builds that enable it. */
+#if defined( __ARM_NEON ) || defined( __aarch64__ )
+    #include <arm_neon.h>
+    #define LIBRAPIDARCHIVE_HAS_NEON 1
+#else
+    #define LIBRAPIDARCHIVE_HAS_NEON 0
+#endif
+
+/* The bzip2 symbol and newline kernels need the AArch64 byte/table instructions.
+ * ARMv7 keeps the portable kernels but can still use the NEON Move-to-Front helper. */
+#if LIBRAPIDARCHIVE_HAS_NEON && defined( __aarch64__ )
+    #define LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS 1
+#else
+    #define LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS 0
+#endif
+
 /* SSE2 is baseline on x86_64 and on 32-bit MSVC with /arch:SSE2. On 32-bit GCC/Clang it requires -msse2.
  * ARM64EC defines _M_X64/_M_AMD64 but is an ARM64 target and must not take the x86 SSE2 path. */
 #if ( defined( __SSE2__ ) || ( defined( _M_IX86_FP ) && ( _M_IX86_FP >= 2 ) ) \
