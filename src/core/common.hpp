@@ -22,6 +22,8 @@
 #include <utility>
 #include <vector>
 
+#include <core/simd.hpp>
+
 #ifdef WITH_PYTHON_SUPPORT
     #include <Python.h>
 #endif
@@ -609,10 +611,109 @@ loadUnaligned( const void* data )
 }
 
 
+namespace simd
+{
+namespace NewlineCounter
+{
+inline size_t
+countPortable( const std::string_view& view ) noexcept
+{
+    return std::count( view.begin(), view.end(), '\n' );
+}
+
+
+#if LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS
+inline size_t
+countNEON( const std::string_view& view ) noexcept
+{
+    const auto newline = vdupq_n_u8( '\n' );
+    size_t i = 0;
+    size_t result = 0;
+    for ( ; i + sizeof( newline ) <= view.size(); i += sizeof( newline ) ) {
+        const auto chunk = vld1q_u8( reinterpret_cast<const uint8_t*>( view.data() + i ) );
+        /* Turn 0xFF into 1 so that the horizontal byte sum fits into a uint8_t (max 16). */
+        const auto matches = vshrq_n_u8( vceqq_u8( chunk, newline ), 7 );
+        result += vaddvq_u8( matches );
+    }
+    for ( ; i < view.size(); ++i ) {
+        result += ( view[i] == '\n' ) ? 1U : 0U;
+    }
+    return result;
+}
+#endif
+
+
+#if LIBRAPIDARCHIVE_COMPILE_X86_64_SIMD_KERNELS
+__attribute__( ( target( "avx2" ) ) )
+inline size_t
+countAVX2( const std::string_view& view ) noexcept
+{
+    const auto newline = _mm256_set1_epi8( '\n' );
+    size_t i = 0;
+    size_t result = 0;
+    for ( ; i + sizeof( newline ) <= view.size(); i += sizeof( newline ) ) {
+        const auto chunk = _mm256_loadu_si256( reinterpret_cast<const __m256i*>( view.data() + i ) );
+        const auto mask = static_cast<uint32_t>( _mm256_movemask_epi8( _mm256_cmpeq_epi8( chunk, newline ) ) );
+        result += static_cast<size_t>( __builtin_popcount( mask ) );
+    }
+    for ( ; i < view.size(); ++i ) {
+        result += ( view[i] == '\n' ) ? 1U : 0U;
+    }
+    return result;
+}
+
+
+__attribute__( ( target( "avx512f,avx512bw" ) ) )
+inline size_t
+countAVX512( const std::string_view& view ) noexcept
+{
+    const auto newline = _mm512_set1_epi8( '\n' );
+    size_t i = 0;
+    size_t result = 0;
+    for ( ; i + sizeof( newline ) <= view.size(); i += sizeof( newline ) ) {
+        const auto mask = static_cast<uint64_t>(
+            _mm512_cmpeq_epi8_mask( _mm512_loadu_si512( view.data() + i ), newline ) );
+        result += static_cast<size_t>( __builtin_popcountll( mask ) );
+    }
+    for ( ; i < view.size(); ++i ) {
+        result += ( view[i] == '\n' ) ? 1U : 0U;
+    }
+    return result;
+}
+#endif
+
+
+inline size_t
+count( const std::string_view& view ) noexcept
+{
+#if LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS
+    return countNEON( view );
+#elif LIBRAPIDARCHIVE_COMPILE_X86_64_SIMD_KERNELS
+    using Function = size_t ( * )( const std::string_view& ) noexcept;
+    static const auto function =
+        [] () -> Function
+        {
+            if ( __builtin_cpu_supports( "avx512bw" ) ) {
+                return countAVX512;
+            }
+            if ( __builtin_cpu_supports( "avx2" ) ) {
+                return countAVX2;
+            }
+            return countPortable;
+        }();
+    return function( view );
+#else
+    return countPortable( view );
+#endif
+}
+}  // namespace NewlineCounter
+}  // namespace simd
+
+
 [[nodiscard]] inline size_t
 countNewlines( const std::string_view& view )
 {
-    return std::count( view.begin(), view.end(), '\n' );
+    return simd::NewlineCounter::count( view );
 }
 
 

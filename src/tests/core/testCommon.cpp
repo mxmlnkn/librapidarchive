@@ -115,6 +115,20 @@ testCountNewlines()
     REQUIRE_EQUAL( countNewlines( "\n \n" ), 2U );
     REQUIRE_EQUAL( countNewlines( " \n \n" ), 2U );
     REQUIRE_EQUAL( countNewlines( " \n \n " ), 2U );
+
+    for ( const auto size : { 31U, 32U, 33U, 63U, 64U, 65U, 127U, 128U, 129U, 1000U } ) {
+        std::string text( size, 'x' );
+        size_t expected = 0;
+        for ( size_t i = 0; i < text.size(); i += 7 ) {
+            text[i] = '\n';
+            ++expected;
+        }
+        if ( !text.empty() && ( text.back() != '\n' ) ) {
+            text.back() = '\n';
+            ++expected;
+        }
+        REQUIRE_EQUAL( countNewlines( text ), expected );
+    }
 }
 
 
