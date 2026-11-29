@@ -165,7 +165,16 @@ public:
         auto resultFuture = packagedTask.get_future();
         m_tasks[priority].emplace_back( std::move( packagedTask ) );
 
-        if ( ( m_threads.size() < m_threadCount ) && ( m_idleThreadCount == 0 ) ) {
+        /* A non-idle worker is either running a task or has just been spawned and will pick one up.
+         * Together with the queued tasks, that gives the number of workers the current backlog needs.
+         * The old check only spawned when no worker was idle at the submit instant, so a burst of
+         * submits made while one worker was still idle kept that single worker, and no later submit
+         * was guaranteed to repair the pool. */
+        const auto queuedTasks = std::accumulate( m_tasks.begin(), m_tasks.end(), size_t( 0 ),
+                                                  [] ( auto sum, auto& pair ) { return sum + pair.second.size(); } );
+        const auto busyThreadCount = m_threads.size() - m_idleThreadCount.load();
+        const auto requiredThreadCount = std::min( m_threadCount, busyThreadCount + queuedTasks );
+        while ( m_threads.size() < requiredThreadCount ) {
             spawnThread();
         }
 

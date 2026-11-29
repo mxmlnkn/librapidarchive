@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <iostream>
 #include <thread>
 #include <vector>
@@ -51,6 +52,35 @@ testThreadPool( unsigned int nThreads,
 }
 
 
+/**
+ * The old spawn condition only looked at whether a worker was idle at the submit instant. A burst of
+ * two submits made while the single worker was idle therefore never spawned the second worker and the
+ * tasks ran one after the other. The pool must size itself for the queued tasks, not for the submit
+ * pattern.
+ */
+void
+testBurstWhileIdleSpawnsWorker()
+{
+    ThreadPool threadPool( 2 );
+
+    /* Create exactly one worker and give it time to fall back to sleep. */
+    auto warmup = threadPool.submit( [] () { return std::this_thread::get_id(); } );
+    warmup.get();
+    std::this_thread::sleep_for( std::chrono::milliseconds( 50 ) );
+
+    auto first = threadPool.submit( [] () {
+        std::this_thread::sleep_for( std::chrono::milliseconds( 100 ) );
+        return std::this_thread::get_id();
+    } );
+    auto second = threadPool.submit( [] () {
+        std::this_thread::sleep_for( std::chrono::milliseconds( 100 ) );
+        return std::this_thread::get_id();
+    } );
+
+    REQUIRE( first.get() != second.get() );
+}
+
+
 void
 testCompletionNotification()
 {
@@ -92,6 +122,7 @@ main()
     testThreadPool( 2, 6 );
     testThreadPool( 16, 16 );
     testThreadPool( 16, 17 );
+    testBurstWhileIdleSpawnsWorker();
     testCompletionNotification();
 
     return 0;
