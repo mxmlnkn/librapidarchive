@@ -76,6 +76,36 @@ public:
         }
     }
 
+    /**
+     * Insert @p sharedWindow only if no window exists for @p encodedBlockOffset.
+     *
+     * This is intended for early/raw window publishers, which must not overwrite an existing window. In
+     * particular, it must not replace an empty window (which signals that no window is required) or a final
+     * sparse/compressed window published after post-processing. See GzipChunkFetcher::publishLastWindow().
+     *
+     * @return true if the window was inserted, false if a window already existed.
+     */
+    bool
+    tryEmplace( const uint64_t encodedBlockOffset,
+                SharedWindow   sharedWindow )
+    {
+        if ( !sharedWindow ) {
+            return false;
+        }
+
+        const std::scoped_lock lock( m_mutex );
+
+        auto position = m_windows.end();
+        if ( !m_windows.empty() && ( m_windows.rbegin()->first >= encodedBlockOffset ) ) {
+            position = m_windows.lower_bound( encodedBlockOffset );
+            if ( ( position != m_windows.end() ) && ( position->first == encodedBlockOffset ) ) {
+                return false;
+            }
+        }
+        m_windows.emplace_hint( position, encodedBlockOffset, std::move( sharedWindow ) );
+        return true;
+    }
+
     [[nodiscard]] SharedWindow
     get( uint64_t encodedOffsetInBits ) const
     {
