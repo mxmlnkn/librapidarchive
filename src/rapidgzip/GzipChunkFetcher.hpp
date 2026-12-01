@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <iostream>
@@ -760,6 +761,7 @@ private:
 
         const auto expectedDecodedSize = blockInfo ? blockInfo->decodedSizeInBytes : std::optional<size_t>{};
         const auto hasInitialWindow = static_cast<bool>( sharedWindow );
+
         auto result = decodeBlock(
             m_sharedFileReader->clone(),
             blockOffset,
@@ -772,7 +774,13 @@ private:
             m_cancelThreads,
             chunkDataConfiguration,
             /* untilOffsetIsExact */ blockInfo.has_value()
-            || ( m_isBgzfFile && ( nextBlockOffset != std::numeric_limits<uint64_t>::max() ) ) );
+            || ( m_isBgzfFile && ( nextBlockOffset != std::numeric_limits<uint64_t>::max() ) ),
+            /* window getter */ [this] ( uint64_t encodedOffsetInBits ) -> SharedDecompressedWindow {
+                if ( const auto sharedWindow = m_windowMap->get( encodedOffsetInBits ) ) {
+                    return sharedWindow->decompress();
+                }
+                return nullptr;
+            } );
 
         /* The wrapper path validates the decoded size, but without an initial window decoding starts at a
          * stream or member boundary and goes through the rapidgzip decoder instead. Imported BGZF indexes
@@ -809,22 +817,32 @@ public:
      *                      start.
      */
     [[nodiscard]] static ChunkData
-    decodeBlock( UniqueFileReader &&             sharedFileReader,
-                 uint64_t                  const blockOffset,
-                 uint64_t                  const untilOffset,
-                 SharedWindow                    initialWindow,
-                 std::optional<size_t>     const decodedSize,
-                 std::atomic<bool>        const& cancelThreads,
-                 ChunkConfiguration        const chunkDataConfiguration,
-                 bool                      const untilOffsetIsExact = false )
+    decodeBlock( UniqueFileReader &&                                        sharedFileReader,
+                 const uint64_t                                             blockOffset,
+                 const uint64_t                                             untilOffset,
+                 SharedWindow                                               initialWindow,
+                 const std::optional<size_t>                                decodedSize,
+                 const std::atomic<bool>&                                   cancelThreads,
+                 const ChunkConfiguration                                   chunkDataConfiguration,
+                 const bool                                                 untilOffsetIsExact = false,
+                 const std::function<SharedDecompressedWindow( uint64_t )>& periodicWindowGetter = {} )
     {
-        if ( chunkDataConfiguration.fileType == FileType::BZIP2 ) {
+        switch ( chunkDataConfiguration.fileType )
+        {
+        case FileType::BZIP2:
             return Bzip2Chunk<ChunkData>::decodeChunk(
                 std::move( sharedFileReader ), blockOffset, untilOffset, cancelThreads, chunkDataConfiguration );
+        case FileType::NONE:
+            /* Might also throw on this one, but would need to check first whether this may happen for valid data. */
+        case FileType::BGZF:
+        case FileType::GZIP:
+        case FileType::ZLIB:
+        case FileType::DEFLATE:
+            return GzipChunk<ChunkData>::decodeChunk(
+                std::move( sharedFileReader ), blockOffset, untilOffset, std::move( initialWindow ),
+                decodedSize, cancelThreads, chunkDataConfiguration, untilOffsetIsExact, periodicWindowGetter );
         }
-        return GzipChunk<ChunkData>::decodeChunk(
-            std::move( sharedFileReader ), blockOffset, untilOffset, std::move( initialWindow ),
-            decodedSize, cancelThreads, chunkDataConfiguration, untilOffsetIsExact );
+        throw std::invalid_argument( "Unknown chunk file type!" );
     }
 
 private:
