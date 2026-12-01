@@ -84,6 +84,8 @@ public:
         /** Using C++20, we would be able to use std::atomic<double> instead of the mutex! Same for other tracking. */
         mutable std::mutex mutex;
         uint64_t preemptiveStopCount{ 0 };
+        std::atomic<uint64_t> directWindowPublishCount{ 0 };
+        std::atomic<uint64_t> decompressedWindowCount{ 0 };
         double queuePostProcessingDuration{ 0 };
     };
 
@@ -191,6 +193,8 @@ public:
                 out << "\n";
             }
             out << "    Chunks exceeding max. compression ratio  : " << m_statistics.preemptiveStopCount << "\n";
+            out << "    Chunks publishing windows asynchronously : " << m_statistics.directWindowPublishCount << "\n";
+            out << "    Windows decompressed on main thread      : " << m_statistics.decompressedWindowCount << "\n";
 
             const auto& fetcherStatistics = BaseType::statistics();
             const auto decodeDuration =
@@ -379,9 +383,17 @@ private:
                     << " should exist at this point!";
             throw std::logic_error( std::move( message ).str() );
         }
+        if ( sharedLastWindow->compressionType() != CompressionType::NONE ) {
+            ++m_statistics.decompressedWindowCount;
+        }
         const auto lastWindow = sharedLastWindow->decompress();
 
-        postProcessChunk( chunkData, lastWindow );
+        /* Post-process chunk. */
+        if constexpr ( REPLACE_MARKERS_IN_PARALLEL ) {
+            waitForReplacedMarkers( chunkData, lastWindow );
+        } else {
+            chunkData->applyWindow( *lastWindow, chunkData->windowCompressionType() );
+        }
 
         /* Care has to be taken that we store the correct block offset not the speculative possible range!
          * This call corrects encodedSizeInBits, which only contains a guess from finalize().
@@ -506,17 +518,6 @@ private:
     }
 
     void
-    postProcessChunk( const std::shared_ptr<ChunkData>& chunkData,
-                      const SharedDecompressedWindow&   lastWindow )
-    {
-        if constexpr ( REPLACE_MARKERS_IN_PARALLEL ) {
-            waitForReplacedMarkers( chunkData, lastWindow );
-        } else {
-            chunkData->applyWindow( *lastWindow, chunkData->windowCompressionType() );
-        }
-    }
-
-    void
     waitForReplacedMarkers( const std::shared_ptr<ChunkData>& chunkData,
                             const SharedDecompressedWindow&   lastWindow )
     {
@@ -574,24 +575,21 @@ private:
         for ( const auto triedStartOffset : sortedOffsets ) {
             const auto chunkData = cacheElements.at( triedStartOffset );
 
-            /* Ignore blocks already enqueued for marker replacement. */
-            if ( m_markersBeingReplaced.find( chunkData.get() ) != m_markersBeingReplaced.end() ) {
-                continue;
-            }
-
-            /* Ignore ready blocks. Do this check after the enqueued check above to avoid race conditions when
-             * checking for markers while replacing markers in another thread. */
-            if ( chunkData->hasBeenPostProcessed() ) {
+            if ( /* Ignore ready blocks. Do this check after the enqueued check above to avoid race conditions
+                  * when checking for markers while replacing markers in another thread. */
+                chunkData->hasBeenPostProcessed()
+                 /* Ignore blocks already enqueued for marker replacement. */
+                || ( m_markersBeingReplaced.find( chunkData.get() ) != m_markersBeingReplaced.end() ) ) {
                 continue;
             }
 
             /* Check for previous window. */
-            const auto sharedPreviousWindow = m_windowMap->get( chunkData->encodedOffsetInBits );
-            if ( !sharedPreviousWindow ) {
-                continue;
+            if ( const auto sharedPreviousWindow = m_windowMap->get( chunkData->encodedOffsetInBits ) ) {
+                if ( sharedPreviousWindow->compressionType() != CompressionType::NONE ) {
+                    ++m_statistics.decompressedWindowCount;
+                }
+                queueChunkForPostProcessing( chunkData, sharedPreviousWindow->decompress() );
             }
-
-            queueChunkForPostProcessing( chunkData, sharedPreviousWindow->decompress() );
         }
     }
 
@@ -775,12 +773,41 @@ private:
             chunkDataConfiguration,
             /* untilOffsetIsExact */ blockInfo.has_value()
             || ( m_isBgzfFile && ( nextBlockOffset != std::numeric_limits<uint64_t>::max() ) ),
-            /* window getter */ [this] ( uint64_t encodedOffsetInBits ) -> SharedDecompressedWindow {
-                if ( const auto sharedWindow = m_windowMap->get( encodedOffsetInBits ) ) {
-                    return sharedWindow->decompress();
+            /* window getter */ [this] ( uint64_t encodedOffsetInBits ) -> SharedDecompressedWindow
+            {
+                /**
+                 * @note A more involved check could check all offsets in encodedOffsetInBits to maxEncodedOffsetInBits.
+                 *       But, it is probably unnecessary complexity because that would only be necessary for
+                 *       non-compressed deflate blocks, which in turn likely won't require a window anyway.
+                 */
+                if ( const auto sharedWindow2 = m_windowMap->get( encodedOffsetInBits ) ) {
+                    return sharedWindow2->decompress();
                 }
                 return nullptr;
             } );
+
+        /* If our chunk is valid, i.e., the last chunk ended at our begin offset, which we can check via
+         * the WindowMap containing a window for our chunk begin offset, then publish our window here,
+         * asynchronously, which skips the hop to the main thread waiting on us before publishing the window
+         * in queueChunkForPostProcessing. For some reason, this seems to mostly help parallel CTU-13 decoding. */
+        if ( result.encodedEndOffsetInBits != std::numeric_limits<uint64_t>::max() ) {
+            if ( const auto previousWindow = m_windowMap->get( result.encodedOffsetInBits ) ) {
+                m_windowMap->emplace( result.encodedEndOffsetInBits, result.getLastWindow( *previousWindow ),
+                                      chunkDataConfiguration.windowCompressionType.value_or( CompressionType::NONE ) );
+                ++m_statistics.directWindowPublishCount;
+                /* After inserting the non-compressed last window quickly to keep the critical path short,
+                 * post-process the window fully, replacing all markers and compressing the window to save
+                 * further scheduling overhead in the main thread. The main thread might even be able to
+                 * save decompressing the window now. This can be seen as "Thread Pool -> Compelted Tasks"
+                 * almost halving for FASTQ files with -P 2! */
+                if ( const auto decompressedPreviousWindow = previousWindow->decompress() ) {
+                    result.applyWindow( *decompressedPreviousWindow, result.windowCompressionType() );
+                }
+                /* Do not emplace the compressed subchunk windows into the window map. This way, the main thread
+                 * and the next chunks can consume it without having to decompress it again. It is republished
+                 * later by appendSubchunksToIndexes. */
+            }
+        }
 
         /* The wrapper path validates the decoded size, but without an initial window decoding starts at a
          * stream or member boundary and goes through the rapidgzip decoder instead. Imported BGZF indexes

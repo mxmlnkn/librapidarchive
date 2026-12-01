@@ -14,6 +14,7 @@
 #include <core/FasterVector.hpp>
 #include <core/VectorView.hpp>
 
+#include "CompressedVector.hpp"
 #include "DecodedDataView.hpp"
 #include "gzip/definitions.hpp"
 #include "MarkerReplacement.hpp"
@@ -205,7 +206,28 @@ public:
      * the data instead of views.
      */
     [[nodiscard]] DecodedVector
-    getLastWindow( WindowView const& previousWindow ) const;
+    getLastWindow( WindowView const& previousWindow ) const
+    {
+        return getWindowAt( previousWindow, size() );
+    }
+
+    /**
+     * A simple helper that takes compressed window and only bothers decompressing it when it is actually required.
+     * @tparam CompressedWindow: Anything with a decompress() method, e.g., CompressedVector<FasterVector<uint8_t> >
+     */
+    template<typename Container = FasterVector<uint8_t> >
+    [[nodiscard]] DecodedVector
+    getLastWindow( CompressedVector<Container> const& compressedPreviousWindow ) const
+    {
+        if ( dataSize() >= MAX_WINDOW_SIZE ) {
+            /* Don't bother decompressing the window if we do not need it. */
+            return getWindowAt( {}, size() );
+        }
+        if ( const auto previousWindow = compressedPreviousWindow.decompress() ) {
+            return getWindowAt( *previousWindow, size() );
+        }
+        throw std::logic_error( "[getLastWindow] Failed to decompress previous window!" );
+    }
 
     /**
      * @param skipBytes The number of bits to shift the previous window and fill it with new data.
@@ -427,13 +449,6 @@ DecodedData::applyWindow( WindowView const& window,
     std::swap( data, dataViews );
 
     dataWithMarkers.clear();
-}
-
-
-[[nodiscard]] inline DecodedVector
-DecodedData::getLastWindow( WindowView const& previousWindow ) const
-{
-    return getWindowAt( previousWindow, size() );
 }
 
 
