@@ -249,7 +249,7 @@ public:
     /**
      * Sets a default ChunkData::Configuration to be used for initializing the argument given to the static
      * @ref decodeBlock implementation. Many members will not have an effect and will be overwritten though:
-     * crc32Enabled, encodedOffsetInBits, splitChunkSize (might make sense to not change this),
+     * encodedOffsetInBits, (more?). The overwritten members have become fewer over the years.
      */
     void
     setChunkConfiguration( const ChunkConfiguration configuration )
@@ -778,7 +778,6 @@ private:
             chunkDataConfiguration = m_chunkConfiguration;
         }
         chunkDataConfiguration.fileType = m_blockFinder->fileType();
-        chunkDataConfiguration.splitChunkSize = m_blockFinder->spacingInBits() / 8U;
 
         /* If we are a BGZF file and we have not imported an index, then we can assume the
          * window to be empty because we should only get offsets at gzip stream starts.

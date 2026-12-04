@@ -32,7 +32,6 @@
 #include "gzip/crc32.hpp"
 #include "gzip/gzip.hpp"
 #include "GzipChunkFetcher.hpp"
-#include "GzipBlockFinder.hpp"
 #include "IndexFileFormat.hpp"
 
 
@@ -1417,6 +1416,10 @@ private:
         m_chunkConfiguration.windowSparsity = m_keepIndex && m_windowSparsity;
         m_chunkConfiguration.newlineCharacter = m_newlineCharacter;
         m_chunkConfiguration.inflateBackend = m_inflateBackend;
+        m_chunkConfiguration.splitChunkSize =
+            m_keepIndex
+            ? m_chunkSizeInBytes
+            : std::numeric_limits<std::decay_t<decltype( m_chunkConfiguration.splitChunkSize )> >::max();
 
         m_chunkFetcher->setChunkConfiguration( m_chunkConfiguration );
     }
