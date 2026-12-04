@@ -681,7 +681,7 @@ ChunkData::split( [[maybe_unused]] const size_t spacing ) const
     wholeChunkAsSubchunk.decodedSize = decodedSizeInBytes;
     /* blockBoundaries does not contain the first block begin but all thereafter including the boundary after
      * the last block, i.e., the begin of the next deflate block not belonging to this ChunkData. */
-    if ( ( nBlocks <= 1 ) || blockBoundaries.empty() ) {
+    if ( ( nBlocks <= 1 ) || blockBoundaries.empty() || ( spacing >= decodedSizeInBytes ) ) {
         return { wholeChunkAsSubchunk };
     }
 

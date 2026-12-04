@@ -740,6 +740,38 @@ testCRC32AndCleanUnmarkedData()
 
 
 void
+testNoSubchunkSplittingWithoutIndex()
+{
+    /* Decoded chunks exceeding splitChunkSize are normally split into several block map entries. Without
+     * index retention those entries are unused, so the chunk should be kept as one index entry. */
+    const auto uncompressed = createRandomData( LARGE_TEST_SIZE, DNA_SYMBOLS );
+    const auto compressed = compressWithZlib<std::vector<std::byte> >( uncompressed,
+                                                                       CompressionStrategy::HUFFMAN_ONLY );
+
+    const auto blockCount =
+        [&compressed, &uncompressed] ( const bool keepIndex )
+        {
+            rapidgzip::ParallelGzipReader<rapidgzip::ChunkData> reader(
+                std::make_unique<BufferViewFileReader>( compressed ), /* parallelization */ 2,
+                /* chunk size */ 1_Mi );
+            reader.setKeepIndex( keepIndex );
+            reader.setCRC32Enabled( true );
+            reader.setStatisticsEnabled( true );
+
+            std::vector<std::byte> decoded( uncompressed.size() );
+            const auto nBytesRead = reader.read( -1, reinterpret_cast<char*>( decoded.data() ), decoded.size() );
+            REQUIRE_EQUAL( nBytesRead, decoded.size() );
+            REQUIRE( decoded == uncompressed );
+            return reader.statistics().blockCount;
+        };
+
+    const auto indexedBlockCount = blockCount( true );
+    const auto streamingBlockCount = blockCount( false );
+    REQUIRE( streamingBlockCount < indexedBlockCount );
+}
+
+
+void
 testCachedChunkReuseAfterSplit()
 {
     /* This compresses with a compression ratio of ~1028! I.e. even for 1 GiB, there will be only one chunk
@@ -1987,6 +2019,7 @@ main( int    argc,
     testZlibAdler32( rootFolder );
     testMultiThreadedUsage();
     testCRC32AndCleanUnmarkedData();
+    testNoSubchunkSplittingWithoutIndex();
     testPrefetchingAfterSplit();
     testCachedChunkReuseAfterSplit();
     testClearCacheWithInFlightMarkerReplacements();
