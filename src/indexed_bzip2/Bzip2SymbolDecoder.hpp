@@ -27,14 +27,6 @@
 /* Also provides LIBRAPIDARCHIVE_HAS_SSE2 and the SSE2 intrinsics used by createLastToFirstMapping. */
 #include "Bzip2MoveToFront.hpp"
 
-#if defined( __GNUC__ ) || defined( __clang__ )
-    #define LIBRAPIDARCHIVE_BZIP2_RESTRICT __restrict__
-#elif defined( _MSC_VER )
-    #define LIBRAPIDARCHIVE_BZIP2_RESTRICT __restrict
-#else
-    #define LIBRAPIDARCHIVE_BZIP2_RESTRICT
-#endif
-
 
 namespace rapidgzip
 {
@@ -748,10 +740,10 @@ static constexpr uint32_t LAST_TO_FIRST_MAPPING_TOO_LARGE = std::numeric_limits<
  * @return the size of the BWT string or LAST_TO_FIRST_MAPPING_TOO_LARGE if it is longer than MAX_BLOCK_SIZE.
  */
 [[nodiscard]] inline uint32_t
-createLastToFirstMappingPortable( const uint8_t* LIBRAPIDARCHIVE_BZIP2_RESTRICT  records,
-                                  const size_t                                   recordCount,
-                                  uint32_t* LIBRAPIDARCHIVE_BZIP2_RESTRICT const lastToFirstMapping,
-                                  std::array<uint32_t, 256>&                     byteCounts ) noexcept
+createLastToFirstMappingPortable( const uint8_t* LIBRAPIDARCHIVE_RESTRICT  records,
+                                  const size_t                             recordCount,
+                                  uint32_t* LIBRAPIDARCHIVE_RESTRICT const lastToFirstMapping,
+                                  std::array<uint32_t, 256>&               byteCounts ) noexcept
 {
     std::array<uint32_t, 256> counts{};
     auto* target = lastToFirstMapping;
@@ -786,10 +778,10 @@ createLastToFirstMappingPortable( const uint8_t* LIBRAPIDARCHIVE_BZIP2_RESTRICT 
 #if LIBRAPIDARCHIVE_COMPILE_X86_64_SIMD_KERNELS
 
 [[nodiscard]] inline uint32_t
-createLastToFirstMappingSSE2( const uint8_t* LIBRAPIDARCHIVE_BZIP2_RESTRICT  records,
-                              const size_t                                   recordCount,
-                              uint32_t* LIBRAPIDARCHIVE_BZIP2_RESTRICT const lastToFirstMapping,
-                              std::array<uint32_t, 256>&                     byteCounts ) noexcept
+createLastToFirstMappingSSE2( const uint8_t* LIBRAPIDARCHIVE_RESTRICT  records,
+                              const size_t                             recordCount,
+                              uint32_t* LIBRAPIDARCHIVE_RESTRICT const lastToFirstMapping,
+                              std::array<uint32_t, 256>&               byteCounts ) noexcept
 {
     std::array<uint32_t, 256> counts{};
     auto* target = lastToFirstMapping;
@@ -831,10 +823,10 @@ createLastToFirstMappingSSE2( const uint8_t* LIBRAPIDARCHIVE_BZIP2_RESTRICT  rec
 
 
 [[nodiscard]] inline __attribute__( ( target( "avx2" ) ) ) uint32_t
-createLastToFirstMappingAVX2( const uint8_t* LIBRAPIDARCHIVE_BZIP2_RESTRICT  records,
-                              const size_t                                   recordCount,
-                              uint32_t* LIBRAPIDARCHIVE_BZIP2_RESTRICT const lastToFirstMapping,
-                              std::array<uint32_t, 256>&                     byteCounts ) noexcept
+createLastToFirstMappingAVX2( const uint8_t* LIBRAPIDARCHIVE_RESTRICT  records,
+                              const size_t                             recordCount,
+                              uint32_t* LIBRAPIDARCHIVE_RESTRICT const lastToFirstMapping,
+                              std::array<uint32_t, 256>&               byteCounts ) noexcept
 {
     std::array<uint32_t, 256> counts{};
     auto* target = lastToFirstMapping;
@@ -872,10 +864,10 @@ createLastToFirstMappingAVX2( const uint8_t* LIBRAPIDARCHIVE_BZIP2_RESTRICT  rec
 
 
 [[nodiscard]] inline __attribute__( ( target( "avx512f" ) ) ) uint32_t
-createLastToFirstMappingAVX512( const uint8_t* LIBRAPIDARCHIVE_BZIP2_RESTRICT  records,
-                                const size_t                                   recordCount,
-                                uint32_t* LIBRAPIDARCHIVE_BZIP2_RESTRICT const lastToFirstMapping,
-                                std::array<uint32_t, 256>&                     byteCounts ) noexcept
+createLastToFirstMappingAVX512( const uint8_t* LIBRAPIDARCHIVE_RESTRICT  records,
+                                const size_t                             recordCount,
+                                uint32_t* LIBRAPIDARCHIVE_RESTRICT const lastToFirstMapping,
+                                std::array<uint32_t, 256>&               byteCounts ) noexcept
 {
     std::array<uint32_t, 256> counts{};
     auto* target = lastToFirstMapping;
@@ -918,10 +910,10 @@ createLastToFirstMappingAVX512( const uint8_t* LIBRAPIDARCHIVE_BZIP2_RESTRICT  r
 #if LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS
 
 [[nodiscard]] inline uint32_t
-createLastToFirstMappingNEON( const uint8_t* LIBRAPIDARCHIVE_BZIP2_RESTRICT  records,
-                              const size_t                                   recordCount,
-                              uint32_t* LIBRAPIDARCHIVE_BZIP2_RESTRICT const lastToFirstMapping,
-                              std::array<uint32_t, 256>&                     byteCounts ) noexcept
+createLastToFirstMappingNEON( const uint8_t* LIBRAPIDARCHIVE_RESTRICT  records,
+                              const size_t                             recordCount,
+                              uint32_t* LIBRAPIDARCHIVE_RESTRICT const lastToFirstMapping,
+                              std::array<uint32_t, 256>&               byteCounts ) noexcept
 {
     std::array<uint32_t, 256> counts{};
     auto* target = lastToFirstMapping;
@@ -987,10 +979,10 @@ createLastToFirstMappingNEON( const uint8_t* LIBRAPIDARCHIVE_BZIP2_RESTRICT  rec
  * uses AVX2 or AVX-512 on CPUs that support them.
  */
 [[nodiscard]] inline uint32_t
-createLastToFirstMapping( const uint8_t* LIBRAPIDARCHIVE_BZIP2_RESTRICT  records,
-                          const size_t                                   recordCount,
-                          uint32_t* LIBRAPIDARCHIVE_BZIP2_RESTRICT const lastToFirstMapping,
-                          std::array<uint32_t, 256>&                     byteCounts ) noexcept
+createLastToFirstMapping( const uint8_t* LIBRAPIDARCHIVE_RESTRICT  records,
+                          const size_t                             recordCount,
+                          uint32_t* LIBRAPIDARCHIVE_RESTRICT const lastToFirstMapping,
+                          std::array<uint32_t, 256>&               byteCounts ) noexcept
 {
 #if LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS
     return createLastToFirstMappingNEON( records, recordCount, lastToFirstMapping, byteCounts );

@@ -79,6 +79,14 @@ testFileType( FileMode fileMode,
 /* *INDENT-ON* */
 #endif
 
+#if defined( _MSC_VER )
+    #define LIBRAPIDARCHIVE_RESTRICT __restrict
+#elif defined( __clang__ ) || defined( __GNUC__ )
+    #define LIBRAPIDARCHIVE_RESTRICT __restrict__
+#else
+    #define LIBRAPIDARCHIVE_RESTRICT
+#endif
+
 namespace rapidgzip
 {
 template<typename I1,

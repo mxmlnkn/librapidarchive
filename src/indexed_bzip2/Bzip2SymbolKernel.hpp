@@ -253,7 +253,7 @@ LIBRAPIDARCHIVE_BZIP2_KERNEL_NAME( SymbolDecoderState&  state,
     bitBuffer <<= ( bitOffset & 7U );
     bitCount -= static_cast<uint32_t>( bitOffset & 7U );
 
-    uint8_t* LIBRAPIDARCHIVE_BZIP2_RESTRICT record = state.record;
+    uint8_t* LIBRAPIDARCHIVE_RESTRICT record = state.record;
     const uint8_t* const recordLimit = state.recordLimit;
     uint32_t length = state.length;
     uint32_t runWeight = state.runWeight;
