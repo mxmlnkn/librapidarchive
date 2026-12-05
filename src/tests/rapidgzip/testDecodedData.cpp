@@ -357,11 +357,124 @@ testGetWindow()
 }
 
 
+void
+testReplaceMarkers()
+{
+    using namespace rapidgzip::deflate;
+
+    std::vector<std::uint8_t> window( MAX_WINDOW_SIZE );
+    for ( size_t i = 0; i < window.size(); ++i ) {
+        window[i] = static_cast<std::uint8_t>( ( i * 37 + 11 ) % 251 );
+    }
+
+    const auto createChunk =
+        [] ( const size_t size, const size_t markerEvery )
+        {
+            std::vector<std::uint16_t> chunk( size );
+            for ( size_t i = 0; i < size; ++i ) {
+                if ( ( markerEvery > 0 ) && ( i % markerEvery == 0 ) ) {
+                    chunk[i] = static_cast<std::uint16_t>( MAX_WINDOW_SIZE + ( i * 13 ) % MAX_WINDOW_SIZE );
+                } else {
+                    chunk[i] = static_cast<std::uint8_t>( i % 256 );
+                }
+            }
+            return chunk;
+        };
+
+    const auto expectedBytes =
+        [] ( const std::vector<std::uint8_t>& windowView,
+             const std::vector<std::uint16_t>& chunk )
+        {
+            std::vector<std::uint8_t> expected;
+            expected.reserve( chunk.size() );
+            for ( const auto value : chunk ) {
+                if ( value < 256 ) {
+                    expected.push_back( static_cast<std::uint8_t>( value ) );
+                } else {
+                    REQUIRE( value >= MAX_WINDOW_SIZE );
+                    expected.push_back( windowView[value - MAX_WINDOW_SIZE] );
+                }
+            }
+            return expected;
+        };
+
+    const auto decode =
+        [] ( const std::vector<std::uint8_t>&                   windowView,
+             const std::vector<std::vector<std::uint16_t> >& chunks,
+             const size_t                                  threshold )
+        {
+            DecodedData data;
+            for ( const auto& chunk : chunks ) {
+                DecodedDataView view;
+                view.dataWithMarkers[0] = VectorView<std::uint16_t>( chunk.data(), chunk.size() );
+                data.append( view );
+            }
+            data.replaceMarkers( { windowView.data(), windowView.size() }, threshold );
+
+            std::vector<std::uint8_t> actual;
+            for ( auto it = DecodedData::Iterator( data, 0, data.size() );
+                  static_cast<bool>( it ); ++it )
+            {
+                const auto& [viewData, viewSize] = *it;
+                const auto* const bytes = reinterpret_cast<const std::uint8_t*>( viewData );
+                actual.insert( actual.end(), bytes, bytes + viewSize );
+            }
+            return actual;
+        };
+
+    const std::vector<std::vector<std::uint16_t> > chunks = {
+        createChunk( 1, 1 ),
+        createChunk( 7, 3 ),
+        createChunk( 1000, 5 ),
+        createChunk( 32_Ki - 1, 7 ),
+        createChunk( 32_Ki, 11 ),
+        createChunk( 32_Ki + 1, 13 ),
+        createChunk( 500, 0 ),      /* marker-free */
+        createChunk( 500, 1 ),      /* all markers */
+    };
+
+    std::vector<std::uint8_t> expected;
+    for ( const auto& chunk : chunks ) {
+        const auto chunkBytes = expectedBytes( window, chunk );
+        expected.insert( expected.end(), chunkBytes.begin(), chunkBytes.end() );
+    }
+
+    /* Threshold 0 forces the 64 KiB LUT path; max() forces the branchy MapMarkers path. */
+    REQUIRE_EQUAL( decode( window, chunks, 0 ), expected );
+    REQUIRE_EQUAL( decode( window, chunks, std::numeric_limits<size_t>::max() ), expected );
+
+    /* Windows larger than MAX_WINDOW_SIZE are suffixes: only the last MAX_WINDOW_SIZE bytes may be referenced. */
+    {
+        std::vector<std::uint8_t> largeWindow( MAX_WINDOW_SIZE + 1000, 0xA5 );
+        std::copy( window.begin(), window.end(), largeWindow.end() - MAX_WINDOW_SIZE );
+        const std::vector<std::vector<std::uint16_t> > largeWindowChunks = { createChunk( 32_Ki + 1, 13 ) };
+
+        std::vector<std::uint8_t> largeWindowExpected;
+        for ( const auto& chunk : largeWindowChunks ) {
+            const auto chunkBytes = expectedBytes( window, chunk );
+            largeWindowExpected.insert( largeWindowExpected.end(), chunkBytes.begin(), chunkBytes.end() );
+        }
+        REQUIRE_EQUAL( decode( largeWindow, largeWindowChunks, 0 ), largeWindowExpected );
+        REQUIRE_EQUAL( decode( largeWindow, largeWindowChunks, std::numeric_limits<size_t>::max() ),
+                       largeWindowExpected );
+    }
+
+    /* Short non-empty windows are not supported for marker replacement and must fail instead of reading data. */
+    {
+        const std::vector<std::uint8_t> shortWindow( MAX_WINDOW_SIZE - 1, 0xA5 );
+        REQUIRE_THROWS( decode( shortWindow, chunks, 0 ) );
+        REQUIRE_THROWS( decode( shortWindow, chunks, std::numeric_limits<size_t>::max() ) );
+        REQUIRE_THROWS( decode( {}, chunks, 0 ) );
+    }
+}
+
+
 int
 main()
 {
     testIterator();
     testGetWindow();
+    testReplaceMarkers();
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";
 

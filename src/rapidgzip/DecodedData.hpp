@@ -167,29 +167,30 @@ public:
      *
      * The branchy MapMarkers path avoids building the 64 KiB LUT, which is only worthwhile for small replacements.
      * benchmarkMarkerReplacement, 32 KiB window, run-structured ~50% marker data, minimum of 20 runs,
-     * Ryzen 7 PRO 8840U (branchy MapMarkers -> full-window LUT):
+     * (branchy MapMarkers -> full-window LUT):
      * @verbatim
+     * Ryzen 3900X:
+     *   Clang 20:
+     *     1K: 0.66 us -> 1.09 us (1.65x)
+     *     2K: 1.33 us -> 1.38 us (1.04x)
+     *     3K: 2.02 us -> 1.65 us (0.82x)
      *   Clang 22:
-     *     4K:   1.86 ->  2.46 us (1.32x)
-     *     8K:   3.69 ->  4.21 us (1.14x)
-     *     16K:  7.43 ->  7.68 us (1.03x)
-     *     20K:  9.42 ->  9.40 us (1.00x)
-     *     24K: 11.60 -> 11.12 us (0.96x)
-     *     32K: 15.80 -> 14.59 us (0.92x)
+     *     1K: 0.68 us -> 1.08 us (1.59x)
+     *     2K: 1.29 us -> 1.36 us (1.05x)
+     *     3K: 1.95 us -> 1.65 us (0.85x)
+     *   GCC 14:
+     *     1K: 1    us -> 1.1  us (1.1x)
+     *     2K: 2.06 us -> 1.31 us (0.64x)
+     *     3K: 3.09 us -> 1.53 us (0.50x)
      *   GCC 16:
-     *     4K:   1.82 ->  2.50 us (1.37x)
-     *     8K:   3.56 ->  4.21 us (1.18x)
-     *     16K:  7.04 ->  7.67 us (1.09x)
-     *     20K:  9.07 ->  9.41 us (1.04x)
-     *     24K: 10.96 -> 11.16 us (1.02x)
-     *     32K: 17.62 -> 14.58 us (0.83x)
+     *     1K: 1.1  us -> 1.09 us (0.99x)
+     *     2K: 2.19 us -> 1.3  us (0.59x)
+     *     3K: 2.78 us -> 1.52 us (0.55x)
      * @endverbatim
      * The automatic marker resolution in Block::read cannot happen before MAX_WINDOW_SIZE bytes have been decoded,
      * so production marker vectors are normally at least 32 KiB. Shorter vectors are tails or synthetic inputs.
-     * 32K is therefore the natural lower bound, and the exact crossover below it is mostly irrelevant.
-     * Clang unrolls the LUT loop four times; GCC keeps it scalar. The crossover moves with the compiler/CPU
-     * (a slower branchy path crossed near 6K on Clang 20). Keep 32K as the conservative default for the
-     * compiler matrix. The parameter allows per-target tuning.
+     * Clang unrolls the LUT loop four times; GCC keeps it scalar. The benchmark below shows the crossover around
+     * 2-3 KiB, so the default is 2 KiB. The parameter allows per-target tuning.
      *
      * @param minimumReplacementSizeForBranchlessLUT Replacement sizes at or above this use the 64 KiB LUT
      *        instead of the branchy MapMarkers path. Exposed so that benchmarks can vary the threshold.
@@ -197,7 +198,7 @@ public:
      */
     void
     replaceMarkers( WindowView const& window,
-                    size_t const      minimumReplacementSizeForBranchlessLUT = 32_Ki );
+                    size_t const      minimumReplacementSizeForBranchlessLUT = 2_Ki );
 
     /**
      * Returns the last 32 KiB decoded bytes. This can be called after decoding a block has finished
@@ -365,40 +366,30 @@ DecodedData::replaceMarkers( WindowView const& window,
         return;
     }
 
-    if ( replacementSize >= minimumReplacementSizeForBranchlessLUT ) {
-        const auto fullWindow =
-            [&window] () noexcept
-            {
-                /* Do not zero-initialize additionally with {}. It cannot be made constexpr anyway. */
-                std::array<uint8_t, 64_Ki> result;
-                std::iota( result.begin(), result.begin() + 256U, 0 );
-                if constexpr ( MAX_WINDOW_SIZE > 256U ) {
-                    std::memset( result.data() + 256U, 0, MAX_WINDOW_SIZE - 256U );
-                }
-                std::copy( window.begin(), window.end(), result.begin() + MAX_WINDOW_SIZE );
-                if ( window.size() < MAX_WINDOW_SIZE ) {
-                    std::memset( result.data() + MAX_WINDOW_SIZE + window.size(),
-                                 0, MAX_WINDOW_SIZE - window.size() );
-                }
-                return result;
-            }();
+    /* For maximum size windows, we can skip one check because even UINT16_MAX is valid. */
+    static_assert( std::numeric_limits<uint16_t>::max() - MAX_WINDOW_SIZE + 1U == MAX_WINDOW_SIZE );
+    if ( window.size() >= MAX_WINDOW_SIZE ) {
+        if ( replacementSize >= minimumReplacementSizeForBranchlessLUT ) {
+            const auto fullWindow =
+                [&window] () noexcept
+                {
+                    /* Do not zero-initialize additionally with {}. It cannot be made constexpr anyway. */
+                    std::array<uint8_t, 64_Ki> result;
+                    std::iota( result.begin(), result.begin() + 256U, 0 );
+                    if constexpr ( MAX_WINDOW_SIZE > 256U ) {
+                        std::memset( result.data() + 256U, 0, MAX_WINDOW_SIZE - 256U );
+                    }
+                    std::copy_n( window.end() - MAX_WINDOW_SIZE, MAX_WINDOW_SIZE, result.begin() + MAX_WINDOW_SIZE );
+                    return result;
+                }();
 
-        for ( auto& chunk : dataWithMarkers ) {
-            auto* const target = reinterpret_cast<uint8_t*>( chunk.data() );
-            /* The write to target[i] Seems to be a gnarly issue, supposedly, because it may alias chunk.m_data
-             * and chunk.m_size so that the compiler cannot assume those to be constant and therefore cannot
-             * vectorize this loop! See benchmarkMarkerReplacement.cpp! It is insane to me that this cannot be
-             * automatically optimized, but here we are. Using `for ( const auto marker : chunk )` does not help. */
-            const auto chunkSize = chunk.size();
-            const auto* const chunkData = chunk.data();
-            for ( size_t i = 0; i < chunkSize; ++i ) {
-                target[i] = fullWindow[chunkData[i]];
+            for ( auto& chunk : dataWithMarkers ) {
+                auto* const target = reinterpret_cast<uint8_t*>( chunk.data() );
+                /* By caching chunk.data() and chunk.size() in the function arguments, it already implicitly
+                 * improves aliasing issues (the store target could write over the data and size values)! */
+                simd::markerReplacement::replaceInPlace( chunk.data(), target, chunk.size(), fullWindow.data() );
             }
-        }
-    } else {
-        /* For maximum size windows, we can skip one check because even UINT16_MAX is valid. */
-        static_assert( std::numeric_limits<uint16_t>::max() - MAX_WINDOW_SIZE + 1U == MAX_WINDOW_SIZE );
-        if ( window.size() >= MAX_WINDOW_SIZE ) {
+        } else {
             const MapMarkers<true> mapMarkers( window );
             for ( auto& chunk : dataWithMarkers ) {
                 /* Do not use std::transform because it allows out-of-order execution and if a later i
@@ -411,16 +402,16 @@ DecodedData::replaceMarkers( WindowView const& window,
                     target[i] = mapMarkers( chunkData[i] );
                 }
             }
-        } else {
-            const MapMarkers<false> mapMarkers( window );
-            for ( auto& chunk : dataWithMarkers ) {
-                auto* const target = reinterpret_cast<uint8_t*>( chunk.data() );
-                const auto chunkSize = chunk.size();
-                const auto* const chunkData = chunk.data();
-                /* Do not use std::transform because it allows out-of-order execution! */
-                for ( size_t i = 0; i < chunkSize; ++i ) {
-                    target[i] = mapMarkers( chunkData[i] );
-                }
+        }
+    } else {
+        const MapMarkers<false> mapMarkers( window );
+        for ( auto& chunk : dataWithMarkers ) {
+            auto* const target = reinterpret_cast<uint8_t*>( chunk.data() );
+            const auto chunkSize = chunk.size();
+            const auto* const chunkData = chunk.data();
+            /* Do not use std::transform because it allows out-of-order execution! */
+            for ( size_t i = 0; i < chunkSize; ++i ) {
+                target[i] = mapMarkers( chunkData[i] );
             }
         }
     }

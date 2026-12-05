@@ -194,6 +194,8 @@ public:
             }
             out << "    Chunks exceeding max. compression ratio  : " << m_statistics.preemptiveStopCount << "\n";
             out << "    Size exceeding chunks markers replaced   : " << m_statistics.sizeLimitReductionCount << "\n";
+            out << "    Replace markers with >= 32 KiB window    : " << m_statistics.applyFullWindowCount << "\n";
+            out << "    Replace markers with < 32 KiB window     : " << m_statistics.applyShortWindowCount << "\n";
             out << "    Chunks publishing windows asynchronously : " << m_statistics.directWindowPublishCount << "\n";
             out << "    Windows decompressed on main thread      : " << m_statistics.decompressedWindowCount << "\n";
 

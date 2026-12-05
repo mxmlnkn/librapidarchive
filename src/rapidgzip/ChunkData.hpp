@@ -171,6 +171,8 @@ struct ChunkData :
             nonMarkerCount               += other.nonMarkerCount;
             realMarkerCount              += other.realMarkerCount;
             sizeLimitReductionCount      += other.sizeLimitReductionCount;
+            applyFullWindowCount         += other.applyFullWindowCount;
+            applyShortWindowCount        += other.applyShortWindowCount;
         }
 
     public:
@@ -187,6 +189,8 @@ struct ChunkData :
         uint64_t nonMarkerCount{ 0 };
         uint64_t realMarkerCount{ 0 };
         uint64_t sizeLimitReductionCount{ 0 };
+        uint64_t applyFullWindowCount{ 0 };
+        uint64_t applyShortWindowCount{ 0 };
     };
 
 public:
@@ -258,7 +262,12 @@ public:
     void
     replaceMarkers( WindowView const& window )
     {
+        /* Guard in case the markers are already all replaced. Somewhat important for correct statistics. */
         const auto markerCount = dataWithMarkersSize();
+        if ( markerCount <= 0 ) {
+            return;
+        }
+
         const auto tApplyStart = now();
 
         /* This is expensive! It adds 20-30% overhead for the FASTQ file! Therefore disable it.
@@ -311,12 +320,17 @@ public:
             statistics.realMarkerCount += countMarkerSymbols();
         }
 
+        if ( window.size() >= deflate::MAX_WINDOW_SIZE ) {
+            /* This is important because the full window can use a much faster SIMD-vectorized LUT version! */
+            ++statistics.applyFullWindowCount;
+        } else {
+            /* This only happened for window.empty() before the "markerCount == 0" guard at the top. */
+            ++statistics.applyShortWindowCount;
+        }
         BaseType::replaceMarkers( window );
 
-        if ( markerCount > 0 ) {
-            statistics.markerCount += markerCount;
-            statistics.applyWindowDuration += duration( tApplyStart );
-        }
+        statistics.markerCount += markerCount;
+        statistics.applyWindowDuration += duration( tApplyStart );
     }
 
     void
