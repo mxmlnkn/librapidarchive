@@ -44,7 +44,16 @@ public:
     using Subchunk = typename ChunkData::Subchunk;
     using WindowView = typename ChunkData::WindowView;
 
+    /**
+     * Periodic-window-check callback. When decoding a chunk speculatively (i.e., without a known initial window),
+     * the chunk's own start offset is looked up via this callback at deflate block boundaries. The callback is
+     * called only when the chunk still contains markers and must be thread-safe. It returns the decompressed
+     * window for the given encoded offset or nullptr if no window is available yet.
+     */
+    using PeriodicWindowGetter =
+        std::function<std::shared_ptr<const FasterVector<uint8_t> >( uint64_t encodedOffsetInBits )>;
 
+public:
     static void
     startNewSubchunk( std::vector<Subchunk>& subchunks,
                       const uint64_t         encodedOffset )
@@ -285,12 +294,13 @@ public:
      */
     template<typename InflateWrapper>
     [[nodiscard]] static ChunkData
-    finishDecodeChunkWithInexactOffset( gzip::BitReader* const  bitReader,
-                                        uint64_t         const  untilOffset,
-                                        WindowView       const  initialWindow,
-                                        size_t           const  maxDecompressedChunkSize,
-                                        ChunkData&&             result,
-                                        std::vector<Subchunk>&& subchunks )
+    finishDecodeChunkWithInexactOffset( gzip::BitReader* const      bitReader,
+                                        const uint64_t              untilOffset,
+                                        const WindowView            initialWindow,
+                                        const size_t                maxDecompressedChunkSize,
+                                        ChunkData&&                 result,
+                                        std::vector<Subchunk>&&     subchunks,
+                                        const PeriodicWindowGetter& getWindow = {} )
     {
         if ( bitReader == nullptr ) {
             throw std::invalid_argument( "BitReader may not be nullptr!" );
@@ -300,6 +310,7 @@ public:
         auto nextBlockOffset = bitReader->tell();
         bool stoppingPointReached{ false };
         auto alreadyDecoded = result.currentDecodedSize();
+        auto lastWindowCheckOffset = alreadyDecoded;
 
         if ( ( alreadyDecoded > 0 ) && !bitReader->eof() ) {
             appendDeflateBlockBoundary( result, subchunks, *bitReader, nextBlockOffset, alreadyDecoded );
@@ -371,7 +382,20 @@ public:
                                                     nextBlockOffset, alreadyDecoded + nBytesRead );
                     }
 
-                    if ( alreadyDecoded >= maxDecompressedChunkSize ) {
+                    /* Already replacing markers at half the maximum size, is a memory usage optimization.
+                     * To extend the effective maximum chunk size limit, it would suffice to replace the markers
+                     * only when exactly exceeding the limit. */
+                    if ( result.containsMarkers() && getWindow
+                         && ( ( ( alreadyDecoded - lastWindowCheckOffset >= windowCheckInterval() )
+                                && ( result.sizeInBytes() >= maxDecompressedChunkSize / 2 ) )
+                              || ( result.sizeInBytes() >= maxDecompressedChunkSize ) ) ) {
+                        if ( const auto previousWindow = getWindow( result.encodedOffsetInBits ) ) {
+                            result.replaceMarkers( *previousWindow );
+                            ++result.statistics.sizeLimitReductionCount;
+                        }
+                    }
+
+                    if ( result.sizeInBytes() >= maxDecompressedChunkSize ) {
                         stoppingPointReached = true;
                         result.stoppedPreemptively = true;
                         break;
@@ -414,16 +438,6 @@ public:
          */
         return std::move( result );
     }
-
-
-    /**
-     * Periodic-window-check callback. When decoding a chunk speculatively (i.e., without a known initial window),
-     * the chunk's own start offset is looked up via this callback at deflate block boundaries. The callback is
-     * called only when the chunk still contains markers and must be thread-safe. It returns the decompressed
-     * window for the given encoded offset or nullptr if no window is available yet.
-     */
-    using PeriodicWindowGetter =
-        std::function<std::shared_ptr<const FasterVector<uint8_t> >( uint64_t encodedOffsetInBits )>;
 
     /**
      * Throttle interval (in decoded bytes) between periodic window checks. Configurable via
@@ -542,7 +556,7 @@ public:
                 if ( isalAllowed ) {
                     return finishDecodeChunkWithInexactOffset<IsalInflateWrapper>(
                         bitReader, untilOffset, /* initialWindow */ {}, maxDecompressedChunkSize, std::move( result ),
-                        std::move( subchunks ) );
+                        std::move( subchunks ), getWindow );
                 }
             #endif
 
@@ -584,7 +598,7 @@ public:
                 if ( lastWindow ) {
                     return finishDecodeChunkWithInexactOffset<IsalInflateWrapper>(
                         bitReader, untilOffset, std::move( *lastWindow ), maxDecompressedChunkSize,
-                        std::move( result ), std::move( subchunks ) );
+                        std::move( result ), std::move( subchunks ), getWindow );
                 }
             }
         #endif
