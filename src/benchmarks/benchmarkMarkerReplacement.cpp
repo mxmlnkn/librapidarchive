@@ -241,9 +241,9 @@ measureByteComparison( const std::vector<std::uint16_t>& buffer,
         }
     }
 
-    std::cout << "Processed " << buffer.size() * 2 << " B in " << minTime << " s -> "
-              << static_cast<double>( buffer.size() ) * 2 / 1e6 / minTime << " MB/s and replaced "
-              << nReplaced / nRepetitions << " markers.\n";
+    std::cout << buffer.size() * 2 << " B in " << minTime << " s -> "
+              << static_cast<double>( buffer.size() ) * 2 / 1e6 / minTime << " MB/s, "
+              << nReplaced / nRepetitions << " markers\n";
 }
 
 
@@ -298,34 +298,66 @@ createRandomWindow( std::size_t bufferSize )
 
 
 void
-benchmarkApplyWindowStrategies( const std::vector<std::uint16_t>& buffer,
-                                const std::vector<std::uint8_t>&  window )
+benchmarkDecodedData( const std::vector<std::uint16_t>& buffer,
+                      const std::vector<std::uint8_t>&  window,
+                      const size_t                      minimumReplacementSizeForBranchlessLUT )
 {
-    std::cout << "\n[applyWindow strategies] branchy MapMarkers -> 64 KiB LUT:\n";
+    deflate::DecodedDataView view;
+    view.dataWithMarkers[0] = VectorView<std::uint16_t>( buffer.data(), buffer.size() );
+
+    double minTime = std::numeric_limits<double>::infinity();
+    size_t nReplaced = 0;
+    const auto nRepetitions = 5;
+    for ( int iRepetition = 0; iRepetition < nRepetitions; ++iRepetition ) {
+        deflate::DecodedData data;
+        data.append( view );
+
+        const auto t0 = now();
+        data.replaceMarkers( window, minimumReplacementSizeForBranchlessLUT );
+        minTime = std::min( minTime, duration( t0, now() ) );
+
+        for ( const auto& c : buffer ) {
+            if ( c > 128 ) {
+                nReplaced++;
+            }
+        }
+    }
+
+    std::cout << buffer.size() * 2 << " B in " << minTime << " s -> "
+              << static_cast<double>( buffer.size() ) * 2 / 1e6 / minTime << " MB/s, "
+              << nReplaced / nRepetitions << " markers\n";
+}
+
+
+void
+benchmarkReplaceMarkersStrategies( const std::vector<std::uint16_t>& buffer,
+                                   const std::vector<std::uint8_t>&  window )
+{
+    std::cout << "\n[DecodedData::replaceMarkers strategies] branchy MapMarkers -> 64 KiB LUT:\n";
     for ( const auto size : { 1_Ki, 2_Ki, 3_Ki, 4_Ki, 6_Ki, 8_Ki, 10_Ki, 12_Ki, 14_Ki, 16_Ki,
                               20_Ki, 24_Ki, 28_Ki, 32_Ki, 64_Ki, 128_Ki, 256_Ki } ) {
         const std::vector<std::uint16_t> input( buffer.begin(), buffer.begin() + size );
-        rapidgzip::deflate::DecodedDataView view;
-        view.dataWithMarkers[0] = rapidgzip::VectorView<std::uint16_t>( input.data(), input.size() );
+        deflate::DecodedDataView view;
+        view.dataWithMarkers[0] = VectorView<std::uint16_t>( input.data(), input.size() );
 
         double mapTime = std::numeric_limits<double>::infinity();
         double lutTime = std::numeric_limits<double>::infinity();
         for ( int r = 0; r < 20; ++r ) {
-            rapidgzip::deflate::DecodedData data;
+            deflate::DecodedData data;
             data.append( view );
             const auto t0 = now();
             data.replaceMarkers( { window.data(), window.size() }, std::numeric_limits<size_t>::max() );
             mapTime = std::min( mapTime, duration( t0, now() ) );
         }
         for ( int r = 0; r < 20; ++r ) {
-            rapidgzip::deflate::DecodedData data;
+            deflate::DecodedData data;
             data.append( view );
             const auto t0 = now();
             data.replaceMarkers( { window.data(), window.size() }, 0 );
             lutTime = std::min( lutTime, duration( t0, now() ) );
         }
-        std::cout << "  " << size / 1024 << "K: " << mapTime * 1e6 << " us -> "
-                  << lutTime * 1e6 << " us (" << lutTime / mapTime << "x)\n";
+        std::cout << "  " << std::setw( 3 ) << size / 1024 << "K: " << std::setw( 7 ) << mapTime * 1e6 << " us -> "
+                  << std::setw( 7 ) << lutTime * 1e6 << " us (" << lutTime / mapTime << "x)\n";
     }
 }
 
@@ -337,59 +369,75 @@ main()
     const auto bufferAlternativeFormat = createRandomBufferAlternativeFormat( 128_Mi );
     const auto window = createRandomWindow( 32_Ki );
 
-    std::cout << "[replaceInPlace] ";
+    std::cout << "[replaceInPlace                               ] ";
     measureByteComparison( buffer, window, replaceInPlace );
-    std::cout << "[replaceInPlace2] ";
+    std::cout << "[replaceInPlace2                              ] ";
     measureByteComparison( buffer, window, replaceInPlace2 );
-    std::cout << "[replaceInPlaceAlternativeFormat] ";
+    std::cout << "[DecodedData::replaceMarkers                  ] ";
+    benchmarkDecodedData( buffer, window, 0 );
+    std::cout << "[DecodedData::replaceMarkers (MapMarkers)     ] ";
+    benchmarkDecodedData( buffer, window, std::numeric_limits<size_t>::max() );
+    std::cout << "[replaceInPlaceAlternativeFormat              ] ";
     measureByteComparison( bufferAlternativeFormat, window, replaceInPlaceAlternativeFormat );
-    std::cout << "[replaceInPlaceTransformAlternativeFormat] ";
+    std::cout << "[replaceInPlaceTransformAlternativeFormat     ] ";
     measureByteComparison( bufferAlternativeFormat, window, replaceInPlaceTransformAlternativeFormat );
-    std::cout << "[replaceInPlaceHalfWindowAlternativeFormat] ";
+    std::cout << "[replaceInPlaceHalfWindowAlternativeFormat    ] ";
     measureByteComparison( bufferAlternativeFormat, window, replaceInPlaceHalfWindowAlternativeFormat );
     std::cout << "[replaceInPlaceExtendedWindowAlternativeFormat] ";
     measureByteComparison( bufferAlternativeFormat, window, replaceInPlaceExtendedWindowAlternativeFormat );
 
     std::cout << "\n";
-    std::cout << "[onlyCompactBufferInPlace] ";
+    std::cout << "[onlyCompactBufferInPlace             ] ";
     measureByteComparison( bufferAlternativeFormat, window, onlyCompactBufferInPlace );
-    std::cout << "[onlyCompactBufferWithIntermediary] ";
+    std::cout << "[onlyCompactBufferWithIntermediary    ] ";
     measureByteComparison( bufferAlternativeFormat, window, onlyCompactBufferWithIntermediary );
-    std::cout << "[onlyCompactBufferWithIntermediary2] ";
+    std::cout << "[onlyCompactBufferWithIntermediary2   ] ";
     measureByteComparison( bufferAlternativeFormat, window, onlyCompactBufferWithIntermediary2 );
     std::cout << "[onlyCompactBufferWithIntermediarySwap] ";
     measureByteComparison( bufferAlternativeFormat, window, onlyCompactBufferWithIntermediarySwap );
-    std::cout << "[onlyCompactBufferInPlaceCopy] ";
+    std::cout << "[onlyCompactBufferInPlaceCopy         ] ";
     measureByteComparison( bufferAlternativeFormat, window, onlyCompactBufferInPlaceCopy );
 
-    benchmarkApplyWindowStrategies( buffer, window );
+    benchmarkReplaceMarkersStrategies( buffer, window );
 
     return 0;
 }
 
 
 /**
-[replaceInPlace                               ] Processed 268435456 B in 0.16079 s   -> 1669.48 MB/s and replaced 66106853 markers.
-[replaceInPlace2                              ] Processed 268435456 B in 0.128343 s  -> 2091.54 MB/s and replaced 66106853 markers.
-[replaceInPlaceAlternativeFormat              ] Processed 268435456 B in 0.129165 s  -> 2078.24 MB/s and replaced 66106882 markers.
-[replaceInPlaceTransformAlternativeFormat     ] Processed 268435456 B in 0.117 s     -> 2294.33 MB/s and replaced 66106882 markers.
-    -> Nice! std::transform seems to be the fastest if only by a few percent.
-[replaceInPlaceHalfWindowAlternativeFormat    ] Processed 268435456 B in 0.221808 s  -> 1210.22 MB/s and replaced 66106882 markers.
-[replaceInPlaceExtendedWindowAlternativeFormat] Processed 268435456 B in 0.106715 s  -> 2515.45 MB/s and replaced 66106882 markers.
+# Ryzen 3900X, Clang 20
 
-[onlyCompactBufferInPlace                 ] Processed 268435456 B in 0.0724053 s -> 3707.4 MB/s and replaced 66106882 markers.
-[onlyCompactBufferWithIntermediary        ] Processed 268435456 B in 0.0732716 s -> 3663.57 MB/s and replaced 66106882 markers.
-[onlyCompactBufferWithIntermediarySwap    ] Processed 268435456 B in 0.110629 s  -> 2426.45 MB/s and replaced 66106882 markers.
-[onlyCompactBufferInPlaceCopy             ] Processed 268435456 B in 0.066874 s  -> 4014.05 MB/s and replaced 66106882 markers.
+[replaceInPlace                               ] 268435456 B in 0.110165 s -> 2436.68 MB/s, 66106853 markers
+[replaceInPlace2                              ] 268435456 B in 0.124201 s -> 2161.29 MB/s, 66106853 markers
+[DecodedData::replaceMarkers                  ] 268435456 B in 0.0803327 s -> 3341.55 MB/s, 66106853 markers
+[DecodedData::replaceMarkers (MapMarkers)     ] 268435456 B in 0.116338 s -> 2307.38 MB/s, 66106853 markers
+[replaceInPlaceAlternativeFormat              ] 268435456 B in 0.119972 s -> 2237.49 MB/s, 66106882 markers
+[replaceInPlaceTransformAlternativeFormat     ] 268435456 B in 0.104869 s -> 2559.72 MB/s, 66106882 markers
+[replaceInPlaceHalfWindowAlternativeFormat    ] 268435456 B in 0.194644 s -> 1379.11 MB/s, 66106882 markers
+[replaceInPlaceExtendedWindowAlternativeFormat] 268435456 B in 0.0975451 s -> 2751.91 MB/s, 66106882 markers
 
-With -mavx -fopenmp and #pragma omp parallel for simd where possible without crashing or throws:
+[onlyCompactBufferInPlace             ] 268435456 B in 0.0651574 s -> 4119.8 MB/s, 66106882 markers
+[onlyCompactBufferWithIntermediary    ] 268435456 B in 0.104202 s -> 2576.12 MB/s, 66106882 markers
+[onlyCompactBufferWithIntermediary2   ] 268435456 B in 0.109805 s -> 2444.65 MB/s, 66106882 markers
+[onlyCompactBufferWithIntermediarySwap] 268435456 B in 0.162221 s -> 1654.75 MB/s, 66106882 markers
+[onlyCompactBufferInPlaceCopy         ] 268435456 B in 0.0482791 s -> 5560.08 MB/s, 66106882 markers
 
-[replaceInPlaceHalfWindowAlternativeFormat] Processed 268435456 B in 0.145903 s  -> 1839.82 MB/s and replaced 66106882 markers.
-[onlyCompactBufferInPlace                 ] Processed 268435456 B in 0.0218482 s -> 12286.4 MB/s and replaced 66106882 markers.
-    -> THESE are the kind of speeds I wanna see! Only question would be, does it even work correctly?
-[onlyCompactBufferWithIntermediary        ] Processed 268435456 B in 0.0745457 s -> 3600.95 MB/s and replaced 66106882 markers.
-    -> Why isn't this as fast? Is the memcpy the bottleneck?
-[onlyCompactBufferWithIntermediarySwap    ] Processed 268435456 B in 0.0969545 s -> 2768.67 MB/s and replaced 66106882 markers.
-[onlyCompactBufferInPlaceCopy             ] Processed 268435456 B in 0.0663725 s -> 4044.38 MB/s and replaced 66106882 markers.
-    -> commenting out throws does not change anything measurable
+[DecodedData::replaceMarkers strategies] branchy MapMarkers -> 64 KiB LUT:
+    1K:    0.83 us ->    1.52 us (1.83133x)
+    2K:    1.66 us ->     2.1 us (1.26506x)
+    3K:    2.56 us ->     2.7 us (1.05469x)
+    4K:    3.39 us ->    3.29 us (0.970501x)
+    6K:    5.09 us ->    4.45 us (0.874263x)
+    8K:    6.82 us ->    5.62 us (0.824047x)
+   10K:    8.59 us ->    6.78 us (0.78929x)
+   12K:   10.36 us ->       8 us (0.772201x)
+   14K:   12.25 us ->    9.17 us (0.748571x)
+   16K:   14.24 us ->   10.38 us (0.728933x)
+   20K:   17.86 us ->   12.72 us (0.712206x)
+   24K:   21.48 us ->   15.06 us (0.701117x)
+   28K:   25.08 us ->   17.65 us (0.703748x)
+   32K:    29.5 us ->   20.04 us (0.679322x)
+   64K:   59.26 us ->   39.13 us (0.66031x)
+  128K: 119.331 us ->  76.941 us (0.64477x)
+  256K: 239.591 us -> 154.151 us (0.643392x)
 */
