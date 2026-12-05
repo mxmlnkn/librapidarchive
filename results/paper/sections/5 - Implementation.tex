@@ -98,7 +98,7 @@ This improves performance when a file contains large \rawblocks and for data com
 \subsection{Block Finder}
 
 The \blockfinder returns the next \deflateblock candidate offset when given an offset from which to start searching.
-It may return false positives and should but is not required to find all valid \deflate blocks.
+It may return false positives and should find, but is not required to find, all valid \deflate blocks.
 
 False positives cannot be avoided when searching from an arbitrary offset.
 When compressing a non-compressible gzip-file with gzip, the resulting gzip stream will consist of \rawblocks.

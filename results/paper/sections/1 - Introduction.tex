@@ -3,7 +3,7 @@ Gzip~\cite{RFC1952} and \deflate~\cite{RFC1951} are compression file formats tha
 A gzip file contains one or more gzip streams each containing a Deflate stream and additional metadata.
 Each \deflate stream contains one or more \deflateblocks.
 Three kinds of \deflateblocks exist: \rawblocks, \dynblocks, and \fixedblocks.
-\dynblocks, and \fixedblocks are compressed using a combination of Huffman coding~\cite{huffman} and a variation of the Lempel–Ziv–Storer–Szymanski (LZSS) algorithm~\cite{lzss}.
+\dynblocks and \fixedblocks are compressed using a combination of Huffman coding~\cite{huffman} and a variation of the Lempel–Ziv–Storer–Szymanski (LZSS) algorithm~\cite{lzss}.
 LZSS is a variation of LZ77~\cite{lz77}, which compresses substrings with backward pointers to the preceding stream.
 
 Deflate streams can also be found in other file formats like ZIP~\cite{zip}, PNG~\cite{png} and other ZIP-based file formats like JAR~\cite{jar}, XLSX~\cite{xlsx} and ODT~\cite{odt}.
@@ -64,7 +64,7 @@ The output buffer is set to \SI{512}{\mebi\byte} of decompressed data for each o
 
 
 Our implementation, \pragzip\anon[\footnote{Name has been changed for double blind review}]{}, addresses the limitations of \pugz by implementing a cache and a parallelized prefetcher.
-It is open-source software and available on Github\footnote{\anon[URL removed for double-blind review]{\url{https://github.com/mxmlnkn/indexed_bzip2}}}.
+It is open-source software and available on GitHub\footnote{\anon[URL removed for double-blind review]{\url{https://github.com/mxmlnkn/indexed_bzip2}}}.
 Our architecture solves the following issues:
 \begin{itemize}
     \item False positives that are found when searching for \deflate blocks are inserted into the cache but are never used and will be evicted.
