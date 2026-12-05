@@ -170,6 +170,7 @@ struct ChunkData :
             markerCount                  += other.markerCount;
             nonMarkerCount               += other.nonMarkerCount;
             realMarkerCount              += other.realMarkerCount;
+            sizeLimitReductionCount      += other.sizeLimitReductionCount;
         }
 
     public:
@@ -185,6 +186,7 @@ struct ChunkData :
         uint64_t markerCount{ 0 };
         uint64_t nonMarkerCount{ 0 };
         uint64_t realMarkerCount{ 0 };
+        uint64_t sizeLimitReductionCount{ 0 };
     };
 
 public:
