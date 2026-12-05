@@ -385,15 +385,12 @@ DecodedData::replaceMarkers( WindowView const& window,
 
         for ( auto& chunk : dataWithMarkers ) {
             auto* const target = reinterpret_cast<uint8_t*>( chunk.data() );
-            /* Do not use std::transform because it allows out-of-order execution!
-             * std::transform might be ~3% faster for FASTQ files btu it is hard to measure as timings seem
-             * to vary a lot. Still, we need to be correct before being fast, but maybe something can be
-             * done with inline Assembler or the intermediary "compressed" marker format might also help.
-             * Note that these 3% shouldn't matter because we already are quite faster than before:
-             *     rapidgzip-v0.9.0 : 2706.3 <= 2862.5 +- 2.3 <= 2979.9
-             *     rapidgzip-v0.8.1 : 1988.2 <= 2067.8 +- 1.4 <= 2139.8
-             */
-            for ( size_t i = 0; i < chunk.size(); ++i ) {
+            /* The write to target[i] Seems to be a gnarly issue, supposedly, because it may alias chunk.m_data
+             * and chunk.m_size so that the compiler cannot assume those to be constant and therefore cannot
+             * vectorize this loop! See benchmarkMarkerReplacement.cpp! It is insane to me that this cannot be
+             * automatically optimized, but here we are. */
+            const auto chunkSize = chunk.size();
+            for ( size_t i = 0; i < chunkSize; ++i ) {
                 target[i] = fullWindow[chunk[i]];
             }
         }
