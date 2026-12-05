@@ -11,6 +11,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <numeric>
 #include <optional>
 #include <stdexcept>
 #include <thread>
@@ -80,9 +81,14 @@ public:
             const auto decodeDuration = decodeBlockStartTime && decodeBlockEndTime
                                         ? duration( *decodeBlockStartTime, *decodeBlockEndTime )
                                         : 0.0;
-            const auto optimalDecodeDuration = decodeBlockTotalTime / parallelization;
-            /* The pool efficiency only makes sense when the thread pool is smaller or equal the CPU cores. */
-            const auto poolEfficiency = optimalDecodeDuration / decodeDuration;
+            const auto totalThreadBusyTime = std::accumulate( threadBusyTimes.begin(), threadBusyTimes.end(), 0.0 );
+            const auto maxThreadBusyTime = threadBusyTimes.empty()
+                                           ? 0.0
+                                           : *std::max_element( threadBusyTimes.begin(), threadBusyTimes.end() );
+            const auto workerCapacity = std::max<size_t>( 1, parallelization );
+            const auto workerFillFactor = decodeDuration > 0
+                                          ? totalThreadBusyTime / ( decodeDuration * workerCapacity )
+                                          : 0.0;
 
             std::stringstream out;
             out << "\n    Parallelization                   : " << parallelization
@@ -119,8 +125,14 @@ public:
                 << "\n        get                           : " << getTotalTime           << " s"
                 << "\n    Thread Pool Utilization:"
                 << "\n        Total Real Decode Duration    : " << decodeDuration << " s"
-                << "\n        Theoretical Optimal Duration  : " << optimalDecodeDuration << " s"
-                << "\n        Pool Efficiency (Fill Factor) : " << poolEfficiency * 100 << " %";
+                << "\n        Total Thread Busy Time        : " << totalThreadBusyTime << " s"
+                << "\n        Max Thread Busy Time          : " << maxThreadBusyTime << " s"
+                << "\n        Worker Fill Factor            : " << workerFillFactor * 100 << " %"
+                << "\n        Busy Per Thread               :";
+            for ( const auto busyTime : threadBusyTimes ) {
+                out << " " << busyTime;
+            }
+            out << " s";
             return out.str();
         }
 
@@ -172,6 +184,9 @@ public:
         double decodeBlockTotalTime{ 0 };
         double futureWaitTotalTime{ 0 };
         double getTotalTime{ 0 };
+
+        /** Busy time of each worker thread, in seconds. Empty when the pool has no worker threads. */
+        std::vector<double> threadBusyTimes;
     };
 
 protected:
@@ -201,7 +216,7 @@ public:
             m_prefetchCache.shrinkTo( 0 );
             std::cerr << ( ThreadSafeOutput() << "[BlockFetcher::~BlockFetcher]" << statistics().print()
                            << "\n    Thread Pool"
-                           << "\n        Completed Tasks               : " << m_threadPool.completedTaskCount()
+                           << "\n        Completed Tasks               :" << m_threadPool.completedTaskCount()
                            << "\n" );
         }
     }
@@ -389,6 +404,7 @@ public:
         }
         result.cache = m_cache.statistics();
         result.prefetchCache = m_prefetchCache.statistics();
+        result.threadBusyTimes = m_threadPool.busyTimesInSeconds();
         return result;
     }
 

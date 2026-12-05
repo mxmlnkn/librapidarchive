@@ -104,8 +104,12 @@ public:
     ThreadPool( size_t        threadCount = availableCores(),
                 ThreadPinning threadPinning = {} ) :
         m_threadCount( threadCount ),
-        m_threadPinning( std::move( threadPinning ) )
+        m_threadPinning( std::move( threadPinning ) ),
+        m_threadBusyNanoseconds( m_threadCount )
     {
+        for ( auto& busyTime : m_threadBusyNanoseconds ) {
+            busyTime.store( 0, std::memory_order_relaxed );
+        }
         m_threads.reserve( m_threadCount );
     }
 
@@ -187,6 +191,21 @@ public:
     capacity() const
     {
         return m_threadCount;
+    }
+
+    /**
+     * @return Busy time of each worker thread in seconds, indexed by thread index. A thread that is not
+     *         spawned yet has a zero entry.
+     */
+    [[nodiscard]] std::vector<double>
+    busyTimesInSeconds() const
+    {
+        std::vector<double> result;
+        result.reserve( m_threadBusyNanoseconds.size() );
+        for ( const auto& nanoseconds : m_threadBusyNanoseconds ) {
+            result.emplace_back( static_cast<double>( nanoseconds.load( std::memory_order_relaxed ) ) * 1e-9 );
+        }
+        return result;
     }
 
     [[nodiscard]] size_t
@@ -288,12 +307,23 @@ private:
 
                 /* The packaged task has stored its result or exception before operator() returns. Wake
                  * waiters only after that point so that a future observed after the wakeup is ready. */
+                const auto tTaskStart = std::chrono::steady_clock::now();
                 try {
                     task();
                 } catch ( ... ) {
+                    const auto tTaskEnd = std::chrono::steady_clock::now();
+                    m_threadBusyNanoseconds[threadIndex].fetch_add(
+                        static_cast<uint64_t>( std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                                   tTaskEnd - tTaskStart ).count() ),
+                        std::memory_order_relaxed );
                     notifyTaskCompletion();
                     throw;
                 }
+                const auto tTaskEnd = std::chrono::steady_clock::now();
+                m_threadBusyNanoseconds[threadIndex].fetch_add(
+                    static_cast<uint64_t>( std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                               tTaskEnd - tTaskStart ).count() ),
+                    std::memory_order_relaxed );
                 notifyTaskCompletion();
             }
         }
@@ -314,6 +344,7 @@ private:
 
     const size_t m_threadCount;
     const ThreadPinning m_threadPinning;
+    std::vector<std::atomic<uint64_t> > m_threadBusyNanoseconds;
     std::atomic<size_t> m_idleThreadCount{ 0 };
 
     std::map</* priority */ int, std::deque<PackagedTaskWrapper> > m_tasks;

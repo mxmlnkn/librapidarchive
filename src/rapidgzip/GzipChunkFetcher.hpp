@@ -201,24 +201,7 @@ public:
             out << "    Replace markers with < 32 KiB window     : " << m_statistics.applyShortWindowCount << "\n";
             out << "    Chunks publishing windows asynchronously : " << m_statistics.directWindowPublishCount << "\n";
             out << "    Windows decompressed on main thread      : " << m_statistics.decompressedWindowCount << "\n";
-
-            const auto& fetcherStatistics = BaseType::statistics();
-            const auto decodeDuration =
-                fetcherStatistics.decodeBlockStartTime && fetcherStatistics.decodeBlockEndTime
-                ? duration( *fetcherStatistics.decodeBlockStartTime, *fetcherStatistics.decodeBlockEndTime )
-                : 0.0;
-            const auto optimalDecodeDuration = ( fetcherStatistics.decodeBlockTotalTime
-                                                 + m_statistics.replaceMarkersDuration
-                                                 + m_statistics.computeChecksumDuration )
-                                               / fetcherStatistics.parallelization;
-            /* The pool efficiency only makes sense when the thread pool is smaller or equal the CPU cores. */
-            const auto poolEfficiency = optimalDecodeDuration / decodeDuration;
-
-            out << "    Thread Pool Utilization:\n";
-            out << "        Total Real Decode Duration    : " << decodeDuration << " s\n";
-            out << "        Theoretical Optimal Duration  : " << optimalDecodeDuration << " s\n";
-            out << "        Pool Efficiency (Fill Factor) : " << poolEfficiency * 100 << " %\n";
-            out << "    BGZF file          : " << m_isBgzfFile << "\n";
+            out << "    BGZF file                                : " << m_isBgzfFile << "\n";
 
             std::cerr << std::move( out ).str();
         }
