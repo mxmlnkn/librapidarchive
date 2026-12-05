@@ -388,10 +388,11 @@ DecodedData::replaceMarkers( WindowView const& window,
             /* The write to target[i] Seems to be a gnarly issue, supposedly, because it may alias chunk.m_data
              * and chunk.m_size so that the compiler cannot assume those to be constant and therefore cannot
              * vectorize this loop! See benchmarkMarkerReplacement.cpp! It is insane to me that this cannot be
-             * automatically optimized, but here we are. */
+             * automatically optimized, but here we are. Using `for ( const auto marker : chunk )` does not help. */
             const auto chunkSize = chunk.size();
+            const auto* const chunkData = chunk.data();
             for ( size_t i = 0; i < chunkSize; ++i ) {
-                target[i] = fullWindow[chunk[i]];
+                target[i] = fullWindow[chunkData[i]];
             }
         }
     } else {
@@ -404,17 +405,21 @@ DecodedData::replaceMarkers( WindowView const& window,
                  * is computed first, it might overwrite values that are need for earlier i's because
                  * we are transforming in-place into a vector with smaller element size! */
                 auto* const target = reinterpret_cast<uint8_t*>( chunk.data() );
-                for ( size_t i = 0; i < chunk.size(); ++i ) {
-                    target[i] = mapMarkers( chunk[i] );
+                const auto chunkSize = chunk.size();
+                const auto* const chunkData = chunk.data();
+                for ( size_t i = 0; i < chunkSize; ++i ) {
+                    target[i] = mapMarkers( chunkData[i] );
                 }
             }
         } else {
             const MapMarkers<false> mapMarkers( window );
             for ( auto& chunk : dataWithMarkers ) {
                 auto* const target = reinterpret_cast<uint8_t*>( chunk.data() );
+                const auto chunkSize = chunk.size();
+                const auto* const chunkData = chunk.data();
                 /* Do not use std::transform because it allows out-of-order execution! */
-                for ( size_t i = 0; i < chunk.size(); ++i ) {
-                    target[i] = mapMarkers( chunk[i] );
+                for ( size_t i = 0; i < chunkSize; ++i ) {
+                    target[i] = mapMarkers( chunkData[i] );
                 }
             }
         }

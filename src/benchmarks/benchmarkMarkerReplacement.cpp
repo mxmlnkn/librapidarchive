@@ -409,8 +409,8 @@ main()
 
 [replaceInPlace                               ] 268435456 B in 0.110165 s -> 2436.68 MB/s, 66106853 markers
 [replaceInPlace2                              ] 268435456 B in 0.124201 s -> 2161.29 MB/s, 66106853 markers
-[DecodedData::replaceMarkers                  ] 268435456 B in 0.0659572 s -> 4069.85 MB/s, 66106853 markers
-[DecodedData::replaceMarkers (MapMarkers)     ] 268435456 B in 0.116338 s -> 2307.38 MB/s, 66106853 markers
+[DecodedData::replaceMarkers                  ] 268435456 B in 0.0503495 s -> 5331.45 MB/s, 66106853 markers
+[DecodedData::replaceMarkers (MapMarkers)     ] 268435456 B in 0.0942895 s -> 2846.93 MB/s, 66106853 markers
 [replaceInPlaceAlternativeFormat              ] 268435456 B in 0.119972 s -> 2237.49 MB/s, 66106882 markers
 [replaceInPlaceTransformAlternativeFormat     ] 268435456 B in 0.104869 s -> 2559.72 MB/s, 66106882 markers
 [replaceInPlaceHalfWindowAlternativeFormat    ] 268435456 B in 0.194644 s -> 1379.11 MB/s, 66106882 markers
