@@ -392,7 +392,7 @@ private:
         if constexpr ( REPLACE_MARKERS_IN_PARALLEL ) {
             waitForReplacedMarkers( chunkData, lastWindow );
         } else {
-            chunkData->applyWindow( *lastWindow, chunkData->windowCompressionType() );
+            chunkData->applyWindowAndPostProcess( *lastWindow, chunkData->windowCompressionType() );
         }
 
         /* Care has to be taken that we store the correct block offset not the speculative possible range!
@@ -654,7 +654,7 @@ private:
                 chunkData,
                 this->submitTaskWithHighPriority(
                     [chunkData, window = std::move( previousWindow )] () {
-                        chunkData->applyWindow( *window, chunkData->windowCompressionType() );
+                        chunkData->applyWindowAndPostProcess( *window, chunkData->windowCompressionType() );
                     } ) } ).first;
     }
 
@@ -840,7 +840,7 @@ private:
                  * save decompressing the window now. This can be seen as "Thread Pool -> Completed Tasks"
                  * almost halving for FASTQ files with -P 2! */
                 if ( const auto decompressedPreviousWindow = previousWindow->decompress() ) {
-                    result.applyWindow( *decompressedPreviousWindow, result.windowCompressionType() );
+                    result.applyWindowAndPostProcess( *decompressedPreviousWindow, result.windowCompressionType() );
                 }
                 /* Do not emplace the compressed subchunk windows into the window map. This way, the main thread
                  * and the next chunks can consume it without having to decompress it again. It is republished

@@ -312,7 +312,7 @@ testTwoStagedDecoding( const std::string& encodedFilePath,
 
     deflate::DecodedData decodedData;
     decodedData.append( bufferViews );
-    decodedData.applyWindow( { lastWindow.data(), lastWindow.size() } );
+    decodedData.replaceMarkers( { lastWindow.data(), lastWindow.size() } );
 
     std::vector<uint8_t> concatenated;
     for ( auto it = deflate::DecodedData::Iterator( decodedData ); static_cast<bool>( it ); ++it ) {

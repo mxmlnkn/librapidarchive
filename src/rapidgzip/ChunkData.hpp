@@ -75,7 +75,7 @@ static constexpr size_t ALLOCATION_CHUNK_SIZE = 128_Ki;
  * evenly distributed checkpoints for a gzip seek index.
  *
  * Specialized use cases can optimize memory usage or add post-processing steps by implementing the two
- * @ref append methods, @ref applyWindow, and @ref finalize. The shadowed methods in the base class
+ * @ref append methods, @ref applyWindowAndPostProcess, and @ref finalize. The shadowed methods in the base class
  * should be called from the reimplemented methods in order to keep default functionality. This call
  * can also be knowingly omitted, e.g., for only counting bytes instead of appending them.
  *
@@ -83,8 +83,8 @@ static constexpr size_t ALLOCATION_CHUNK_SIZE = 128_Ki;
  *   every block or up to maximum 32 KiB of decompressed data.
  * - @ref finalize is called after the first stage of decompression has finished.
  *   At this point, the number of elements in the chunk is finalized. Elements can be 16-bit wide markers.
- * - @ref applyWindow is called during the second decompression stage and the ChunkData will hold the fully
- *   decompressed data after this call.
+ * - @ref applyWindowAndPostProcess, is called during the second decompression stage and the ChunkData will
+ *   hold the fully decompressed data after this call.
  */
 struct ChunkData :
     public deflate::DecodedData
@@ -238,7 +238,7 @@ public:
     {
         auto t0 = now();
 
-        /* Ignore data with markers. Those will be CRC32 computed inside @ref applyWindow. */
+        /* Ignore data with markers. Those will be CRC32 computed inside @ref applyWindowAndPostProcess. */
         if ( crc32s.back().enabled() ) {
             for ( const auto& buffer : toAppend.data ) {
                 crc32s.back().update( buffer.data(), buffer.size() );
@@ -254,8 +254,7 @@ public:
     }
 
     void
-    applyWindow( WindowView const&     window,
-                 CompressionType const windowCompressionType )
+    replaceMarkers( WindowView const& window )
     {
         const auto markerCount = dataWithMarkersSize();
         const auto tApplyStart = now();
@@ -296,27 +295,35 @@ public:
          *    This kind of compression would also add overhead though and it proabably would be too difficult
          *    to do inside deflate::Block, so it should probably be applied in post in
          *    ChunkData::append( DecodedDataViews ). This might be something that could be optimized with SIMD,
-         *    the same applies to the equally necessary new ChunkData::applyWindow method.
+         *    the same applies to the equally necessary new ChunkData::applyWindowAndPostProcess method.
          *    -> The count could be 7-bit so that the 8-th bit can be used to store the 8/16-bit value flag.
          *       In the worst case: interleaved 8-bit and 16-bit values, this would add an overhead of 25%:
          *       <n><8><n><16hi><16lo> <n><8>...
          *    Ideally a format that has no overhead even in the worst-case would be nice.
          *    This would be possible by using 4-bit values for <n> but then the maximum runlength would be 3-bit -> 7,
-         *    which seems insufficient as it might lead to lots of slow execution branching in the applyWindow method.
+         *    which seems insufficient as it might lead to lots of slow execution branching in the
+         *    applyWindowAndPostProcess method.
          */
         static constexpr bool ENABLE_REAL_MARKER_COUNT = false;
         if constexpr ( ENABLE_REAL_MARKER_COUNT ) {
             statistics.realMarkerCount += countMarkerSymbols();
         }
 
-        BaseType::applyWindow( window );
+        BaseType::replaceMarkers( window );
 
-        const auto tApplyEnd = now();
         if ( markerCount > 0 ) {
             statistics.markerCount += markerCount;
-            statistics.applyWindowDuration += duration( tApplyStart, tApplyEnd );
+            statistics.applyWindowDuration += duration( tApplyStart );
         }
+    }
 
+    void
+    applyWindowAndPostProcess( WindowView const&     window,
+                               CompressionType const windowCompressionType )
+    {
+        replaceMarkers( window );
+
+        const auto tChecksumBegin = now();
         const auto alreadyProcessedSize = std::accumulate(
             crc32s.begin(), crc32s.end(), size_t( 0 ),
             [] ( const auto sum, const auto& crc32 ) { return sum + crc32.streamSize(); } );
@@ -334,7 +341,7 @@ public:
             }
             crc32s.front().prepend( crc32 );
 
-            statistics.computeChecksumDuration += duration( tApplyEnd );
+            statistics.computeChecksumDuration += duration( tChecksumBegin );
         }
 
         /* Replace markers in and compress the resulting fully-resolved window provided by each subchunk,
@@ -504,8 +511,8 @@ public:
     }
 
     /**
-     * @return When true is returned, @ref GzipChunkFetcher will queue the call to @ref applyWindow in the thread pool.
-     *         After the call to @ref applyWindow, this function must return true!
+     * @return When true is returned, @ref GzipChunkFetcher will queue the call to @ref applyWindowAndPostProcess
+     *         in the thread pool. After the call to @ref applyWindowAndPostProcess, this function must return true!
      */
     [[nodiscard]] bool
     hasBeenPostProcessed() const
