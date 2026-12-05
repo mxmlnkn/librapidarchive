@@ -163,10 +163,13 @@ struct ChunkData :
             decodeDuration               += other.decodeDuration;
             decodeDurationInflateWrapper += other.decodeDurationInflateWrapper;
             decodeDurationIsal           += other.decodeDurationIsal;
-            appendDuration               += other.appendDuration;
-            applyWindowDuration          += other.applyWindowDuration;
+            appendAllocationDuration     += other.appendAllocationDuration;
+            appendCopyDuration           += other.appendCopyDuration;
+            markerAppendDuration         += other.markerAppendDuration;
+            replaceMarkersDuration       += other.replaceMarkersDuration;
+            windowExtractionDuration     += other.windowExtractionDuration;
+            newlineCountDuration         += other.newlineCountDuration;
             computeChecksumDuration      += other.computeChecksumDuration;
-            compressWindowDuration       += other.compressWindowDuration;
             markerCount                  += other.markerCount;
             nonMarkerCount               += other.nonMarkerCount;
             realMarkerCount              += other.realMarkerCount;
@@ -181,10 +184,13 @@ struct ChunkData :
         double decodeDuration{ 0 };
         double decodeDurationInflateWrapper{ 0 };
         double decodeDurationIsal{ 0 };
-        double appendDuration{ 0 };
-        double applyWindowDuration{ 0 };
+        double appendAllocationDuration{ 0 };
+        double appendCopyDuration{ 0 };
+        double markerAppendDuration{ 0 };
+        double replaceMarkersDuration{ 0 };
+        double windowExtractionDuration{ 0 };
+        double newlineCountDuration{ 0 };
         double computeChecksumDuration{ 0 };
-        double compressWindowDuration{ 0 };
         uint64_t markerCount{ 0 };
         uint64_t nonMarkerCount{ 0 };
         uint64_t realMarkerCount{ 0 };
@@ -225,38 +231,34 @@ public:
     void
     append( deflate::DecodedVector&& toAppend )
     {
-        auto t0 = now();
-
         if ( crc32s.back().enabled() ) {
+            const auto tComputeHashStart = now();
             crc32s.back().update( toAppend.data(), toAppend.size() );
-
-            const auto t1 = now();
-            statistics.computeChecksumDuration += duration( t0, t1 );
-            t0 = t1;
+            statistics.computeChecksumDuration += duration( tComputeHashStart );
         }
 
-        BaseType::append( std::move( toAppend ) );
-        statistics.appendDuration += duration( t0 );
+        const auto appendStatistics = BaseType::append( std::move( toAppend ) );
+        statistics.appendAllocationDuration += appendStatistics.allocationDuration;
+        statistics.appendCopyDuration += appendStatistics.copyDuration;
+        statistics.markerAppendDuration += appendStatistics.markerAppendDuration;
     }
 
     void
     append( deflate::DecodedDataView const& toAppend )
     {
-        auto t0 = now();
-
         /* Ignore data with markers. Those will be CRC32 computed inside @ref applyWindowAndPostProcess. */
         if ( crc32s.back().enabled() ) {
+            const auto tComputeHashStart = now();
             for ( const auto& buffer : toAppend.data ) {
                 crc32s.back().update( buffer.data(), buffer.size() );
             }
-
-            const auto t1 = now();
-            statistics.computeChecksumDuration += duration( t0, t1 );
-            t0 = t1;
+            statistics.computeChecksumDuration += duration( tComputeHashStart );
         }
 
-        BaseType::append( toAppend );
-        statistics.appendDuration += duration( t0 );
+        const auto appendStatistics = BaseType::append( toAppend );
+        statistics.appendAllocationDuration += appendStatistics.allocationDuration;
+        statistics.appendCopyDuration += appendStatistics.copyDuration;
+        statistics.markerAppendDuration += appendStatistics.markerAppendDuration;
     }
 
     void
@@ -330,7 +332,7 @@ public:
         BaseType::replaceMarkers( window );
 
         statistics.markerCount += markerCount;
-        statistics.applyWindowDuration += duration( tApplyStart );
+        statistics.replaceMarkersDuration += duration( tApplyStart );
     }
 
     void
@@ -363,7 +365,8 @@ public:
         /* Replace markers in and compress the resulting fully-resolved window provided by each subchunk,
          * i.e., at the end of each subchunk. In benchmarks with random base64 data and ISA-L, this takes
          * roughly 0.5 ms per 32 KiB window (0.048s for 97 compressed windows). */
-        const auto tWindowCompressionStart = now();
+        const auto tWindowProcessingStart = now();
+        double newlineCountDuration{ 0 };
         size_t decodedOffsetInBlock{ 0 };
         for ( auto& subchunk : m_subchunks ) {
             decodedOffsetInBlock += subchunk.decodedSize;
@@ -388,6 +391,7 @@ public:
 
             /* Count lines if requested. */
             if ( configuration.newlineCharacter && !subchunk.newlineCount ) {
+                const auto tNewlineStart = now();
                 size_t newlineCount = 0;
                 using rapidgzip::deflate::DecodedData;
                 for ( auto it = DecodedData::Iterator( *this, subchunk.decodedOffset, subchunk.decodedSize );
@@ -399,9 +403,11 @@ public:
                                                 configuration.newlineCharacter.value() );
                 }
                 subchunk.newlineCount = newlineCount;
+                newlineCountDuration += duration( tNewlineStart );
             }
         }
-        statistics.compressWindowDuration += duration( tWindowCompressionStart );
+        statistics.newlineCountDuration += newlineCountDuration;
+        statistics.windowExtractionDuration += duration( tWindowProcessingStart ) - newlineCountDuration;
 
         /* Check that it counts as fully post-processed from here on. */
         if ( !hasBeenPostProcessed() ) {

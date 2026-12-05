@@ -161,10 +161,13 @@ public:
             out << "    Time spent decoding with inflate wrapper : " << m_statistics.decodeDurationInflateWrapper
                 << " s\n";
             out << "    Time spent decoding with ISA-L           : " << m_statistics.decodeDurationIsal << " s\n";
-            out << "    Time spent allocating and copying        : " << m_statistics.appendDuration << " s\n";
-            out << "    Time spent applying the last window      : " << m_statistics.applyWindowDuration << " s\n";
+            out << "    Time spent allocating buffers            : " << m_statistics.appendAllocationDuration << " s\n";
+            out << "    Time spent copying decoded data          : " << m_statistics.appendCopyDuration << " s\n";
+            out << "    Time spent appending marker buffers      : " << m_statistics.markerAppendDuration << " s\n";
+            out << "    Time spent replacing markers             : " << m_statistics.replaceMarkersDuration << " s\n";
+            out << "    Time spent extracting windows            : " << m_statistics.windowExtractionDuration << " s\n";
+            out << "    Time spent counting newlines             : " << m_statistics.newlineCountDuration << " s\n";
             out << "    Time spent computing the checksum        : " << m_statistics.computeChecksumDuration << " s\n";
-            out << "    Time spent compressing seek points       : " << m_statistics.compressWindowDuration << " s\n";
             out << "    Time spent queuing post-processing       : " << m_statistics.queuePostProcessingDuration
                 << " s\n";
             out << "    Total decompressed bytes                 : " << formatCount( totalDecompressedCount ) << "\n";
@@ -205,7 +208,7 @@ public:
                 ? duration( *fetcherStatistics.decodeBlockStartTime, *fetcherStatistics.decodeBlockEndTime )
                 : 0.0;
             const auto optimalDecodeDuration = ( fetcherStatistics.decodeBlockTotalTime
-                                                 + m_statistics.applyWindowDuration
+                                                 + m_statistics.replaceMarkersDuration
                                                  + m_statistics.computeChecksumDuration )
                                                / fetcherStatistics.parallelization;
             /* The pool efficiency only makes sense when the thread pool is smaller or equal the CPU cores. */

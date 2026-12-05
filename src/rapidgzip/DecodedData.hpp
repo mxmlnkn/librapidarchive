@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include <core/common.hpp>
 #include <core/FasterVector.hpp>
 #include <core/VectorView.hpp>
 
@@ -24,6 +25,14 @@ namespace rapidgzip::deflate
 {
 using MarkerVector = FasterVector<uint16_t>;
 using DecodedVector = FasterVector<uint8_t>;
+
+
+struct AppendStatistics
+{
+    double allocationDuration{ 0 };
+    double copyDuration{ 0 };
+    double markerAppendDuration{ 0 };
+};
 
 
 struct DecodedData
@@ -108,17 +117,21 @@ public:
     };
 
 public:
-    void
+    AppendStatistics
     append( DecodedVector&& toAppend )
     {
+        AppendStatistics result;
         if ( !toAppend.empty() ) {
+            const auto t0 = now();
             dataBuffers.emplace_back( std::move( toAppend ) );
             dataBuffers.back().shrink_to_fit();
             data.emplace_back( dataBuffers.back().data(), dataBuffers.back().size() );
+            result.allocationDuration = duration( t0 );
         }
+        return result;
     }
 
-    void
+    AppendStatistics
     append( DecodedDataView const& buffers );
 
     [[nodiscard]] size_t
@@ -289,10 +302,11 @@ private:
 };
 
 
-inline void
+inline AppendStatistics
 DecodedData::append( DecodedDataView const& buffers )
 {
     static constexpr auto ALLOCATION_CHUNK_SIZE = 128_Ki;
+    AppendStatistics result;
 
     const auto& appendToEquallySizedChunks =
         [] ( auto&       targetChunks,
@@ -324,9 +338,11 @@ DecodedData::append( DecodedDataView const& buffers )
                                          "has already been appended because the ordering will be wrong!" );
         }
 
+        const auto tMarkerStart = now();
         for ( const auto& buffer : buffers.dataWithMarkers ) {
             appendToEquallySizedChunks( dataWithMarkers, buffer );
         }
+        result.markerAppendDuration = duration( tMarkerStart );
     }
 
     /* Add complexity to the already complex dataBuffers + data (views) structure by trying to force the
@@ -334,13 +350,22 @@ DecodedData::append( DecodedDataView const& buffers )
      * when decompressing with rapidgzip and as soon as we have 32 KiB of symbols, the decompression should
      * delegate to ISA-L except in pathological edge cases such as very large deflate blocks. */
     if ( buffers.dataSize() > 0 ) {
+        const auto tAllocationStart = now();
         auto& copied = dataBuffers.emplace_back();
         copied.reserve( buffers.dataSize() );
+        const auto tCopyStart = now();
+
         for ( const auto& buffer : buffers.data ) {
             copied.insert( copied.end(), buffer.begin(), buffer.end() );
         }
         data.emplace_back( copied.data(), copied.size() );
+        const auto tCopyEnd = now();
+
+        result.allocationDuration += duration( tAllocationStart, tCopyStart );
+        result.copyDuration += duration( tCopyStart, tCopyEnd );
     }
+
+    return result;
 }
 
 
