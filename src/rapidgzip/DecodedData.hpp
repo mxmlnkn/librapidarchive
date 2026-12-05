@@ -196,8 +196,8 @@ public:
      * @note Probably should not be called internally because it is allowed to be shadowed by a child class method.
      */
     void
-    applyWindow( WindowView const& window,
-                 size_t const      minimumReplacementSizeForBranchlessLUT = 32_Ki );
+    replaceMarkers( WindowView const& window,
+                    size_t const      minimumReplacementSizeForBranchlessLUT = 32_Ki );
 
     /**
      * Returns the last 32 KiB decoded bytes. This can be called after decoding a block has finished
@@ -356,8 +356,8 @@ DecodedData::countMarkerSymbols() const
 
 
 inline void
-DecodedData::applyWindow( WindowView const& window,
-                          const size_t      minimumReplacementSizeForBranchlessLUT )
+DecodedData::replaceMarkers( WindowView const& window,
+                             const size_t      minimumReplacementSizeForBranchlessLUT )
 {
     const auto replacementSize = dataWithMarkersSize();
     if ( replacementSize == 0 ) {
