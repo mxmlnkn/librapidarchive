@@ -17,6 +17,7 @@ target_sources(librapidgzip INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/GzipChunkFetcher.hpp
     ${CMAKE_CURRENT_LIST_DIR}/IndexFileFormat.hpp
     ${CMAKE_CURRENT_LIST_DIR}/MarkerReplacement.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/PackedMarkerData.hpp
     ${CMAKE_CURRENT_LIST_DIR}/ParallelGzipReader.hpp
     ${CMAKE_CURRENT_LIST_DIR}/PartitionGuessSchedule.hpp
     ${CMAKE_CURRENT_LIST_DIR}/rapidgzip.hpp
@@ -30,4 +31,7 @@ target_compile_features(librapidgzip INTERFACE cxx_std_17)
 target_compile_definitions(librapidgzip INTERFACE LIBRAPIDARCHIVE_WITH_ZLIB)
 if(LIBRAPIDARCHIVE_WITH_ISAL)
     target_compile_definitions(librapidgzip INTERFACE LIBRAPIDARCHIVE_WITH_ISAL)
+endif()
+if(LIBRAPIDARCHIVE_PACKED_MARKERS)
+    target_compile_definitions(librapidgzip INTERFACE RAPIDGZIP_PACKED_MARKERS)
 endif()

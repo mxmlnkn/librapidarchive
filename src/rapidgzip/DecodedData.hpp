@@ -20,6 +20,10 @@
 #include "gzip/definitions.hpp"
 #include "MarkerReplacement.hpp"
 
+#ifdef RAPIDGZIP_PACKED_MARKERS
+    #include "PackedMarkerData.hpp"
+#endif
+
 
 namespace rapidgzip::deflate
 {
@@ -144,8 +148,16 @@ public:
     [[nodiscard]] size_t
     dataWithMarkersSize() const noexcept
     {
+    #ifdef RAPIDGZIP_PACKED_MARKERS
+        size_t result = 0;
+        for ( const auto& chunk : dataWithMarkers ) {
+            result += chunk.size();
+        }
+        return result;
+    #else
         const auto addSize = [] ( const size_t size, const auto& container ) { return size + container.size(); };
         return std::accumulate( dataWithMarkers.begin(), dataWithMarkers.end(), size_t( 0 ), addSize );
+    #endif
     }
 
     [[nodiscard]] size_t
@@ -157,7 +169,15 @@ public:
     [[nodiscard]] size_t
     sizeInBytes() const noexcept
     {
+    #ifdef RAPIDGZIP_PACKED_MARKERS
+        size_t result = dataSize();
+        for ( const auto& chunk : dataWithMarkers ) {
+            result += chunk.sizeInBytes();
+        }
+        return result;
+    #else
         return dataSize() * sizeof( uint8_t ) + dataWithMarkersSize() * sizeof( uint16_t );
+    #endif
     }
 
     /**
@@ -169,7 +189,16 @@ public:
     [[nodiscard]] bool
     containsMarkers() const noexcept
     {
+    #ifdef RAPIDGZIP_PACKED_MARKERS
+        for ( const auto& chunk : dataWithMarkers ) {
+            if ( chunk.hasMarkers() ) {
+                return true;
+            }
+        }
+        return false;
+    #else
         return !dataWithMarkers.empty();
+    #endif
     }
 
     [[nodiscard]] size_t
@@ -260,9 +289,16 @@ public:
         for ( auto& container : dataBuffers ) {
             container.shrink_to_fit();
         }
+    #ifdef RAPIDGZIP_PACKED_MARKERS
+        for ( auto& chunk : dataWithMarkers ) {
+            chunk.shrinkToFit();
+        }
+        /* Do not shrink resolvedPackedMarkers: @ref data holds views into those buffers. */
+    #else
         for ( auto& container : dataWithMarkers ) {
             container.shrink_to_fit();
         }
+    #endif
     }
 
     /**
@@ -272,7 +308,7 @@ public:
     void
     cleanUnmarkedData();
 
-#ifdef TEST_DECODED_DATA
+#if defined( TEST_DECODED_DATA ) && !defined( RAPIDGZIP_PACKED_MARKERS )
     [[nodiscard]] const std::vector<MarkerVector>&
     getDataWithMarkers() const noexcept
     {
@@ -295,8 +331,13 @@ private:
      * There is no append( DecodedData ) method because this property might not be retained after using
      * @ref cleanUnmarkedData.
      */
+#ifdef RAPIDGZIP_PACKED_MARKERS
+    std::vector<PackedMarkerData> dataWithMarkers;
+    std::vector<PackedMarkerData> resolvedPackedMarkers;
+#else
     std::vector<MarkerVector> dataWithMarkers;
     std::vector<MarkerVector> reusedDataBuffers;
+#endif
     std::vector<DecodedVector> dataBuffers;
     std::vector<VectorView<uint8_t> > data;
 };
@@ -305,9 +346,27 @@ private:
 inline AppendStatistics
 DecodedData::append( DecodedDataView const& buffers )
 {
-    static constexpr auto ALLOCATION_CHUNK_SIZE = 128_Ki;
     AppendStatistics result;
 
+#ifdef RAPIDGZIP_PACKED_MARKERS
+    if ( buffers.dataWithMarkersSize() > 0 ) {
+        if ( !data.empty() ) {
+            throw std::invalid_argument( "It is not allowed to append data with markers when fully decoded data "
+                                         "has already been appended because the ordering will be wrong!" );
+        }
+
+        const auto tMarkerStart = now();
+        for ( const auto& buffer : buffers.dataWithMarkers ) {
+            if ( buffer.empty() ) {
+                continue;
+            }
+            dataWithMarkers.emplace_back();
+            dataWithMarkers.back().append( buffer.data(), buffer.size() );
+        }
+        result.markerAppendDuration = duration( tMarkerStart );
+    }
+#else
+    static constexpr auto ALLOCATION_CHUNK_SIZE = 128_Ki;
     const auto& appendToEquallySizedChunks =
         [] ( auto&       targetChunks,
              const auto& buffer )
@@ -344,6 +403,7 @@ DecodedData::append( DecodedDataView const& buffers )
         }
         result.markerAppendDuration = duration( tMarkerStart );
     }
+#endif
 
     /* Add complexity to the already complex dataBuffers + data (views) structure by trying to force the
      * dataBuffer chunks to 128 KiB makes no sense because this method for appending views is only called
@@ -373,10 +433,16 @@ DecodedData::append( DecodedDataView const& buffers )
 DecodedData::countMarkerSymbols() const
 {
     size_t result{ 0 };
+#ifdef RAPIDGZIP_PACKED_MARKERS
+    for ( const auto& chunk : dataWithMarkers ) {
+        result += chunk.markerCount();
+    }
+#else
     for ( const auto& chunk : dataWithMarkers ) {
         result += std::count_if( chunk.begin(), chunk.end(),
                                  [] ( const uint16_t symbol ) { return ( symbol & 0xFF00U ) != 0; } );
     }
+#endif
     return result;
 }
 
@@ -385,6 +451,29 @@ inline void
 DecodedData::replaceMarkers( WindowView const& window,
                              const size_t      minimumReplacementSizeForBranchlessLUT )
 {
+#ifdef RAPIDGZIP_PACKED_MARKERS
+    (void)minimumReplacementSizeForBranchlessLUT;
+    if ( dataWithMarkers.empty() ) {
+        return;
+    }
+
+    std::vector<VectorView<uint8_t> > dataViews;
+    dataViews.reserve( dataWithMarkers.size() + data.size() );
+    for ( auto& chunk : dataWithMarkers ) {
+        chunk.replace( window.data(), window.size() );
+        dataViews.emplace_back( chunk.data() );
+    }
+    std::move( data.begin(), data.end(), std::back_inserter( dataViews ) );
+
+    /* Keep the packed arenas alive because @ref data now points into them. Moving the chunk objects
+     * does not move their heap buffers. */
+    resolvedPackedMarkers.insert( resolvedPackedMarkers.end(),
+                                  std::make_move_iterator( dataWithMarkers.begin() ),
+                                  std::make_move_iterator( dataWithMarkers.end() ) );
+    dataWithMarkers.clear();
+    std::swap( data, dataViews );
+    return;
+#else
     const auto replacementSize = dataWithMarkersSize();
     if ( replacementSize == 0 ) {
         dataWithMarkers.clear();
@@ -467,6 +556,7 @@ DecodedData::replaceMarkers( WindowView const& window,
     std::swap( data, dataViews );
 
     dataWithMarkers.clear();
+#endif
 }
 
 
@@ -518,6 +608,23 @@ DecodedData::getWindowAt( WindowView const& previousWindow,
      * if skipBytes >= MAX_WINDOW_SIZE
      *     offset = skipBytes - ( window.size() - 0 ) */
 
+#ifdef RAPIDGZIP_PACKED_MARKERS
+    for ( const auto& chunk : dataWithMarkers ) {
+        const auto chunkSize = chunk.size();
+        if ( prefilled >= windowSize ) {
+            break;
+        }
+        if ( offset >= chunkSize ) {
+            offset -= chunkSize;
+            continue;
+        }
+        const auto nToCopy = std::min( chunkSize - offset, windowSize - prefilled );
+        chunk.copyRange( offset, nToCopy, windowData + prefilled,
+                         previousWindowData, previousWindowSize );
+        prefilled += nToCopy;
+        offset = 0;
+    }
+#else
     const auto copyFromDataWithMarkers =
         [this, &offset, &prefilled, windowData, windowSize] ( const auto& mapMarker )
         {
@@ -545,6 +652,7 @@ DecodedData::getWindowAt( WindowView const& previousWindow,
     } else {
         copyFromDataWithMarkers( MapMarkers</* full window */ false>( previousWindow ) );
     }
+#endif
 
     for ( const auto& chunk : data ) {
         const auto chunkSize = chunk.size();
@@ -571,6 +679,31 @@ DecodedData::getWindowAt( WindowView const& previousWindow,
 inline void
 DecodedData::cleanUnmarkedData()
 {
+#ifdef RAPIDGZIP_PACKED_MARKERS
+    while ( !dataWithMarkers.empty() ) {
+        auto& chunk = dataWithMarkers.back();
+        const auto lastMarker = chunk.lastMarkerPosition();
+        if ( lastMarker >= chunk.size() ) {
+            /* No markers at all: the 8-bit payload can move to the resolved data unchanged. */
+            resolvedPackedMarkers.emplace_back( std::move( chunk ) );
+            dataWithMarkers.pop_back();
+            data.insert( data.begin(), resolvedPackedMarkers.back().data() );
+            continue;
+        }
+
+        /* Keep the marker prefix and move the clean suffix after the last marker to @ref data. */
+        const auto suffixStart = lastMarker + 1;
+        if ( suffixStart < chunk.size() ) {
+            const auto suffixSize = chunk.size() - suffixStart;
+            const auto chunkData = chunk.data();
+            auto downcasted = dataBuffers.emplace( dataBuffers.begin(), suffixSize );
+            std::memcpy( downcasted->data(), chunkData.data() + suffixStart, suffixSize );
+            data.insert( data.begin(), VectorView<uint8_t>( downcasted->data(), downcasted->size() ) );
+            chunk.truncate( suffixStart );
+        }
+        break;
+    }
+#else
     while ( !dataWithMarkers.empty() ) {
         const auto& toDowncast = dataWithMarkers.back();
         /* Try to not only downcast whole chunks of data but also as many bytes as possible for the last chunk. */
@@ -591,6 +724,7 @@ DecodedData::cleanUnmarkedData()
             break;
         }
     }
+#endif
 
     shrinkToFit();
 }

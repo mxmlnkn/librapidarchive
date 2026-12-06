@@ -545,6 +545,35 @@ Findings:
 
 Keep the benchmark and prototypes for future memory work; do not put the format on the CTU decode path.
 
+### Integrated optional path (2026-12)
+
+`LIBRAPIDARCHIVE_PACKED_MARKERS=ON` (default OFF) now replaces the 16-bit marker vector in
+`DecodedData` with `PackedMarkerData`. Correctness passes on the CTU-13 head and x3 concat, FASTQ-6x and
+Silesia-4x at P2/P4/P8, and the default test suite still passes 13488/13488 + 1403/1403.
+
+End-to-end release builds, `-o /dev/null`, medians of 3 interleaved runs:
+
+| input | P | baseline | packed | ratio |
+|---|---:|---:|---:|---:|
+| CTU-13 1 GiB head | 4 | 0.673 s | 0.783 s | 0.86x |
+| FASTQ-6x | 4 | 2.879 s | 3.258 s | 0.88x |
+| Silesia-4x | 4 | 9.452 s | 10.251 s | 0.92x |
+| CTU prefix 64 MiB | 2 | 0.058 s | 0.067 s | 0.85x |
+
+Peak RSS on the CTU-13 head: 433 -> 417 MiB (0.96x). The worst-case high-byte allocation does not
+inflate RSS because untouched pages are not faulted.
+
+The phase split explains the regression on the head: append 0.284 -> 0.367 s and replace 0.168 ->
+0.290 s. Production appends many small ring views, so the packed append pays one allocation plus SIMD
+compaction per view, and the patch-only replacement is slower than the existing AVX2 LUT for
+run-structured 14%+ markers. The isolated microbenchmark overstates the append gain because its views
+and cache behavior differ.
+
+Two integration bugs were fixed during bring-up: `shrinkToFit` on resolved arenas invalidated the
+`data` views into them (use-after-free), and `cleanUnmarkedData` must split the clean suffix after the
+last marker at a gzip footer instead of only moving wholly clean chunks. Keep the option OFF; the
+memory gain is small and the speed regression is consistent.
+
 ## Profiling snapshot (callgrind, 2026-09-09)
 
 Method that works on this box (no `perf`; `perf` needs `kernel.perf_event_paranoid` lowered at container

@@ -43,6 +43,8 @@ option(LIBRAPIDARCHIVE_USE_SYSTEM_BZIP2
        "Use the system-installed libbz2 instead of the vendored copy. Ignored if compression is OFF." OFF)
 option(LIBRAPIDARCHIVE_WITH_RPMALLOC "Compile with rpmalloc for faster memory allocations" ON)
 option(LIBRAPIDARCHIVE_WITH_ISAL "Compile with ISA-l for more than twice as fast decompression than zlib" ON)
+option(LIBRAPIDARCHIVE_PACKED_MARKERS
+       "Store unresolved markers as 8-bit data plus a bitmap and high bytes instead of 16-bit symbols" OFF)
 option(LIBRAPIDARCHIVE_WITH_VMSPLICE
        "Use vmsplice to write decompressed data to stdout pipes (experimental, Linux only)" OFF)
 
