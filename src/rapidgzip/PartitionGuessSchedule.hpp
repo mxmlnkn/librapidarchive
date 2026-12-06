@@ -1,114 +1,168 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <vector>
 
 
 namespace rapidgzip
 {
 /**
- * Generates guessed block offsets on a fixed-size grid after the last confirmed block offset.
+ * Keeps the partition offsets that have already been handed out as guesses and the spacing used to generate
+ * new ones. Already emitted partitions are never changed, so changing the spacing does not invalidate cache
+ * keys of in-flight prefetches.
  *
- * The grid is defined by the spacing in bits. The first guess is the first grid multiple after the last
- * confirmed offset. This keeps the guess logic separate from GzipBlockFinder's confirmed-offset bookkeeping
- * and file-type handling.
+ * The partition list is seeded with the first confirmed block offset and then grows append-only. Confirmed
+ * offsets are not inserted into the list. Instead, the cursor @ref m_nextPlannedIndex marks the first emitted
+ * partition that is greater than the last confirmed offset. Everything before the cursor is either a confirmed
+ * block or an emitted guess that is now contained in a confirmed chunk, and therefore remains a valid cache key.
  */
 class PartitionGuessSchedule
 {
 public:
+    PartitionGuessSchedule() = default;
+
     explicit
-    PartitionGuessSchedule( uint64_t spacingInBits ) :
-        m_spacingInBits( spacingInBits )
+    PartitionGuessSchedule( uint64_t initialOffsetInBits,
+                            uint64_t spacingInBits ) :
+        m_currentSpacingInBits( spacingInBits ),
+        m_partitions{ initialOffsetInBits },
+        m_nextPlannedIndex( 1 )
     {}
 
-    [[nodiscard]] uint64_t
-    spacingInBits() const noexcept
+    void
+    setSpacingInBits( uint64_t spacingInBits ) noexcept
     {
-        return m_spacingInBits;
+        if ( spacingInBits != 0 ) {
+            m_currentSpacingInBits = spacingInBits;
+        }
+    }
+
+    [[nodiscard]] uint64_t
+    currentSpacingInBits() const noexcept
+    {
+        return m_currentSpacingInBits;
+    }
+
+    [[nodiscard]] size_t
+    nextPlannedIndex() const noexcept
+    {
+        return m_nextPlannedIndex;
+    }
+
+    /** Move the cursor behind all emitted partitions that are at or before the last confirmed offset. */
+    void
+    confirm( uint64_t lastConfirmedOffsetInBits ) noexcept
+    {
+        m_nextPlannedIndex = static_cast<size_t>(
+            std::upper_bound( m_partitions.begin(), m_partitions.end(), lastConfirmedOffsetInBits )
+            - m_partitions.begin() );
     }
 
     /**
-     * @param blockIndex The requested block index. Must be at least @p confirmedCount.
-     * @param confirmedCount Number of confirmed block offsets.
-     * @param lastConfirmedOffsetInBits The largest confirmed block offset.
-     * @param fileSizeInBits If known, no guess at or beyond the file size is returned.
-     * @return The guessed offset for the requested index, or nothing if it is out of range.
+     * @param unconfirmedIndex Zero-based index among the offsets after the last confirmed one.
+     * @param lastConfirmedOffsetInBits The largest confirmed offset. New guesses must be greater than it.
+     * @param fileSizeInBits If known, no guess at or beyond the file size is generated.
+     * @return The emitted partition for that index, or nothing if it would be out of range.
      */
     [[nodiscard]] std::optional<uint64_t>
-    get( size_t                  blockIndex,
-         size_t                  confirmedCount,
+    get( size_t                  unconfirmedIndex,
          uint64_t                lastConfirmedOffsetInBits,
-         std::optional<uint64_t> fileSizeInBits ) const
+         std::optional<uint64_t> fileSizeInBits )
     {
-        if ( ( m_spacingInBits == 0 ) || ( blockIndex < confirmedCount ) ) {
+        if ( m_currentSpacingInBits == 0 ) {
+            return std::nullopt;
+        }
+        if ( unconfirmedIndex > std::numeric_limits<size_t>::max() - m_nextPlannedIndex ) {
             return std::nullopt;
         }
 
-        const auto first = firstPartitionIndex( lastConfirmedOffsetInBits );
-        const auto blockIndexOutside = static_cast<uint64_t>( blockIndex - confirmedCount );
-        if ( blockIndexOutside > std::numeric_limits<uint64_t>::max() - first ) {
-            return std::nullopt;
-        }
-        const auto partitionIndex = first + blockIndexOutside;
-        if ( partitionIndex > std::numeric_limits<uint64_t>::max() / m_spacingInBits ) {
-            return std::nullopt;
+        const auto targetIndex = m_nextPlannedIndex + unconfirmedIndex;
+        while ( m_partitions.size() <= targetIndex ) {
+            if ( m_partitions.empty() ) {
+                return std::nullopt;
+            }
+
+            const auto baseOffset = std::max( m_partitions.back(), lastConfirmedOffsetInBits );
+            const auto partitionIndex = baseOffset / m_currentSpacingInBits;
+            if ( partitionIndex >= std::numeric_limits<uint64_t>::max() / m_currentSpacingInBits ) {
+                return std::nullopt;
+            }
+
+            const auto nextOffset = ( partitionIndex + 1 ) * m_currentSpacingInBits;
+            if ( ( fileSizeInBits.has_value() && ( nextOffset >= *fileSizeInBits ) )
+                 || ( nextOffset <= baseOffset ) )
+            {
+                return std::nullopt;
+            }
+            m_partitions.push_back( nextOffset );
         }
 
-        const auto blockOffset = partitionIndex * m_spacingInBits;
-        if ( fileSizeInBits.has_value() && ( blockOffset >= *fileSizeInBits ) ) {
-            return std::nullopt;
-        }
-        return blockOffset;
+        return m_partitions[targetIndex];
     }
 
     /**
-     * @return The block index for a guessed offset, or nothing if the offset is not a valid guess.
+     * @return The position in the emitted partition list that contains @p offsetInBits, or nothing if
+     *         @p offsetInBits is before the first unconfirmed partition. The caller maps this position to a
+     *         block index.
      */
     [[nodiscard]] std::optional<size_t>
-    find( uint64_t encodedBlockOffsetInBits,
-          size_t   confirmedCount,
-          uint64_t lastConfirmedOffsetInBits ) const
+    findPartition( uint64_t offsetInBits,
+                   uint64_t lastConfirmedOffsetInBits ) const
     {
-        if ( ( m_spacingInBits == 0 )
-             || ( encodedBlockOffsetInBits <= lastConfirmedOffsetInBits )
-             || ( encodedBlockOffsetInBits % m_spacingInBits != 0 ) )
-        {
+        if ( ( offsetInBits <= lastConfirmedOffsetInBits ) || ( m_nextPlannedIndex >= m_partitions.size() ) ) {
             return std::nullopt;
         }
 
-        const auto partitionIndex = encodedBlockOffsetInBits / m_spacingInBits;
-        const auto first = firstPartitionIndex( lastConfirmedOffsetInBits );
-        if ( partitionIndex < first ) {
+        const auto begin = m_partitions.begin() + static_cast<std::ptrdiff_t>( m_nextPlannedIndex );
+        const auto match = std::lower_bound( begin, m_partitions.end(), offsetInBits );
+        if ( match == begin ) {
             return std::nullopt;
         }
-
-        const auto indexOutside = partitionIndex - first;
-        if ( indexOutside > std::numeric_limits<size_t>::max() - confirmedCount ) {
-            return std::nullopt;
+        if ( ( match != m_partitions.end() ) && ( *match == offsetInBits ) ) {
+            return static_cast<size_t>( match - m_partitions.begin() );
         }
-        return confirmedCount + static_cast<size_t>( indexOutside );
+        return static_cast<size_t>( std::prev( match ) - m_partitions.begin() );
     }
 
-    /** @return The grid partition containing @p blockOffset. */
+    /** @return The greatest emitted or confirmed partition at or before @p offsetInBits. */
     [[nodiscard]] uint64_t
-    partitionContaining( uint64_t blockOffset ) const
+    partitionContaining( uint64_t offsetInBits ) const
     {
-        if ( m_spacingInBits == 0 ) {
-            return blockOffset;
+        if ( m_partitions.empty() ) {
+            return offsetInBits;
         }
-        return ( blockOffset / m_spacingInBits ) * m_spacingInBits;
+
+        const auto upper = std::upper_bound( m_partitions.begin(), m_partitions.end(), offsetInBits );
+        if ( upper == m_partitions.begin() ) {
+            return offsetInBits;
+        }
+        return *std::prev( upper );
+    }
+
+    /** Use all confirmed offsets as partitions. Intended for a finalized, precomputed index. */
+    void
+    reset( const std::vector<uint64_t>& confirmedOffsets )
+    {
+        m_partitions = confirmedOffsets;
+        m_nextPlannedIndex = m_partitions.size();
+    }
+
+    /** Drop guesses that were never confirmed, e.g. after finalizing the block finder. */
+    void
+    truncateFuture() noexcept
+    {
+        if ( m_nextPlannedIndex < m_partitions.size() ) {
+            m_partitions.resize( m_nextPlannedIndex );
+        }
     }
 
 private:
-    [[nodiscard]] uint64_t
-    firstPartitionIndex( uint64_t lastConfirmedOffsetInBits ) const noexcept
-    {
-        return lastConfirmedOffsetInBits / m_spacingInBits + 1;
-    }
-
-private:
-    uint64_t m_spacingInBits{ 0 };
+    uint64_t m_currentSpacingInBits{ 0 };
+    std::vector<uint64_t> m_partitions;
+    size_t m_nextPlannedIndex{ 0 };
 };
 }  // namespace rapidgzip

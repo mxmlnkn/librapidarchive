@@ -177,6 +177,7 @@ public:
         size_t prefetchCount{ 0 };
         size_t prefetchDirectHits{ 0 };
         size_t waitOnBlockFinderCount{ 0 };
+        uint64_t chunkScheduleUpdateCount{ 0 };
 
         std::optional<std::decay_t<decltype( now() )> > decodeBlockStartTime;
         std::optional<std::decay_t<decltype( now() )> > decodeBlockEndTime;
@@ -673,6 +674,13 @@ protected:
     stopThreadPool()
     {
         m_threadPool.stop();
+    }
+
+    /** For fetchers that adapt their block schedule based on decoded chunks. */
+    void
+    incrementChunkScheduleUpdateCount() noexcept
+    {
+        ++m_statistics.chunkScheduleUpdateCount;
     }
 
 public:

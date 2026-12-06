@@ -772,6 +772,40 @@ testNoSubchunkSplittingWithoutIndex()
 
 
 void
+testDynamicChunkSchedule()
+{
+    /* Runs of 16 DNA symbols compress well above the 15x ratio that makes the default 512 KiB compressed
+     * spacing exceed three quarters of the decoded-size limit, so the schedule has to shrink. Lower the
+     * decoded-size limit explicitly so the test also works with -DSHORT_TESTS, where the whole input fits
+     * into less than one default-sized chunk. */
+    const auto randomDNA = createRandomData( LARGE_TEST_SIZE / 16, DNA_SYMBOLS );
+    std::vector<std::byte> uncompressed( LARGE_TEST_SIZE );
+    for ( size_t i = 0; i < uncompressed.size(); ++i ) {
+        uncompressed[i] = randomDNA[i / 16];
+    }
+    const auto compressed = compressWithZlib<std::vector<std::byte> >( uncompressed );
+
+    for ( const auto parallelization : { 2U, 4U } ) {
+        for ( const auto keepIndex : { false, true } ) {
+            rapidgzip::ParallelGzipReader<rapidgzip::ChunkData> reader(
+                std::make_unique<BufferViewFileReader>( compressed ), parallelization, /* chunk size */ 512_Ki );
+            reader.setMaxDecompressedChunkSize( 4_Mi );
+            /* The dynamic schedule works with and without index retention. */
+            reader.setKeepIndex( keepIndex );
+            reader.setCRC32Enabled( true );
+            reader.setStatisticsEnabled( true );
+
+            std::vector<std::byte> decoded( uncompressed.size() );
+            const auto nBytesRead = reader.read( -1, reinterpret_cast<char*>( decoded.data() ), decoded.size() );
+            REQUIRE_EQUAL( nBytesRead, decoded.size() );
+            REQUIRE( decoded == uncompressed );
+            REQUIRE( reader.statistics().chunkScheduleUpdateCount > 0 );
+        }
+    }
+}
+
+
+void
 testCachedChunkReuseAfterSplit()
 {
     /* This compresses with a compression ratio of ~1028! I.e. even for 1 GiB, there will be only one chunk
@@ -2020,6 +2054,7 @@ main( int    argc,
     testMultiThreadedUsage();
     testCRC32AndCleanUnmarkedData();
     testNoSubchunkSplittingWithoutIndex();
+    testDynamicChunkSchedule();
     testPrefetchingAfterSplit();
     testCachedChunkReuseAfterSplit();
     testClearCacheWithInFlightMarkerReplacements();

@@ -1,7 +1,9 @@
 #pragma once
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -25,6 +27,7 @@
 
 #include "chunkdecoding/Bzip2Chunk.hpp"
 #include "chunkdecoding/GzipChunk.hpp"
+#include "AdaptiveChunkSchedule.hpp"
 #include "ChunkData.hpp"
 #include "GzipBlockFinder.hpp"
 #include "WindowMap.hpp"
@@ -100,7 +103,8 @@ public:
         m_blockFinder( std::move( blockFinder ) ),
         m_blockMap( std::move( blockMap ) ),
         m_windowMap( std::move( windowMap ) ),
-        m_isBgzfFile( m_blockFinder->fileType() == FileType::BGZF )
+        m_isBgzfFile( m_blockFinder->fileType() == FileType::BGZF ),
+        m_ratioTracker( std::max<size_t>( 8, parallelization == 0 ? availableCores() : parallelization ) )
     {
         if ( !m_sharedFileReader ) {
             throw std::invalid_argument( "Shared file reader must be valid!" );
@@ -119,6 +123,11 @@ public:
             }
             m_windowMap->emplace( *firstBlockInStream, {}, CompressionType::NONE );
         }
+
+        /* Adaptive spacing only applies to speculative block offsets. BGZF offsets are exact, so changing the
+         * spacing cannot help there. It works with and without index retention because changing the spacing
+         * only affects offsets that have not been generated yet. */
+        m_adaptiveChunkSizing = !m_isBgzfFile;
     }
 
     ~GzipChunkFetcher() override
@@ -201,6 +210,8 @@ public:
             out << "    Replace markers with < 32 KiB window     : " << m_statistics.applyShortWindowCount << "\n";
             out << "    Chunks publishing windows asynchronously : " << m_statistics.directWindowPublishCount << "\n";
             out << "    Windows decompressed on main thread      : " << m_statistics.decompressedWindowCount << "\n";
+            out << "    Adaptive chunk schedule updates          : "
+                << BaseType::statistics().chunkScheduleUpdateCount << "\n";
             out << "    BGZF file                                : " << m_isBgzfFile << "\n";
 
             std::cerr << std::move( out ).str();
@@ -399,8 +410,88 @@ private:
         appendSubchunksToIndexes( chunkData, chunkData->subchunks(), *lastWindow );
 
         m_statistics.merge( *chunkData );
+        maybeUpdateChunkSchedule( *chunkData );
 
         return chunkData;
+    }
+
+    void
+    maybeUpdateChunkSchedule( const ChunkData& chunkData )
+    {
+        if ( !m_adaptiveChunkSizing ) {
+            return;
+        }
+
+        m_ratioTracker.record( { chunkData.encodedSizeInBits,
+                                 chunkData.decodedSizeInBytes,
+                                 chunkData.stoppedPreemptively } );
+        if ( !m_ratioTracker.shouldUpdate() ) {
+            return;
+        }
+
+        uint64_t maxDecompressedChunkSize{ 0 };
+        {
+            const std::scoped_lock lock{ m_chunkConfigurationMutex };
+            maxDecompressedChunkSize = m_chunkConfiguration.maxDecompressedChunkSize;
+        }
+        /* Without a decoded-size limit, there is no reason to shrink chunks. */
+        if ( maxDecompressedChunkSize == std::numeric_limits<uint64_t>::max() ) {
+            m_ratioTracker.onUpdate();
+            return;
+        }
+
+        const auto ratio = m_ratioTracker.ratio();
+        if ( !( ratio > 0 ) ) {
+            m_ratioTracker.onUpdate();
+            return;
+        }
+
+        /* Aim below the preemptive stop threshold because the ratio fluctuates and a deflate block
+         * boundary can overshoot a planned boundary. */
+        const auto targetDecodedBytes = static_cast<double>( maxDecompressedChunkSize ) * 3.0 / 4.0;
+        const auto defaultSpacingBytes = m_blockFinder->spacingInBits() / BYTE_SIZE;
+        const auto currentSpacingInBits = m_blockFinder->currentSpacingInBits();
+        const auto currentSpacingBytes = currentSpacingInBits / BYTE_SIZE;
+
+        /* Very small chunks have too much per-chunk overhead. The encoded chunk size, not the decoded
+         * one, determines the block finder and prefetch overhead. BZIP2 finds blocks much faster, so it
+         * can profit from a smaller floor. */
+        const auto minimumSpacingBytes =
+            std::min<uint64_t>( defaultSpacingBytes,
+                                m_blockFinder->fileType() == FileType::BZIP2 ? 32_Ki : 256_Ki );
+        const auto idealSpacingBytes = targetDecodedBytes / ratio;
+
+        /* Only use divisors of the configured chunk size. This also works for non-power-of-two chunk
+         * sizes such as 3 MiB, while still ensuring that finer schedules share boundaries with coarser
+         * ones. */
+        auto targetSpacingBytes = defaultSpacingBytes;
+        while ( ( static_cast<double>( targetSpacingBytes ) > idealSpacingBytes )
+                && ( targetSpacingBytes / 2 >= minimumSpacingBytes ) )
+        {
+            targetSpacingBytes /= 2;
+        }
+        /* A preemptive stop must never grow the spacing. */
+        if ( m_ratioTracker.sawPreemptiveStop() ) {
+            targetSpacingBytes = std::min( targetSpacingBytes, currentSpacingBytes );
+        }
+
+        const auto targetSpacingInBits = targetSpacingBytes * BYTE_SIZE;
+        if ( targetSpacingInBits == currentSpacingInBits ) {
+            m_ratioTracker.onUpdate();
+            return;
+        }
+
+        m_blockFinder->setSpacingInBits( targetSpacingInBits );
+        m_ratioTracker.onUpdate();
+        this->incrementChunkScheduleUpdateCount();
+
+        if ( BaseType::statisticsEnabled() ) {
+            std::cerr << "[GzipChunkFetcher] Adaptive chunk schedule at " << m_nextUnprocessedBlockIndex
+                      << ": " << defaultSpacingBytes / 1024 << " KiB default -> "
+                      << targetSpacingBytes / 1024 << " KiB compressed"
+                      << " (decoded target " << targetDecodedBytes / 1024 << " KiB, ratio "
+                      << ratio << ")\n";
+        }
     }
 
     void
@@ -918,6 +1009,10 @@ private:
     /* This is the highest found block inside BlockFinder we ever processed and put into the BlockMap.
      * After the BlockMap has been finalized, this isn't needed anymore. */
     size_t m_nextUnprocessedBlockIndex{ 0 };
+
+    CompressionRatioTracker m_ratioTracker;
+
+    bool m_adaptiveChunkSizing{ false };
 
     /* This is necessary when blocks have been split in order to find and reuse cached unsplit chunks. */
     std::unordered_map</* block offset */ uint64_t, /* block offset of unsplit "parent" chunk */ uint64_t>

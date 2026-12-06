@@ -18,6 +18,7 @@
 #include <rapidgzip/blockfinder/DynamicHuffman.hpp>
 #include <rapidgzip/blockfinder/PigzStringView.hpp>
 #include <rapidgzip/blockfinder/Uncompressed.hpp>
+#include <rapidgzip/AdaptiveChunkSchedule.hpp>
 #include <rapidgzip/GzipBlockFinder.hpp>
 #include <rapidgzip/PartitionGuessSchedule.hpp>
 
@@ -227,22 +228,100 @@ testUncompressedBlockFinder( const std::filesystem::path&                   path
 
 
 void
-testFixedSpacingGuessSchedule()
+testCompressionRatioTracker()
+{
+    rapidgzip::CompressionRatioTracker tracker( 4 );
+
+    REQUIRE( !tracker.shouldUpdate() );
+    for ( size_t i = 0; i < 4; ++i ) {
+        tracker.record( { 1000, 2000, false } );  /* ratio 16 */
+    }
+    REQUIRE( tracker.shouldUpdate() );
+    REQUIRE( tracker.ratio() > 15.9 );
+    REQUIRE( tracker.ratio() < 16.1 );
+
+    tracker.onUpdate();
+    REQUIRE( !tracker.shouldUpdate() );
+
+    /* A preemptive stop reacts immediately and contributes a lower bound. */
+    tracker.record( { 1000, 10000, true } );  /* ratio 80 */
+    REQUIRE( tracker.shouldUpdate() );
+    REQUIRE( tracker.sawPreemptiveStop() );
+    REQUIRE( tracker.ratio() > 79.9 );
+
+    /* The lower bound must not survive the update, otherwise a single high-ratio range pins the spacing. */
+    tracker.onUpdate();
+    REQUIRE( !tracker.sawPreemptiveStop() );
+    for ( size_t i = 0; i < 4; ++i ) {
+        tracker.record( { 1000, 1000, false } );  /* ratio 8 */
+    }
+    REQUIRE( tracker.ratio() < 8.1 );
+}
+
+
+void
+testPartitionGuessSchedule()
 {
     const auto spacing = 512_Ki * BYTE_SIZE;
-    rapidgzip::PartitionGuessSchedule schedule( spacing );
 
-    REQUIRE( schedule.get( 0, 0, 0, std::nullopt ) == std::optional<uint64_t>( 512_Ki * BYTE_SIZE ) );
-    REQUIRE( schedule.get( 1, 0, 0, std::nullopt ) == std::optional<uint64_t>( 1024_Ki * BYTE_SIZE ) );
-    REQUIRE( schedule.get( 1, 1, 300_Ki * BYTE_SIZE, std::nullopt )
-             == std::optional<uint64_t>( 512_Ki * BYTE_SIZE ) );
+    /* Emitted guesses stay valid cache keys when later offsets are confirmed. */
+    {
+        rapidgzip::PartitionGuessSchedule schedule( 0, spacing );
+        REQUIRE( schedule.get( 0, 0, std::nullopt ) == std::optional<uint64_t>( 512_Ki * BYTE_SIZE ) );
+        REQUIRE( schedule.get( 1, 0, std::nullopt ) == std::optional<uint64_t>( 1024_Ki * BYTE_SIZE ) );
+        REQUIRE( schedule.get( 2, 0, std::nullopt ) == std::optional<uint64_t>( 1536_Ki * BYTE_SIZE ) );
 
-    REQUIRE( schedule.find( 512_Ki * BYTE_SIZE, 0, 0 ) == std::optional<size_t>( 0U ) );
-    REQUIRE( !schedule.find( 300_Ki * BYTE_SIZE, 0, 0 ).has_value() );
-    REQUIRE( !schedule.find( 0, 0, 0 ).has_value() );
+        schedule.confirm( 600_Ki * BYTE_SIZE );
+        REQUIRE_EQUAL( schedule.nextPlannedIndex(), 2U );
+        REQUIRE_EQUAL( schedule.partitionContaining( 600_Ki * BYTE_SIZE ), 512_Ki * BYTE_SIZE );
+        REQUIRE( schedule.findPartition( 1536_Ki * BYTE_SIZE, 600_Ki * BYTE_SIZE )
+                 == std::optional<size_t>( 3U ) );
 
-    REQUIRE_EQUAL( schedule.partitionContaining( 600_Ki * BYTE_SIZE ), 512_Ki * BYTE_SIZE );
-    REQUIRE( !schedule.get( 0, 0, 0, 512_Ki * BYTE_SIZE ).has_value() );
+        schedule.confirm( 1100_Ki * BYTE_SIZE );
+        REQUIRE_EQUAL( schedule.nextPlannedIndex(), 3U );
+        REQUIRE_EQUAL( schedule.partitionContaining( 1100_Ki * BYTE_SIZE ), 1024_Ki * BYTE_SIZE );
+
+        /* Confirming offsets must not discard in-flight guesses beyond them. */
+        REQUIRE( schedule.get( 0, 1100_Ki * BYTE_SIZE, std::nullopt )
+                 == std::optional<uint64_t>( 1536_Ki * BYTE_SIZE ) );
+    }
+
+    /* Changing the spacing only affects future guesses and keeps old cache keys. */
+    {
+        rapidgzip::PartitionGuessSchedule schedule( 0, spacing );
+        REQUIRE( schedule.get( 0, 0, std::nullopt ) == std::optional<uint64_t>( 512_Ki * BYTE_SIZE ) );
+        REQUIRE( schedule.get( 1, 0, std::nullopt ) == std::optional<uint64_t>( 1024_Ki * BYTE_SIZE ) );
+
+        schedule.setSpacingInBits( 256_Ki * BYTE_SIZE );
+        REQUIRE( schedule.get( 2, 0, std::nullopt ) == std::optional<uint64_t>( 1280_Ki * BYTE_SIZE ) );
+        REQUIRE( schedule.get( 3, 0, std::nullopt ) == std::optional<uint64_t>( 1536_Ki * BYTE_SIZE ) );
+
+        schedule.confirm( 600_Ki * BYTE_SIZE );
+        REQUIRE_EQUAL( schedule.partitionContaining( 600_Ki * BYTE_SIZE ), 512_Ki * BYTE_SIZE );
+        schedule.confirm( 1300_Ki * BYTE_SIZE );
+        REQUIRE_EQUAL( schedule.partitionContaining( 1300_Ki * BYTE_SIZE ), 1280_Ki * BYTE_SIZE );
+    }
+
+    /* Edge cases must not underflow or return the next partition instead of the containing one. */
+    {
+        rapidgzip::PartitionGuessSchedule schedule( 0, spacing );
+        REQUIRE( schedule.get( 0, 0, std::nullopt ) == std::optional<uint64_t>( 512_Ki * BYTE_SIZE ) );
+        REQUIRE_EQUAL( schedule.partitionContaining( 100_Ki * BYTE_SIZE ), 0U );
+        REQUIRE( !schedule.findPartition( 100_Ki * BYTE_SIZE, 0 ).has_value() );
+
+        rapidgzip::PartitionGuessSchedule offsetSchedule( 1000, spacing );
+        REQUIRE_EQUAL( offsetSchedule.partitionContaining( 500 ), 500U );
+    }
+
+    /* Finalizing drops guesses that were never confirmed. */
+    {
+        rapidgzip::PartitionGuessSchedule schedule( 0, spacing );
+        REQUIRE( schedule.get( 0, 0, std::nullopt ) == std::optional<uint64_t>( 512_Ki * BYTE_SIZE ) );
+        REQUIRE( schedule.get( 1, 0, std::nullopt ) == std::optional<uint64_t>( 1024_Ki * BYTE_SIZE ) );
+        schedule.confirm( 0 );
+        schedule.truncateFuture();
+        REQUIRE( schedule.get( 0, 0, std::nullopt ) == std::optional<uint64_t>( 512_Ki * BYTE_SIZE ) );
+    }
 }
 
 
@@ -293,7 +372,8 @@ main( int    argc,
     testDynamicHuffmanBlockFinder();
     testUncompressedBlockFinderAtStart();
     testPigzStringViewShortBoundary();
-    testFixedSpacingGuessSchedule();
+    testCompressionRatioTracker();
+    testPartitionGuessSchedule();
     testBgzfBlockFinderWithUnknownFileSize( testsFolder / "base64-32KiB.bgz" );
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";

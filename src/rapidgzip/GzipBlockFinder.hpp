@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <climits>
 #include <deque>
 #include <memory>
 #include <mutex>
@@ -29,8 +30,10 @@ namespace rapidgzip
  *
  * Block offsets can be confirmed, in which case those will be returned. This is important for performant
  * prefetching and is hard to let the BlockMap do.
- * However, care has to be taken in its usage because block confirmation effectively invalidates block
- * previous indexes!
+ *
+ * Emitted guesses are append-only and keep their index when offsets are confirmed. Changing the spacing therefore
+ * only affects offsets that have not been handed out yet, and a schedule change does not discard in-flight
+ * prefetches. Confirmed offsets remain the authoritative source for block indexes.
  */
 class GzipBlockFinder final :
     public BlockFinderInterface
@@ -45,8 +48,7 @@ public:
         m_file( std::move( fileReader ) ),
         m_fileSizeInBits( optional::transform( m_file ? m_file->size() : std::nullopt,
                                                [] ( auto size ) { return size * BYTE_SIZE; } ) ),
-        m_spacingInBits( spacing * BYTE_SIZE ),
-        m_guessSchedule( m_spacingInBits )
+        m_spacingInBits( spacing * BYTE_SIZE )
     {
         if ( m_spacingInBits < 32_Ki ) {
             /* Well, actually, it could make sense because this is about the spacing in the compressed data but
@@ -68,6 +70,7 @@ public:
         }
 
         m_blockOffsets.push_back( detectedFormat->second );
+        m_guessSchedule = PartitionGuessSchedule( detectedFormat->second, m_spacingInBits );
     }
 
     /**
@@ -85,6 +88,7 @@ public:
     {
         const std::scoped_lock lock( m_mutex );
         m_finalized = true;
+        m_guessSchedule.truncateFuture();
     }
 
     [[nodiscard]] bool
@@ -116,7 +120,7 @@ public:
     /**
      * @return The block offset to the given block index or nothing when the block finder is finalized and the
      *         requested block out of range. When the requested block index is not a known one, a guess will
-     *         be returned based on @ref m_spacingInBits.
+     *         be returned based on the current spacing.
      * @todo ADD TESTS FOR THIS
      */
     [[nodiscard]] std::pair<std::optional<uint64_t>, GetReturnCode>
@@ -136,18 +140,23 @@ public:
         if ( m_blockOffsets.empty() ) {
             return { std::nullopt, GetReturnCode::FAILURE };
         }
+
         const auto size = fileSize();
-        const auto blockOffset = m_guessSchedule.get( blockIndex, m_blockOffsets.size(),
-                                                      m_blockOffsets.back(), size );
-        if ( !blockOffset ) {
-            /* Return the file size as offset for all indexes past the file.
-             * This avoids:
-             *  - the BlockFetcher waiting until this index becomes "available"
-             *  - the previous index offset not being used because there is no untilOffset for it */
+        if ( m_finalized ) {
             return size ? std::make_pair( std::optional<uint64_t>( *size ), GetReturnCode::FAILURE )
                         : std::make_pair( std::optional<uint64_t>{}, GetReturnCode::FAILURE );
         }
-        return { *blockOffset, GetReturnCode::SUCCESS };
+        const auto offset = m_guessSchedule.get( blockIndex - m_blockOffsets.size(),
+                                                 m_blockOffsets.back(),
+                                                 size );
+        if ( !offset ) {
+            return size ? std::make_pair( std::optional<uint64_t>( *size ), GetReturnCode::FAILURE )
+                        : std::make_pair( std::optional<uint64_t>{}, GetReturnCode::FAILURE );
+        }
+        if ( size && ( *offset >= *size ) ) {
+            return { *size, GetReturnCode::FAILURE };
+        }
+        return { *offset, GetReturnCode::SUCCESS };
     }
 
     /**
@@ -169,16 +178,28 @@ public:
                                      + std::to_string( encodedBlockOffsetInBits ) + "!" );
         }
 
-        if ( const auto blockIndex = m_guessSchedule.find( encodedBlockOffsetInBits,
-                                                           m_blockOffsets.size(),
-                                                           m_blockOffsets.back() );
-             blockIndex.has_value() )
-        {
-            return *blockIndex;
+        if ( encodedBlockOffsetInBits < m_blockOffsets.front() ) {
+            throw std::out_of_range( "No block with the specified offset "
+                                     + std::to_string( encodedBlockOffsetInBits ) + " exists!" );
         }
 
-        throw std::out_of_range( "No block with the specified offset " + std::to_string( encodedBlockOffsetInBits )
-                                 + " exists in the block finder map!" );
+        if ( encodedBlockOffsetInBits <= m_blockOffsets.back() ) {
+            const auto upper = std::upper_bound( m_blockOffsets.begin(), m_blockOffsets.end(),
+                                                 encodedBlockOffsetInBits );
+            return static_cast<size_t>( std::distance( m_blockOffsets.begin(), std::prev( upper ) ) );
+        }
+
+        /* Offset inside the range of a guessed chunk. */
+        if ( const auto partition = m_guessSchedule.findPartition( encodedBlockOffsetInBits,
+                                                                   m_blockOffsets.back() );
+             partition.has_value() )
+        {
+            return m_blockOffsets.size()
+                   + ( *partition - m_guessSchedule.nextPlannedIndex() );
+        }
+
+        /* Between the last confirmed block and the first unconfirmed guess. */
+        return m_blockOffsets.size() - 1;
     }
 
     void
@@ -191,18 +212,52 @@ public:
         const std::scoped_lock lock( m_mutex );
         m_blockOffsets.assign( blockOffsets.begin(), blockOffsets.end() );
         m_finalized = true;
+        /* Imported offsets are exact. Use them as the partition list so that lookups map to the confirmed
+         * block starts instead of stale guesses from before the index was loaded. */
+        m_guessSchedule.reset( blockOffsets );
     }
 
-    [[nodiscard]] size_t
+    [[nodiscard]] uint64_t
     partitionOffsetContainingOffset( uint64_t blockOffset ) const
     {
+        const std::scoped_lock lock( m_mutex );
+
+        /* BGZF offsets are exact and there are no guessed partitions. Use the confirmed chunk start as the
+         * cache key so that every BGZF chunk is fetched from its own cache entry. */
+        if ( ( m_fileType == FileType::BGZF ) && !m_blockOffsets.empty()
+             && ( blockOffset >= m_blockOffsets.front() ) && ( blockOffset <= m_blockOffsets.back() ) )
+        {
+            const auto upper = std::upper_bound( m_blockOffsets.begin(), m_blockOffsets.end(), blockOffset );
+            return *std::prev( upper );
+        }
+
         return m_guessSchedule.partitionContaining( blockOffset );
     }
 
-    [[nodiscard]] constexpr size_t
+    /** The default spacing used for the first guesses and as upper bound for adaptive schedules. */
+    [[nodiscard]] constexpr uint64_t
     spacingInBits() const noexcept
     {
         return m_spacingInBits;
+    }
+
+    /** The spacing used for guesses that have not been generated yet. */
+    [[nodiscard]] uint64_t
+    currentSpacingInBits() const
+    {
+        const std::scoped_lock lock( m_mutex );
+        return m_guessSchedule.currentSpacingInBits();
+    }
+
+    /**
+     * Change the spacing used for guesses that have not been generated yet. Already generated guesses and
+     * confirmed block offsets are not affected. This makes it safe to call while prefetches are in flight.
+     */
+    void
+    setSpacingInBits( uint64_t spacingInBits )
+    {
+        const std::scoped_lock lock( m_mutex );
+        m_guessSchedule.setSpacingInBits( spacingInBits );
     }
 
 private:
@@ -231,14 +286,16 @@ private:
         }
 
         const auto match = std::lower_bound( m_blockOffsets.begin(), m_blockOffsets.end(), blockOffset );
-        if ( ( match == m_blockOffsets.end() ) || ( *match != blockOffset ) ) {
-            if ( m_finalized ) {
-                throw std::invalid_argument( "Already finalized, may not insert further block offsets!" );
-            }
-            m_blockOffsets.insert( match, blockOffset );
-            assert( std::is_sorted( m_blockOffsets.begin(), m_blockOffsets.end() ) );
+        if ( ( match != m_blockOffsets.end() ) && ( *match == blockOffset ) ) {
+            return true;
+        }
+        if ( m_finalized ) {
+            throw std::invalid_argument( "Already finalized, may not insert further block offsets!" );
         }
 
+        m_blockOffsets.insert( match, blockOffset );
+        assert( std::is_sorted( m_blockOffsets.begin(), m_blockOffsets.end() ) );
+        m_guessSchedule.confirm( m_blockOffsets.back() );
         return true;
     }
 
@@ -284,13 +341,14 @@ private:
     bool m_finalized{ false };
     const uint64_t m_spacingInBits;
 
-    PartitionGuessSchedule m_guessSchedule;
-
     /**
      * These should only contain confirmed block offsets in order. Use a deque to avoid having to move all
      * subsequent elements when inserting into the sorted container.
      */
     std::deque<uint64_t> m_blockOffsets;
+
+    /** Emitted guesses and the spacing for future guesses. */
+    PartitionGuessSchedule m_guessSchedule;
 
     /** Only used for Bgzf files in which case it will gather offsets in chunks of this. */
     FileType m_fileType{ FileType::NONE };
