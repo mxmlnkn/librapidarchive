@@ -590,11 +590,29 @@ path above 10% markers, and packed storage only below that. End-to-end medians o
 | FASTQ-6x | 4 | 2.932 s | 3.188 s | 0.92x |
 | Silesia-4x | 4 | 9.607 s | 10.099 s | 0.95x |
 
-This removes the 0.86x regression, but does not produce a speed win. FASTQ at ~14% markers is the
-closest available proxy for the full-file 12% and still regresses, so the full CTU-13 is unlikely to
-win on speed either. The per-view sampling and the separate allocation path cost a few percent, and the
-old LUT replacement is already near-optimal for dense marker runs. The format remains a memory
-experiment (peak RSS 433 -> 417 MiB on the head) and stays opt-in and OFF by default.
+This removes the 0.86x regression on the head. The real full CTU-13, however, is the 12% average case,
+and there the adaptive packed path is a clear win. Matched control builds (same flags, only
+`LIBRAPIDARCHIVE_PACKED_MARKERS` differs), `-P 2 --verify -o /dev/null`, two interleaved pairs:
+
+| metric | control | packed | ratio |
+|---|---:|---:|---:|
+| wall | 36.8 s | 29.4 s | **1.25x** |
+| custom inflate | 64.4 s | 48.1 s | 1.34x |
+| ISA-L | 33.0 s | 27.4 s | 1.20x |
+| append marker buffers | 20.6 s | 10.0 s | **2.06x** |
+| replace markers | 12.4 s | 8.2 s | **1.51x** |
+| peak RSS | ~784 MiB | ~771 MiB | neutral (one 845 MiB outlier) |
+
+The custom-inflate reduction comes from `sizeInBytes()` being smaller for packed markers, so the
+preemptive decoded-size limit and the mid-decode marker replacement happen later; fewer chunks do the
+dense speculative decode. The user's earlier "after" run had the option OFF (append 17.9 s, not ~10 s),
+so its ~2% difference was build noise.
+
+FASTQ-6x (0.89x), the CTU head (0.88x) and Silesia-4x (0.97x) still regress with the option ON. The
+remaining work to make it default is a per-chunk compression-ratio choice (the full CTU's high-ratio
+chunks are exactly where packed wins) or a raw fallback that stores dense chunks in the original
+`MarkerVector` instead of `PackedMarkerData`, removing the per-view raw overhead. Until then, the
+option stays OFF by default.
 
 The proposed single-vector `<mask><8/16 symbols><mask>` layout has the same bytes/symbol as the packed
 format and still has to map or copy every output byte; at 45% density it can at best match the existing
