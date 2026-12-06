@@ -19,6 +19,7 @@
 #include <rapidgzip/blockfinder/PigzStringView.hpp>
 #include <rapidgzip/blockfinder/Uncompressed.hpp>
 #include <rapidgzip/GzipBlockFinder.hpp>
+#include <rapidgzip/PartitionGuessSchedule.hpp>
 
 
 using namespace rapidgzip;
@@ -225,6 +226,26 @@ testUncompressedBlockFinder( const std::filesystem::path&                   path
 }
 
 
+void
+testFixedSpacingGuessSchedule()
+{
+    const auto spacing = 512_Ki * BYTE_SIZE;
+    rapidgzip::PartitionGuessSchedule schedule( spacing );
+
+    REQUIRE( schedule.get( 0, 0, 0, std::nullopt ) == std::optional<uint64_t>( 512_Ki * BYTE_SIZE ) );
+    REQUIRE( schedule.get( 1, 0, 0, std::nullopt ) == std::optional<uint64_t>( 1024_Ki * BYTE_SIZE ) );
+    REQUIRE( schedule.get( 1, 1, 300_Ki * BYTE_SIZE, std::nullopt )
+             == std::optional<uint64_t>( 512_Ki * BYTE_SIZE ) );
+
+    REQUIRE( schedule.find( 512_Ki * BYTE_SIZE, 0, 0 ) == std::optional<size_t>( 0U ) );
+    REQUIRE( !schedule.find( 300_Ki * BYTE_SIZE, 0, 0 ).has_value() );
+    REQUIRE( !schedule.find( 0, 0, 0 ).has_value() );
+
+    REQUIRE_EQUAL( schedule.partitionContaining( 600_Ki * BYTE_SIZE ), 512_Ki * BYTE_SIZE );
+    REQUIRE( !schedule.get( 0, 0, 0, 512_Ki * BYTE_SIZE ).has_value() );
+}
+
+
 int
 main( int    argc,
       char** argv )
@@ -272,6 +293,7 @@ main( int    argc,
     testDynamicHuffmanBlockFinder();
     testUncompressedBlockFinderAtStart();
     testPigzStringViewShortBoundary();
+    testFixedSpacingGuessSchedule();
     testBgzfBlockFinderWithUnknownFileSize( testsFolder / "base64-32KiB.bgz" );
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";
