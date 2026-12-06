@@ -13,6 +13,8 @@
 #include <rapidgzip/DecodedData.hpp>
 #include <rapidgzip/MarkerReplacement.hpp>
 
+#include "MarkerPacking.hpp"
+
 
 using namespace rapidgzip;
 
@@ -828,6 +830,173 @@ benchmarkDecodedData( const std::vector<std::uint16_t>& buffer,
 }
 
 
+/**
+ * Measures the two halves of the production marker path separately: the 16-to-16-bit copy in
+ * DecodedData::append and the in-place replacement in DecodedData::replaceMarkers. Reporting them
+ * separately makes it possible to judge a packed format that changes one half but not the other.
+ */
+void
+benchmarkAppendAndReplace( const std::vector<std::uint16_t>& buffer,
+                           const std::vector<std::uint8_t>&  window,
+                           std::string_view                  name )
+{
+    deflate::DecodedDataView view;
+    view.dataWithMarkers[0] = VectorView<std::uint16_t>( buffer.data(), buffer.size() );
+
+    auto referenceBuffer = buffer;
+    replaceInPlace( referenceBuffer, window );
+    std::vector<std::uint8_t> expected( buffer.size() );
+    std::memcpy( expected.data(), referenceBuffer.data(), expected.size() );
+
+    const auto validate =
+        [] ( const deflate::DecodedData& data,
+             const std::vector<std::uint8_t>& reference )
+        {
+            std::vector<std::uint8_t> actual;
+            actual.reserve( reference.size() );
+            for ( auto it = deflate::DecodedData::Iterator( data, 0, data.size() );
+                  static_cast<bool>( it ); ++it )
+            {
+                const auto& [viewData, viewSize] = *it;
+                const auto* const bytes = reinterpret_cast<const std::uint8_t*>( viewData );
+                actual.insert( actual.end(), bytes, bytes + viewSize );
+            }
+            return actual == reference;
+        };
+
+    double minAppend = std::numeric_limits<double>::infinity();
+    double minReplace = std::numeric_limits<double>::infinity();
+    double minBoth = std::numeric_limits<double>::infinity();
+    size_t markerBytes = 0;
+    size_t resolvedBytes = 0;
+    const auto nRepetitions = 5;
+    for ( int iRepetition = 0; iRepetition < nRepetitions; ++iRepetition ) {
+        {
+            deflate::DecodedData data;
+            const auto tAppend = now();
+            data.append( view );
+            minAppend = std::min( minAppend, duration( tAppend, now() ) );
+            markerBytes = data.sizeInBytes();
+
+            const auto tReplace = now();
+            data.replaceMarkers( { window.data(), window.size() }, 0 );
+            minReplace = std::min( minReplace, duration( tReplace, now() ) );
+            resolvedBytes = data.sizeInBytes();
+
+            if ( !validate( data, expected ) ) {
+                throw std::runtime_error( "DecodedData append+replace result differs from the reference!" );
+            }
+        }
+        {
+            deflate::DecodedData data;
+            const auto tBoth = now();
+            data.append( view );
+            data.replaceMarkers( { window.data(), window.size() }, 0 );
+            minBoth = std::min( minBoth, duration( tBoth, now() ) );
+        }
+    }
+
+    const auto logicalBytes = static_cast<double>( buffer.size() );
+    const auto inputBytes = logicalBytes * 2;
+    std::cout << "  " << std::setw( 13 ) << name
+              << ": append " << std::setw( 8 ) << inputBytes / 1e6 / minAppend << " MB/s"
+              << ", replace " << std::setw( 8 ) << inputBytes / 1e6 / minReplace << " MB/s"
+              << ", both " << std::setw( 8 ) << inputBytes / 1e6 / minBoth << " MB/s"
+              << ", marker storage " << ( markerBytes * 100.0 / logicalBytes ) << "%"
+              << " -> " << ( resolvedBytes * 100.0 / logicalBytes ) << "% of logical\n";
+}
+
+
+[[nodiscard]] std::vector<std::uint16_t>
+createFragmentedBuffer( const std::size_t bufferSize,
+                        const std::size_t markerStride )
+{
+    std::vector<std::uint16_t> buffer( bufferSize );
+    for ( size_t i = 0; i < buffer.size(); ++i ) {
+        buffer[i] = ( i % markerStride == 0 )
+                    ? static_cast<std::uint16_t>( 32_Ki + ( i % 32_Ki ) )
+                    : static_cast<std::uint16_t>( rand() % 256 );
+    }
+    return buffer;
+}
+
+
+template<typename Packed>
+void
+measurePackedFormat( const std::vector<std::uint16_t>& buffer,
+                     const std::vector<std::uint8_t>&  expected,
+                     const std::vector<std::uint8_t>&  window,
+                     std::string_view                  label )
+{
+    const auto nRepetitions = 5;
+    double minAppend = std::numeric_limits<double>::infinity();
+    double minReplace = std::numeric_limits<double>::infinity();
+    double minBoth = std::numeric_limits<double>::infinity();
+    size_t bytesBeforeReplace = 0;
+    size_t bytesAfterReplace = 0;
+
+    for ( int r = 0; r < nRepetitions; ++r ) {
+        {
+            deflate::markerPacking::PackedChunks<Packed> packed;
+            const auto tAppend = now();
+            packed.append( buffer.data(), buffer.size() );
+            minAppend = std::min( minAppend, duration( tAppend, now() ) );
+            bytesBeforeReplace = packed.sizeInBytes();
+
+            const auto tReplace = now();
+            packed.replace( window.data(), window.size() );
+            minReplace = std::min( minReplace, duration( tReplace, now() ) );
+            bytesAfterReplace = packed.sizeInBytes();
+
+            if ( !packed.equals( expected ) ) {
+                throw std::runtime_error( std::string( label ) + " result differs from the reference!" );
+            }
+        }
+        {
+            deflate::markerPacking::PackedChunks<Packed> packed;
+            const auto tBoth = now();
+            packed.append( buffer.data(), buffer.size() );
+            packed.replace( window.data(), window.size() );
+            minBoth = std::min( minBoth, duration( tBoth, now() ) );
+        }
+    }
+
+    const auto inputBytes = static_cast<double>( buffer.size() ) * 2;
+    const auto logicalBytes = static_cast<double>( buffer.size() );
+    std::cout << "  " << std::setw( 16 ) << label
+              << ": append " << std::setw( 8 ) << inputBytes / 1e6 / minAppend << " MB/s"
+              << ", replace " << std::setw( 8 ) << inputBytes / 1e6 / minReplace << " MB/s"
+              << ", both " << std::setw( 8 ) << inputBytes / 1e6 / minBoth << " MB/s"
+              << ", marker storage " << ( bytesBeforeReplace * 100.0 / logicalBytes ) << "%"
+              << " -> " << ( bytesAfterReplace * 100.0 / logicalBytes ) << "% of logical\n";
+}
+
+
+void
+benchmarkPackedSchemes( const std::vector<std::uint16_t>& buffer,
+                        const std::vector<std::uint8_t>&  window,
+                        std::string_view                  name )
+{
+    auto referenceBuffer = buffer;
+    replaceInPlace( referenceBuffer, window );
+    std::vector<std::uint8_t> expected( buffer.size() );
+    std::memcpy( expected.data(), referenceBuffer.data(), expected.size() );
+
+    std::cout << "\n[" << name << "] packed marker formats:\n";
+    measurePackedFormat<deflate::markerPacking::PackedMarkerData<
+                            deflate::markerPacking::Compaction::PSHUFB> >(
+        buffer, expected, window, "split8 pshufb" );
+    measurePackedFormat<deflate::markerPacking::PackedMarkerData<
+                            deflate::markerPacking::Compaction::PEXT> >(
+        buffer, expected, window, "split8 pext" );
+    measurePackedFormat<deflate::markerPacking::ArenaMarkerData<
+                            deflate::markerPacking::Compaction::PSHUFB> >(
+        buffer, expected, window, "arena pshufb" );
+    measurePackedFormat<deflate::markerPacking::BatchedMarkerData>(
+        buffer, expected, window, "batched32" );
+}
+
+
 void
 benchmarkReplaceMarkersStrategies( const std::vector<std::uint16_t>& buffer,
                                    const std::vector<std::uint8_t>&  window )
@@ -924,9 +1093,32 @@ main()
     benchmarkReplacementKernels( srrLikeBuffer, window, "SRR-like model, ~20% markers" );
     const auto ctuLikeBuffer = createRunBuffer( 64_Mi, 32, 128, 32, 192 );
     benchmarkReplacementKernels( ctuLikeBuffer, window, "CTU-like model, long runs" );
+    const auto ctu12Buffer = createRunBuffer( 64_Mi, 32, 96, 240, 560 );
+    benchmarkReplacementKernels( ctu12Buffer, window, "CTU-13-like, ~14% markers" );
+    const auto silesia30Buffer = createRunBuffer( 64_Mi, 16, 40, 48, 112 );
+    benchmarkReplacementKernels( silesia30Buffer, window, "Silesia-like, ~28% markers" );
     const auto sparseBuffer = createRunBuffer( 64_Mi, 4, 8, 64, 128 );
     benchmarkReplacementKernels( sparseBuffer, window, "sparse model, ~6% markers" );
     benchmarkReplacementKernels( buffer, window, "dense model, ~50% markers" );
+
+    std::cout << "\n[DecodedData append + replace halves]\n";
+    benchmarkAppendAndReplace( srrLikeBuffer, window, "SRR-like" );
+    benchmarkAppendAndReplace( ctuLikeBuffer, window, "CTU-like" );
+    benchmarkAppendAndReplace( ctu12Buffer, window, "CTU-13-like" );
+    benchmarkAppendAndReplace( silesia30Buffer, window, "Silesia-like" );
+    benchmarkAppendAndReplace( sparseBuffer, window, "sparse" );
+    benchmarkAppendAndReplace( buffer, window, "dense" );
+
+    const auto fragmented12 = createFragmentedBuffer( 64_Mi, 8 );
+    const auto fragmented50 = createFragmentedBuffer( 64_Mi, 2 );
+    benchmarkPackedSchemes( ctu12Buffer, window, "CTU-13-like model" );
+    benchmarkPackedSchemes( silesia30Buffer, window, "Silesia-like model" );
+    benchmarkPackedSchemes( ctuLikeBuffer, window, "CTU-like model" );
+    benchmarkPackedSchemes( srrLikeBuffer, window, "SRR-like model" );
+    benchmarkPackedSchemes( sparseBuffer, window, "sparse model" );
+    benchmarkPackedSchemes( buffer, window, "dense model" );
+    benchmarkPackedSchemes( fragmented12, window, "fragmented 12.5%" );
+    benchmarkPackedSchemes( fragmented50, window, "fragmented 50%" );
 
     benchmarkReplaceMarkersStrategies( buffer, window );
 

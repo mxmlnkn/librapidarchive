@@ -505,6 +505,46 @@ Lesson: on this target the remaining per-symbol/per-copy code is already at a lo
 small re-arrangements. Measured reductions of actual work (row 32's contiguous-only part and row 21)
 pay; instruction reshuffling and layout isolates do not.
 
+## Packed marker storage (2026-12)
+
+Goal: reduce the 16-bit marker-buffer copy in `DecodedData::append` and the marker memory, and possibly
+remove work from `replaceMarkers`. The marker encoding makes a compact format possible: a marker is
+`32768 + i`, so its low byte is `i & 255` and its high byte is `(i >> 8) & 0x7f`.
+
+Prototypes in `src/benchmarks/MarkerPacking.hpp`, measured with the new append/replace split in
+`benchmarkMarkerReplacement` (single core, 64 Mi-symbol buffers, min of 5 runs; MB/s of 2-byte input):
+
+| format | CTU-13-like 14% | Silesia-like 28% | SRR 20% | dense 50% | sparse 6% | memory used |
+|---|---:|---:|---:|---:|---:|---:|
+| 16-bit baseline, both | 1695 | 1551 | 1421 | 1473 | 1651 | 200% -> 100% |
+| split8 (arena, pshufb), both | **1780** | 1429 | 1374 | 1101 | **1888** | 126% -> 100% |
+| split8 (3 allocations), both | 1376 | 1183 | 1148 | 1018 | 1407 | 126% -> 100% |
+| batched32 flags, both | 1367 | 1084 | 851 | 951 | 1142 | 145% -> 100% |
+| split8 with BMI2 pext, append | 1082 | 498 | 530 | 377 | 1003 | n/a |
+
+Findings:
+- The pure SIMD conversion (pack lows, extract the marker mask, compact high bytes) runs at **7.9 GB/s**.
+  The bottleneck is allocation and zeroing. `FasterVector` is `std::vector` with rpmalloc, so `resize`
+  zero-fills; a single uninitialized allocation per chunk (the "arena" row) is required. PEXT/PDEP is
+  microcoded on this Zen2 host and is not viable; pshufb is fine.
+- `replaceMarkers` on the packed format is patch-only. It wins clearly for sparse markers (12.3 vs
+  9.6 GB/s at 6%, 13.0 vs ~? at 12.5% fragmented) but loses for run-structured 14%+ because the
+  existing AVX2 LUT kernel already narrows 16-bit data at 11.1 GB/s. The crossover is around 10-14%.
+- End-to-end ceiling: `append` + `replace` are ~0.54 s CPU of ~3.7 s on the CTU-13 1 GiB head. The
+  packed format improves that stage by ~5% at 14% in-buffer density (CTU, FASTQ) and regresses it at
+  Silesia's 28% and wikidata's 61%. That is well under 1% wall time, so it is **not integrated**.
+- Memory: used bytes fall from 2.0 to 1.26 per logical byte at 14% density, but the prototype reserves
+  the worst-case high-byte region, so the actual allocation is still ~2.1x. Realizing the memory win
+  requires sizing the high-byte capacity from a density estimate (initial hint from compression ratio,
+  then an EMA) and falling back to 16-bit for dense buffers. That is a separate memory optimization, not
+  a speed win.
+- The user's batched 8/16-bit flag format with a bitset is simpler to append but still has to compact
+  all clean bytes during replacement and is slower and larger than split8 at every tested density.
+- The user's "one vector, interpreted differently" variant is strictly dominated by split8: it has the
+  same variable-size dependency graph without the contiguous byte output.
+
+Keep the benchmark and prototypes for future memory work; do not put the format on the CTU decode path.
+
 ## Profiling snapshot (callgrind, 2026-09-09)
 
 Method that works on this box (no `perf`; `perf` needs `kernel.perf_event_paranoid` lowered at container
