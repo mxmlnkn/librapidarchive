@@ -17,6 +17,7 @@
 #include "blockfinder/Bgzf.hpp"
 #include "gzip/deflate.hpp"
 #include "gzip/format.hpp"
+#include "PartitionGuessSchedule.hpp"
 
 
 namespace rapidgzip
@@ -48,7 +49,8 @@ public:
          * Furthermore, this is also used for bzip2. But even the compressed block size has a minimum size for
          * magic bits, so anything smaller than 4 (for deflate Fixed Huffman blocks), or 48 bzip2 magic bits
          * makes no sense at all. For this helper, it is only important to have a non-zero positive spacing. */
-        m_spacingInBits( std::max( uint64_t( 1_Ki ), spacing ) * BYTE_SIZE )
+        m_spacingInBits( std::max( uint64_t( 1_Ki ), spacing ) * BYTE_SIZE ),
+        m_guessSchedule( m_spacingInBits )
     {
         if ( fileType() == FileType::BGZF ) {
             m_bgzfBlockFinder = std::make_unique<blockfinder::Bgzf>( m_file->clone() );
@@ -123,25 +125,16 @@ public:
         if ( m_blockOffsets.empty() ) {
             return { std::nullopt, GetReturnCode::FAILURE };
         }
-        const auto blockIndexOutside = blockIndex - m_blockOffsets.size();  // >= 0
-        const auto partitionIndex = firstPartitionIndex() + blockIndexOutside;
-        const auto blockOffset = partitionIndex * m_spacingInBits;
-
         const auto size = fileSize();
-        if ( !size || ( blockOffset < *size ) ) {
-            return { blockOffset, GetReturnCode::SUCCESS };
-        }
-
-        /* Return the file size as offset for all indexes past the file.
-         * This avoids:
-         *  - the BlockFetcher waiting until this index becomes "available"
-         *  - the previous index offset not being used because there is no untilOffset for it */
-        if ( partitionIndex > 0 ) {
+        const auto blockOffset = m_guessSchedule.get( blockIndex - m_blockOffsets.size(), m_blockOffsets.back(), size );
+        if ( !blockOffset ) {
+            /* Return the file size as offset for all indexes past the file.
+             * This avoids:
+             *  - the BlockFetcher waiting until this index becomes "available"
+             *  - the previous index offset not being used because there is no untilOffset for it */
             return { size, GetReturnCode::FAILURE };
         }
-
-        /* This shouldn't happen. */
-        return { 0, GetReturnCode::FAILURE };
+        return { blockOffset, GetReturnCode::SUCCESS };
     }
 
     /**
@@ -163,14 +156,10 @@ public:
                                      + std::to_string( encodedBlockOffsetInBits ) + "!" );
         }
 
-        if ( ( encodedBlockOffsetInBits > m_blockOffsets.back() )
-             && ( encodedBlockOffsetInBits % m_spacingInBits == 0 ) )
+        if ( const auto blockIndex = m_guessSchedule.find( encodedBlockOffsetInBits, m_blockOffsets.back() );
+             blockIndex && ( blockIndex > std::numeric_limits<size_t>::max() - m_blockOffsets.size() ) )
         {
-            const auto blockIndex = m_blockOffsets.size()
-                                    + ( encodedBlockOffsetInBits / m_spacingInBits - firstPartitionIndex() );
-            assert( ( firstPartitionIndex() + ( blockIndex - m_blockOffsets.size() ) ) * m_spacingInBits
-                    == encodedBlockOffsetInBits /* see get for the inverse calculation this is taken from. */ );
-            return blockIndex;
+            return *blockIndex + m_blockOffsets.size();
         }
 
         throw std::out_of_range( "No block with the specified offset " + std::to_string( encodedBlockOffsetInBits )
@@ -192,8 +181,7 @@ public:
     [[nodiscard]] uint64_t
     partitionOffsetContainingOffset( uint64_t blockOffset ) const
     {
-        /* Round down to m_spacingInBits grid. */
-        return ( blockOffset / m_spacingInBits ) * m_spacingInBits;
+        return m_guessSchedule.partitionContaining( blockOffset );
     }
 
 private:
@@ -267,20 +255,6 @@ private:
         return { std::nullopt, GetReturnCode::FAILURE };
     }
 
-    /**
-     * @return the "index" corresponding to the first "guessed" block offset given by the formula i * m_spacingInBits
-     *         for i in N_0 with the requirement that it must be larger (not equal) than the last confirmed offset.
-     */
-    [[nodiscard]] uint64_t
-    firstPartitionIndex() const noexcept
-    {
-        /* Consider a spacing of 2. The guesses would return offsets at 0, 2, 4, 6, ...
-         * If the last confirmed offset was 0 or 1 , then the next partition offset would be 2, i.e.,
-         * we should return the index 1. If the last confirmed offset was 2 or 3, we should return 2 and so on.
-         * This means we want to divide by the spacing and round the result down and add plus 1 to that. */
-        return m_blockOffsets.back() / m_spacingInBits + 1;
-    }
-
 private:
     mutable std::mutex m_mutex;
 
@@ -288,6 +262,8 @@ private:
     std::optional<uint64_t> m_fileSizeInBits;
     std::atomic<bool> m_finalized{ false };
     const uint64_t m_spacingInBits;
+
+    PartitionGuessSchedule m_guessSchedule;
 
     /**
      * These should only contain confirmed block offsets in order. Use a deque to avoid having to move all

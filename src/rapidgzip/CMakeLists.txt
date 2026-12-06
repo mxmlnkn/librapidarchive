@@ -17,6 +17,7 @@ target_sources(librapidgzip INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/IndexFileFormat.hpp
     ${CMAKE_CURRENT_LIST_DIR}/MarkerReplacement.hpp
     ${CMAKE_CURRENT_LIST_DIR}/ParallelGzipReader.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/PartitionGuessSchedule.hpp
     ${CMAKE_CURRENT_LIST_DIR}/rapidgzip.hpp
     ${CMAKE_CURRENT_LIST_DIR}/WindowMap.hpp
 )
