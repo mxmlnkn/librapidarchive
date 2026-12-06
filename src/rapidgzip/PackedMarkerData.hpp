@@ -11,6 +11,7 @@
 #include <core/VectorView.hpp>
 #include <core/common.hpp>
 #include <rapidgzip/gzip/definitions.hpp>
+#include <rapidgzip/MarkerReplacement.hpp>
 
 #if defined( __x86_64__ ) || defined( __i386__ )
     #include <immintrin.h>
@@ -132,8 +133,25 @@ public:
      */
     void
     append( const uint16_t* source,
-            size_t          size )
+            size_t          size,
+            const bool      forceRaw = false )
     {
+        m_raw16 = forceRaw;
+        if ( m_raw16 ) {
+            const auto needed = size * sizeof( uint16_t ) + 32;
+            if ( needed > m_capacity ) {
+                m_storage.reset( new uint8_t[needed] );
+                m_capacity = needed;
+            }
+            std::memcpy( m_storage.get(), source, size * sizeof( uint16_t ) );
+            m_size = size;
+            m_used = size * sizeof( uint16_t );
+            m_highCount = size;  /* Conservative: raw chunks always take the replacement path. */
+            m_bitmapWords = 0;
+            m_highOffset = 0;
+            return;
+        }
+
         m_size = size;
         m_bitmapWords = ( size + GROUP_SIZE - 1 ) / GROUP_SIZE;
         m_bitmapOffset = ( size + 7 ) & ~size_t( 7 );
@@ -176,8 +194,30 @@ public:
     /** Resolves every marker in place. The bitmap and high bytes are dropped after this. */
     void
     replace( const uint8_t* window,
-             size_t const   windowSize = MAX_WINDOW_SIZE )
+             size_t const   windowSize = MAX_WINDOW_SIZE,
+             const uint8_t* lut = nullptr )
     {
+        if ( m_raw16 ) {
+            auto* const data16 = reinterpret_cast<uint16_t*>( m_storage.get() );
+            if ( lut != nullptr ) {
+                simd::markerReplacement::replaceInPlace( data16, m_storage.get(), m_size, lut );
+            } else if ( windowSize >= MAX_WINDOW_SIZE ) {
+                const MapMarkers<true> mapMarkers( { window, windowSize } );
+                for ( size_t i = 0; i < m_size; ++i ) {
+                    m_storage[i] = mapMarkers( data16[i] );
+                }
+            } else {
+                const MapMarkers<false> mapMarkers( { window, windowSize } );
+                for ( size_t i = 0; i < m_size; ++i ) {
+                    m_storage[i] = mapMarkers( data16[i] );
+                }
+            }
+            m_used = m_size;
+            m_highCount = 0;
+            m_raw16 = false;
+            return;
+        }
+
         auto* const data = m_storage.get();
         const auto* const bitmap = reinterpret_cast<const uint64_t*>( m_storage.get() + m_bitmapOffset );
         const auto* high = m_storage.get() + m_highOffset;
@@ -195,6 +235,16 @@ public:
                                    ? ~uint64_t( 0 )
                                    : ( ( uint64_t( 1 ) << elementsInWord ) - 1U );
             word &= validMask;
+            if ( word == validMask ) {
+                /* Dense marker runs are common because markers propagate through back-references. */
+                for ( size_t k = 0; k < elementsInWord; ++k ) {
+                    const auto index = static_cast<uint32_t>( high[highIndex++] ) << 8U | bytes[k];
+                    bytes[k] = fullWindow
+                               ? window[index]
+                               : ( index < windowSize ? window[index] : 0 );
+                }
+                continue;
+            }
             while ( word != 0 ) {
                 const auto bit = static_cast<size_t>( __builtin_ctzll( word ) );
                 word &= word - 1U;
@@ -220,6 +270,21 @@ public:
                const size_t   previousWindowSize ) const
     {
         if ( count == 0 ) {
+            return;
+        }
+        if ( m_raw16 ) {
+            const auto* const raw = reinterpret_cast<const uint16_t*>( m_storage.get() );
+            if ( previousWindowSize >= MAX_WINDOW_SIZE ) {
+                const MapMarkers<true> mapMarkers( { previousWindow, previousWindowSize } );
+                for ( size_t i = 0; i < count; ++i ) {
+                    output[i] = mapMarkers( raw[offset + i] );
+                }
+            } else {
+                const MapMarkers<false> mapMarkers( { previousWindow, previousWindowSize } );
+                for ( size_t i = 0; i < count; ++i ) {
+                    output[i] = mapMarkers( raw[offset + i] );
+                }
+            }
             return;
         }
         std::memcpy( output, m_storage.get() + offset, count );
@@ -284,13 +349,13 @@ public:
     [[nodiscard]] size_t
     markerCount() const noexcept
     {
-        return m_highCount;
+        return m_raw16 ? m_size : m_highCount;
     }
 
     [[nodiscard]] bool
     hasMarkers() const noexcept
     {
-        return m_highCount > 0;
+        return m_raw16 || ( m_highCount > 0 );
     }
 
 
@@ -298,6 +363,15 @@ public:
     [[nodiscard]] size_t
     lastMarkerPosition() const noexcept
     {
+        if ( m_raw16 ) {
+            const auto* const raw = reinterpret_cast<const uint16_t*>( m_storage.get() );
+            for ( size_t i = m_size; i-- > 0; ) {
+                if ( raw[i] > std::numeric_limits<uint8_t>::max() ) {
+                    return i;
+                }
+            }
+            return m_size;
+        }
         if ( m_highCount == 0 ) {
             return m_size;
         }
@@ -322,7 +396,16 @@ public:
     {
         if ( newSize < m_size ) {
             m_size = newSize;
+            if ( m_raw16 ) {
+                m_used = m_size * sizeof( uint16_t );
+            }
         }
+    }
+
+    [[nodiscard]] bool
+    isRaw16() const noexcept
+    {
+        return m_raw16;
     }
 
     [[nodiscard]] VectorView<uint8_t>
@@ -357,6 +440,7 @@ private:
 
 private:
     bool m_useAVX2{ hasAVX2() };
+    bool m_raw16{ false };
     std::unique_ptr<uint8_t[]> m_storage;
     size_t m_capacity{ 0 };
     size_t m_used{ 0 };

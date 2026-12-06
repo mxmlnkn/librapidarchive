@@ -361,7 +361,21 @@ DecodedData::append( DecodedDataView const& buffers )
                 continue;
             }
             dataWithMarkers.emplace_back();
-            dataWithMarkers.back().append( buffer.data(), buffer.size() );
+            /* Dense speculative buffers are common because markers propagate through back-references.
+             * Keep the fast 16-bit AVX2 LUT path for those and use the packed format only for sparse
+             * buffers, where skipping literal bytes actually pays off. */
+            bool forceRaw = false;
+            if ( !buffer.empty() ) {
+                const auto stride = std::max<size_t>( 1, buffer.size() / 256 );
+                size_t markerSamples = 0;
+                size_t samples = 0;
+                for ( size_t i = 0; i < buffer.size(); i += stride ) {
+                    markerSamples += buffer[i] > std::numeric_limits<uint8_t>::max();
+                    ++samples;
+                }
+                forceRaw = markerSamples * 10 > samples;  /* More than 10% markers. */
+            }
+            dataWithMarkers.back().append( buffer.data(), buffer.size(), forceRaw );
         }
         result.markerAppendDuration = duration( tMarkerStart );
     }
@@ -457,10 +471,28 @@ DecodedData::replaceMarkers( WindowView const& window,
         return;
     }
 
+    /* Dense chunks use the old 16-bit AVX2 LUT. Build it once for all raw chunks. */
+    const uint8_t* lut = nullptr;
+    std::array<uint8_t, 64_Ki> fullWindow{};
+    if ( window.size() >= MAX_WINDOW_SIZE ) {
+        bool anyRaw = false;
+        for ( const auto& chunk : dataWithMarkers ) {
+            anyRaw = anyRaw || chunk.isRaw16();
+        }
+        if ( anyRaw ) {
+            std::iota( fullWindow.begin(), fullWindow.begin() + 256U, 0 );
+            if constexpr ( MAX_WINDOW_SIZE > 256U ) {
+                std::memset( fullWindow.data() + 256U, 0, MAX_WINDOW_SIZE - 256U );
+            }
+            std::copy_n( window.end() - MAX_WINDOW_SIZE, MAX_WINDOW_SIZE, fullWindow.begin() + MAX_WINDOW_SIZE );
+            lut = fullWindow.data();
+        }
+    }
+
     std::vector<VectorView<uint8_t> > dataViews;
     dataViews.reserve( dataWithMarkers.size() + data.size() );
     for ( auto& chunk : dataWithMarkers ) {
-        chunk.replace( window.data(), window.size() );
+        chunk.replace( window.data(), window.size(), lut );
         dataViews.emplace_back( chunk.data() );
     }
     std::move( data.begin(), data.end(), std::back_inserter( dataViews ) );
@@ -682,6 +714,11 @@ DecodedData::cleanUnmarkedData()
 #ifdef RAPIDGZIP_PACKED_MARKERS
     while ( !dataWithMarkers.empty() ) {
         auto& chunk = dataWithMarkers.back();
+        /* Raw chunks deliberately keep their 16-bit layout until replacement. The conservative
+         * marker-count path handles them; do not move a raw chunk as if it were 8-bit. */
+        if ( chunk.isRaw16() ) {
+            break;
+        }
         const auto lastMarker = chunk.lastMarkerPosition();
         if ( lastMarker >= chunk.size() ) {
             /* No markers at all: the 8-bit payload can move to the resolved data unchanged. */

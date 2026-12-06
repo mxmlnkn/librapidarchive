@@ -571,8 +571,35 @@ and cache behavior differ.
 
 Two integration bugs were fixed during bring-up: `shrinkToFit` on resolved arenas invalidated the
 `data` views into them (use-after-free), and `cleanUnmarkedData` must split the clean suffix after the
-last marker at a gzip footer instead of only moving wholly clean chunks. Keep the option OFF; the
-memory gain is small and the speed regression is consistent.
+last marker at a gzip footer instead of only moving wholly clean chunks.
+
+Enabling the expensive `realMarkerCount` statistic on the CTU-13 1 GiB head gave the missing number:
+**44.9% of marker-buffer symbols are real markers**, not 12%. The 12% figure is the full-file average;
+marker propagation through back-references makes speculative buffers dense. At 45% the packed format
+stores ~1.57 B/symbol, and its scalar `tzcnt` + 32 KiB window gather is slower than the old sequential
+AVX2 LUT pass (which narrows literal blocks and only uses the LUT for marker blocks). That, not
+allocation, is the replacement regression.
+
+A density-adaptive fallback was then added: sample 256 symbols per view, use the old 16-bit AVX2 LUT
+path above 10% markers, and packed storage only below that. End-to-end medians of 3:
+
+| input | P | baseline | adaptive packed | ratio |
+|---|---:|---:|---:|---:|
+| CTU prefix 64 MiB | 2 | 0.058 s | 0.058 s | 0.99x |
+| CTU-13 1 GiB head | 4 | 0.718 s | 0.743 s | 0.97x |
+| FASTQ-6x | 4 | 2.932 s | 3.188 s | 0.92x |
+| Silesia-4x | 4 | 9.607 s | 10.099 s | 0.95x |
+
+This removes the 0.86x regression, but does not produce a speed win. FASTQ at ~14% markers is the
+closest available proxy for the full-file 12% and still regresses, so the full CTU-13 is unlikely to
+win on speed either. The per-view sampling and the separate allocation path cost a few percent, and the
+old LUT replacement is already near-optimal for dense marker runs. The format remains a memory
+experiment (peak RSS 433 -> 417 MiB on the head) and stays opt-in and OFF by default.
+
+The proposed single-vector `<mask><8/16 symbols><mask>` layout has the same bytes/symbol as the packed
+format and still has to map or copy every output byte; at 45% density it can at best match the existing
+AVX2 LUT. It is worth benchmarking only if a branchless dense replacement kernel is also written, not
+as a storage-format change alone.
 
 ## Profiling snapshot (callgrind, 2026-09-09)
 
