@@ -2388,6 +2388,9 @@ markUsedWindowSymbols( std::vector<bool>&                window,
                        const std::vector<Backreference>& backreferences,
                        const size_t                      nBytesRead )
 {
+    /* The vector<bool> proxy store may alias the container object, so cache the size to let the compiler
+     * keep it in a register and to avoid re-reading it for every marked byte. */
+    const auto windowSize = window.size();
     for ( const auto& reference : backreferences ) {
         /* The back-references are relative to the current block, so we need to subtract nBytesRead
          * from the relative distance to get the distance relative to the first block start.
@@ -2397,7 +2400,7 @@ markUsedWindowSymbols( std::vector<bool>&                window,
         }
 
         const auto distanceFromEnd = reference.distance - nBytesRead;
-        if ( distanceFromEnd > window.size() ) {
+        if ( distanceFromEnd > windowSize ) {
             std::stringstream message;
             message << "The back-reference distance should not exceed MAX_WINDOW_SIZE ("
                     << formatBytes( MAX_WINDOW_SIZE ) << ") but got: " << formatBytes( distanceFromEnd ) << "!";
@@ -2406,9 +2409,10 @@ markUsedWindowSymbols( std::vector<bool>&                window,
         if ( reference.length == 0 ) {
             continue;
         }
-        const auto startOffset = window.size() - distanceFromEnd;
+        const auto startOffset = windowSize - distanceFromEnd;
+        const auto nToMark = std::min<size_t>( reference.length, windowSize - startOffset );
 
-        for ( size_t i = 0; ( i < reference.length ) && ( startOffset + i < window.size() ); ++i ) {
+        for ( size_t i = 0; i < nToMark; ++i ) {
             window[startOffset + i] = true;
         }
     }

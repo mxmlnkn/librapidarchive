@@ -85,6 +85,16 @@ add_executable(benchmarkCustomInflate)
 target_sources(benchmarkCustomInflate PRIVATE ${CMAKE_CURRENT_LIST_DIR}/benchmarkCustomInflate.cpp)
 target_link_libraries(benchmarkCustomInflate PRIVATE librapidgzip)
 
+add_executable(benchmarkWindowAliasing)
+target_sources(benchmarkWindowAliasing PRIVATE ${CMAKE_CURRENT_LIST_DIR}/benchmarkWindowAliasing.cpp)
+target_link_libraries(benchmarkWindowAliasing PRIVATE librapidgzip)
+add_custom_target(run-benchmarkWindowAliasing
+    COMMAND ./benchmarkWindowAliasing 2>&1 | tee benchmarkWindowAliasing.log
+    VERBATIM
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+)
+add_dependencies(run-benchmarks run-benchmarkWindowAliasing)
+
 add_executable(benchmarkStoredBlocks)
 target_sources(benchmarkStoredBlocks PRIVATE ${CMAKE_CURRENT_LIST_DIR}/benchmarkStoredBlocks.cpp)
 target_link_libraries(benchmarkStoredBlocks PRIVATE librapidgzip)

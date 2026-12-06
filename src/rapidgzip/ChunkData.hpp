@@ -370,11 +370,15 @@ public:
 
             if ( !subchunk.window ) {
                 auto subchunkWindow = getWindowAt( window, decodedOffsetInBlock );
-                /* Set unused symbols to 0 to increase compressibility. */
-                if ( subchunkWindow.size() == subchunk.usedWindowSymbols.size() ) {
-                    for ( size_t i = 0; i < subchunkWindow.size(); ++i ) {
-                        if ( !subchunk.usedWindowSymbols[i] ) {
-                            subchunkWindow[i] = 0;
+                /* Hoist size() and data(): the uint8_t store may alias the container object, so the compiler
+                 * otherwise cannot keep the size in a register and cannot vectorize this loop. */
+                const auto subchunkWindowSize = subchunkWindow.size();
+                if ( subchunkWindowSize == subchunk.usedWindowSymbols.size() ) {
+                    auto* const subchunkWindowData = subchunkWindow.data();
+                    const auto& usedWindowSymbols = subchunk.usedWindowSymbols;
+                    for ( size_t i = 0; i < subchunkWindowSize; ++i ) {
+                        if ( !usedWindowSymbols[i] ) {
+                            subchunkWindowData[i] = 0;
                         }
                     }
                 }

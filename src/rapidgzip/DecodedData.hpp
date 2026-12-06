@@ -454,33 +454,37 @@ DecodedData::getWindowAt( WindowView const& previousWindow,
     }
 
     DecodedVector window( MAX_WINDOW_SIZE );
+    const auto windowSize = window.size();
+    auto* const windowData = window.data();
+    const auto previousWindowSize = previousWindow.size();
+    const auto* const previousWindowData = previousWindow.data();
     size_t prefilled{ 0 };
     if ( skipBytes < MAX_WINDOW_SIZE ) {
         const auto lastBytesToCopyFromPrevious = MAX_WINDOW_SIZE - skipBytes;
-        if ( lastBytesToCopyFromPrevious <= previousWindow.size() ) {
-            for ( size_t j = previousWindow.size() - lastBytesToCopyFromPrevious; j < previousWindow.size();
+        if ( lastBytesToCopyFromPrevious <= previousWindowSize ) {
+            for ( size_t j = previousWindowSize - lastBytesToCopyFromPrevious; j < previousWindowSize;
                   ++j, ++prefilled )
             {
-                window[prefilled] = previousWindow[j];
+                windowData[prefilled] = previousWindowData[j];
             }
             // prefilled = lastBytesToCopyFromPrevious = MAX_WINDOW_SIZE - skipBytes
         } else {
             /* If previousWindow.size() < MAX_WINDOW_SIZE, which might happen at the start of streams,
              * then behave as if previousWindow was padded with leading zeros. */
-            const auto zerosToFill = lastBytesToCopyFromPrevious - previousWindow.size();
+            const auto zerosToFill = lastBytesToCopyFromPrevious - previousWindowSize;
             for ( ; prefilled < zerosToFill; ++prefilled ) {
-                window[prefilled] = 0;
+                windowData[prefilled] = 0;
             }
 
-            for ( size_t j = 0; j < previousWindow.size(); ++j, ++prefilled ) {
-                window[prefilled] = previousWindow[j];
+            for ( size_t j = 0; j < previousWindowSize; ++j, ++prefilled ) {
+                windowData[prefilled] = previousWindowData[j];
             }
             // prefilled = lastBytesToCopyFromPrevious - previousWindow.size() + previousWindow.size()
         }
         assert( prefilled == MAX_WINDOW_SIZE - skipBytes );
     }
 
-    const auto remainingBytes = window.size() - prefilled;
+    const auto remainingBytes = windowSize - prefilled;
 
     /* Skip over skipBytes in data and then copy the last remainingBytes before it. */
     auto offset = skipBytes - remainingBytes;
@@ -490,43 +494,47 @@ DecodedData::getWindowAt( WindowView const& previousWindow,
      *     offset = skipBytes - ( window.size() - 0 ) */
 
     const auto copyFromDataWithMarkers =
-        [this, &offset, &prefilled, &window] ( const auto& mapMarker )
+        [this, &offset, &prefilled, windowData, windowSize] ( const auto& mapMarker )
         {
             for ( const auto& chunk : dataWithMarkers ) {
-                if ( prefilled >= window.size() ) {
+                const auto chunkSize = chunk.size();
+                if ( prefilled >= windowSize ) {
                     break;
                 }
 
-                if ( offset >= chunk.size() ) {
-                    offset -= chunk.size();
+                if ( offset >= chunkSize ) {
+                    offset -= chunkSize;
                     continue;
                 }
 
-                for ( size_t i = offset; ( i < chunk.size() ) && ( prefilled < window.size() ); ++i, ++prefilled ) {
-                    window[prefilled] = mapMarker( chunk[i] );
+                const auto* const chunkData = chunk.data();
+                for ( size_t i = offset; ( i < chunkSize ) && ( prefilled < windowSize ); ++i, ++prefilled ) {
+                    windowData[prefilled] = mapMarker( chunkData[i] );
                 }
                 offset = 0;
             }
         };
 
-    if ( previousWindow.size() >= MAX_WINDOW_SIZE ) {
+    if ( previousWindowSize >= MAX_WINDOW_SIZE ) {
         copyFromDataWithMarkers( MapMarkers</* full window */ true>( previousWindow ) );
     } else {
         copyFromDataWithMarkers( MapMarkers</* full window */ false>( previousWindow ) );
     }
 
     for ( const auto& chunk : data ) {
-        if ( prefilled >= window.size() ) {
+        const auto chunkSize = chunk.size();
+        if ( prefilled >= windowSize ) {
             break;
         }
 
-        if ( offset >= chunk.size() ) {
-            offset -= chunk.size();
+        if ( offset >= chunkSize ) {
+            offset -= chunkSize;
             continue;
         }
 
-        for ( size_t i = offset; ( i < chunk.size() ) && ( prefilled < window.size() ); ++i, ++prefilled ) {
-            window[prefilled] = chunk[i];
+        const auto* const chunkData = chunk.data();
+        for ( size_t i = offset; ( i < chunkSize ) && ( prefilled < windowSize ); ++i, ++prefilled ) {
+            windowData[prefilled] = chunkData[i];
         }
         offset = 0;
     }
