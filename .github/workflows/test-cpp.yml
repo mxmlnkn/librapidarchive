@@ -255,11 +255,22 @@ jobs:
     - name: Install System Dependencies
       if: "startsWith(matrix.os , 'macos')"
       run: |
-        brew install -q ninja pigz zlib isa-l wget
+        brew install -q ninja pigz zlib isa-l wget nasm
         wget 'https://github.com/samtools/htslib/releases/download/1.20/htslib-1.20.tar.bz2'
         tar -xf htslib-1.20.tar.bz2
         cd htslib* && ./configure --prefix="$PWD/installed" && make install
         echo PATH="$PWD/installed/bin:$PATH" >> "${GITHUB_ENV}"
+
+    - name: Build igzip CLI (macOS)
+      if: "startsWith(matrix.os , 'macos')"
+      run: |
+        # Homebrew's isa-l bottle does not install the igzip CLI. Build it from the vendored ISA-L
+        # so that the encoder tests do not silently skip igzip on macOS.
+        cmake -G Ninja -B build-igzip -S src/external/isa-l \
+            -DISAL_BUILD_IGZIP_CLI=ON -DISAL_BUILD_TESTS=OFF -DISAL_BUILD_PERF_TESTS=OFF \
+            -DISAL_BUILD_SHARED_LIBS=OFF
+        cmake --build build-igzip --target igzip_cli
+        echo "$PWD/build-igzip/programs" >> "${GITHUB_PATH}"
 
     - name: Install System Dependencies
       if: "startsWith(matrix.os , 'ubuntu')"
@@ -431,6 +442,17 @@ jobs:
         cd htslib* && ./configure --prefix="$PWD/installed" && make install
         echo PATH="$PWD/installed/bin:$PATH" >> "${GITHUB_ENV}"
 
+    - name: Build igzip CLI (macOS)
+      if: "startsWith(matrix.os , 'macos')"
+      run: |
+        # Homebrew's isa-l bottle does not install the igzip CLI. Build it from the vendored ISA-L
+        # so that the encoder tests do not silently skip igzip on macOS.
+        cmake -G Ninja -B build-igzip -S src/external/isa-l \
+            -DISAL_BUILD_IGZIP_CLI=ON -DISAL_BUILD_TESTS=OFF -DISAL_BUILD_PERF_TESTS=OFF \
+            -DISAL_BUILD_SHARED_LIBS=OFF
+        cmake --build build-igzip --target igzip_cli
+        echo "$PWD/build-igzip/programs" >> "${GITHUB_PATH}"
+
     - name: Install System Dependencies
       if: "startsWith(matrix.os , 'ubuntu')"
       run: |
@@ -495,6 +517,17 @@ jobs:
         tar -xf htslib-1.20.tar.bz2
         cd htslib* && ./configure --prefix="$PWD/installed" && make install
         echo PATH="$PWD/installed/bin:$PATH" >> "${GITHUB_ENV}"
+
+    - name: Build igzip CLI (macOS)
+      if: "startsWith(matrix.os , 'macos')"
+      run: |
+        # Homebrew's isa-l bottle does not install the igzip CLI. Build it from the vendored ISA-L
+        # so that the encoder tests do not silently skip igzip on macOS.
+        cmake -G Ninja -B build-igzip -S src/external/isa-l \
+            -DISAL_BUILD_IGZIP_CLI=ON -DISAL_BUILD_TESTS=OFF -DISAL_BUILD_PERF_TESTS=OFF \
+            -DISAL_BUILD_SHARED_LIBS=OFF
+        cmake --build build-igzip --target igzip_cli
+        echo "$PWD/build-igzip/programs" >> "${GITHUB_PATH}"
 
     - name: Install System Dependencies
       if: "startsWith(matrix.os , 'ubuntu')"
