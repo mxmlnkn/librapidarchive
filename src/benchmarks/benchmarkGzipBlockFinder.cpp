@@ -1432,9 +1432,9 @@ printLUTSizes()
 template<typename Result,
          typename Functor>
 [[nodiscard]] std::pair<Result, std::vector<double> >
-timeRepeatedWithBufferCopy( const size_t                                iterations,
-                            const BufferedFileReader::AlignedBuffer&    data,
-                            Functor                                     functor )
+timeRepeatedWithBufferCopy( const size_t                             iterations,
+                            const BufferedFileReader::AlignedBuffer& data,
+                            Functor                                  functor )
 {
     std::optional<Result> result;
     std::vector<double> durations;
@@ -1486,17 +1486,16 @@ findDeflateBlocksWithSeekToNonFinalDynamic( BufferedFileReader::AlignedBuffer da
                 offset = match + 1;
             }
         }
-    } catch ( const EndOfFileReached& ) {
-    }
+    } catch ( const EndOfFileReached& ) {}
     return bitOffsets;
 }
 
 
 void
-printFocusedResult( const std::string&          name,
-                    const std::vector<double>&  durations,
-                    const size_t                byteCount,
-                    const size_t                candidateCount )
+printFocusedResult( const std::string&         name,
+                    const std::vector<double>& durations,
+                    const size_t               byteCount,
+                    const size_t               candidateCount )
 {
     const auto bandwidths = formatBandwidth( durations, byteCount );
     const auto minDuration = *std::min_element( durations.begin(), durations.end() );
@@ -1522,201 +1521,214 @@ benchmarkFocused( const std::string& caseName,
     std::cout << "Focused case: " << caseName << ", file: " << fileName << ", bytes: " << data.size()
               << ", iterations: " << iterations << "\n";
 
-    const auto runLUT = [&] ()
-    {
-        const auto [blockCandidates, durations] = timeRepeatedWithBufferCopy<std::vector<size_t> >(
-            iterations, data,
-            [] ( BufferedFileReader::AlignedBuffer buffer )
-            {
-                return findDeflateBlocksRapidgzipLUT<blockfinder::OPTIMAL_NEXT_DEFLATE_LUT_SIZE>(
-                    std::move( buffer ) );
-            } );
-        printFocusedResult( "lut", durations, data.size(), blockCandidates.size() );
-    };
-
-    const auto runSeek = [&] ()
-    {
-        const auto [blockCandidates, durations] = timeRepeatedWithBufferCopy<std::vector<size_t> >(
-            iterations, data,
-            [] ( BufferedFileReader::AlignedBuffer buffer )
-            {
-                return findDeflateBlocksWithSeekToNonFinalDynamic<blockfinder::OPTIMAL_NEXT_DEFLATE_LUT_SIZE>(
-                    std::move( buffer ) );
-            } );
-        printFocusedResult( "seek", durations, data.size(), blockCandidates.size() );
-    };
-
-    const auto runPreselection = [&] ()
-    {
-        const auto [candidateCount, durations] = timeRepeatedWithBufferCopy<uint64_t>(
-            iterations, data,
-            [] ( BufferedFileReader::AlignedBuffer buffer )
-            {
-                return countDeflateBlocksPreselection<blockfinder::OPTIMAL_NEXT_DEFLATE_LUT_SIZE>(
-                    std::move( buffer ) );
-            } );
-        printFocusedResult( "preselection", durations, data.size(), candidateCount );
-    };
-
-    const auto runHeader = [&] ()
-    {
-        const auto [blockCandidates, durations] = timeRepeatedWithBufferCopy<std::vector<size_t> >(
-            iterations, data,
-            [] ( BufferedFileReader::AlignedBuffer buffer )
-            {
-                return findDeflateBlocksRapidgzip( std::move( buffer ) );
-            } );
-        printFocusedResult( "header", durations, data.size(), blockCandidates.size() );
-    };
-
-    const auto runFilter = [&] ()
-    {
-        const auto [blockCandidates, durations] = timeRepeatedWithBufferCopy<std::vector<size_t> >(
-            iterations, data,
-            [] ( BufferedFileReader::AlignedBuffer buffer )
-            {
-                return countFilterEfficiencies( std::move( buffer ), true );
-            } );
-        printFocusedResult( "filter", durations, data.size(), blockCandidates.size() );
-    };
-
-    /* Cross-check the production seek function against the independent benchmark-local LUT scanner. */
-    const auto runVerify = [&] ()
-    {
-        const auto seekCandidates = findDeflateBlocksWithSeekToNonFinalDynamic<
-                blockfinder::OPTIMAL_NEXT_DEFLATE_LUT_SIZE>( data );
-        const auto lutCandidates = findDeflateBlocksRapidgzipLUT<blockfinder::OPTIMAL_NEXT_DEFLATE_LUT_SIZE>(
-            data );
-        std::cout << "[focused verify] seek: " << seekCandidates.size()
-                  << " candidates, lut: " << lutCandidates.size() << " candidates: "
-                  << ( seekCandidates == lutCandidates ? "MATCH" : "MISMATCH" ) << "\n";
-        if ( seekCandidates != lutCandidates ) {
-            throw std::logic_error( "Focused seek and LUT scanners returned different block candidates!" );
-        }
-    };
-
-    /* Paired microbenchmark of the current and the previous precode check on identical inputs. */
-    const auto runPrecodeMicro = [&] ()
-    {
-        constexpr size_t INPUT_COUNT = 8_Mi;
-        std::vector<uint64_t> inputs( INPUT_COUNT );
-        std::mt19937_64 random( 0x19AAA8FDU );
-        for ( auto& value : inputs ) {
-            value = random() & nLowestBitsSet<uint64_t>( deflate::PRECODE_COUNT_BITS
-                                                          + deflate::MAX_PRECODE_COUNT * deflate::PRECODE_BITS );
-        }
-
-        const auto check = [&inputs] ( const auto& checker ) {
-            uint32_t errorCount{ 0 };
-            for ( const auto value : inputs ) {
-                const auto error = checker(
-                    value & nLowestBitsSet<uint64_t, deflate::PRECODE_COUNT_BITS>(),
-                    ( value >> deflate::PRECODE_COUNT_BITS )
-                    & nLowestBitsSet<uint64_t, deflate::MAX_PRECODE_COUNT * deflate::PRECODE_BITS>() );
-                errorCount += static_cast<uint32_t>( error != Error::NONE );
-            }
-            return errorCount;
-        };
-
-        std::vector<double> oldDurations;
-        std::vector<double> newDurations;
-        uint32_t oldResult{ 0 };
-        uint32_t newResult{ 0 };
-        for ( size_t i = 0; i < iterations; ++i ) {
-            const auto runOld = [&] () {
-                const auto t0 = now();
-                oldResult = check( checkPrecodeUint16Lut );
-                return duration( t0 );
-            };
-            const auto runNew = [&] () {
-                const auto t0 = now();
-                newResult = check( [] ( uint64_t a, uint64_t b ) {
-                    return PrecodeCheck::CountAllocatedLeaves::checkPrecode( a, b );
-                } );
-                return duration( t0 );
-            };
-            if ( i % 2 == 0 ) {
-                oldDurations.push_back( runOld() );
-                newDurations.push_back( runNew() );
-            } else {
-                newDurations.push_back( runNew() );
-                oldDurations.push_back( runOld() );
-            }
-        }
-
-        if ( oldResult != newResult ) {
-            throw std::logic_error( "Old and new precode checks disagree!" );
-        }
-        const auto oldMin = *std::min_element( oldDurations.begin(), oldDurations.end() );
-        const auto newMin = *std::min_element( newDurations.begin(), newDurations.end() );
-        std::cout << "[focused precode] old uint16 LUT: " << oldMin << " s, new saturating byte LUT: "
-                  << newMin << " s, speedup: " << oldMin / newMin << "x\n";
-    };
-
-    /* Ground truth via zlib. Note that this always reads the full file, not only @ref maxBytes. */
-    const auto runStats = [&] ()
-    {
-        const auto [streamOffsets, blockOffsets] = parseWithZlib( fileName );
-        std::vector<size_t> blockSizes( blockOffsets.size() );
-        std::adjacent_difference( blockOffsets.begin(), blockOffsets.end(), blockSizes.begin() );
-        if ( !blockSizes.empty() ) {
-            blockSizes.erase( blockSizes.begin() );
-        }
-        const Statistics<double> sizes( blockSizes.begin(), blockSizes.end() );
-        std::cout << "[focused stats] gzip streams: " << streamOffsets.size()
-                  << ", deflate blocks: " << blockOffsets.size();
-        if ( !blockSizes.empty() ) {
-            std::cout << ", block size in bits: min " << sizes.min
-                      << ", avg " << sizes.average()
-                      << ", max " << sizes.max;
-        }
-        std::cout << "\n";
-    };
-
-    /* Paired comparison of LUT sizes, instantiated in one process to cancel machine noise. */
-    const auto runLutSize = [&] ()
-    {
-        std::array<double, 3> bestDurations{};
-        bestDurations.fill( std::numeric_limits<double>::max() );
-        std::array<std::vector<size_t>, 3> candidates;
-
-        const auto runOne = [&] ( const auto& tag ) {
-            constexpr auto index = static_cast<size_t>( std::decay_t<decltype( tag )>::value ) - 13U;
-            const auto [blocks, durations] = timeRepeatedWithBufferCopy<std::vector<size_t> >(
+    const auto runLUT =
+        [&] ()
+        {
+            const auto [blockCandidates, durations] = timeRepeatedWithBufferCopy<std::vector<size_t> >(
                 iterations, data,
                 [] ( BufferedFileReader::AlignedBuffer buffer )
                 {
-                    return findDeflateBlocksWithSeekToNonFinalDynamic<std::decay_t<decltype( tag )>::value>(
+                    return findDeflateBlocksRapidgzipLUT<blockfinder::OPTIMAL_NEXT_DEFLATE_LUT_SIZE>(
                         std::move( buffer ) );
                 } );
-            candidates[index] = blocks;
-            bestDurations[index] = std::min( bestDurations[index],
-                                             *std::min_element( durations.begin(), durations.end() ) );
+            printFocusedResult( "lut", durations, data.size(), blockCandidates.size() );
         };
 
-        /* Rotate the order so that a slow drift affects all LUT sizes equally. */
-        for ( size_t round = 0; round < 5; ++round ) {
-            const auto first = round % 3;
-            for ( size_t i = 0; i < 3; ++i ) {
-                switch ( ( first + i ) % 3 ) {
-                case 0: runOne( std::integral_constant<uint8_t, 13>{} ); break;
-                case 1: runOne( std::integral_constant<uint8_t, 14>{} ); break;
-                case 2: runOne( std::integral_constant<uint8_t, 15>{} ); break;
+    const auto runSeek =
+        [&] ()
+        {
+            const auto [blockCandidates, durations] = timeRepeatedWithBufferCopy<std::vector<size_t> >(
+                iterations, data,
+                [] ( BufferedFileReader::AlignedBuffer buffer )
+                {
+                    return findDeflateBlocksWithSeekToNonFinalDynamic<blockfinder::OPTIMAL_NEXT_DEFLATE_LUT_SIZE>(
+                        std::move( buffer ) );
+                } );
+            printFocusedResult( "seek", durations, data.size(), blockCandidates.size() );
+        };
+
+    const auto runPreselection =
+        [&] ()
+        {
+            const auto [candidateCount, durations] = timeRepeatedWithBufferCopy<uint64_t>(
+                iterations, data,
+                [] ( BufferedFileReader::AlignedBuffer buffer )
+                {
+                    return countDeflateBlocksPreselection<blockfinder::OPTIMAL_NEXT_DEFLATE_LUT_SIZE>(
+                        std::move( buffer ) );
+                } );
+            printFocusedResult( "preselection", durations, data.size(), candidateCount );
+        };
+
+    const auto runHeader =
+        [&] ()
+        {
+            const auto [blockCandidates, durations] = timeRepeatedWithBufferCopy<std::vector<size_t> >(
+                iterations, data,
+                [] ( BufferedFileReader::AlignedBuffer buffer )
+                {
+                    return findDeflateBlocksRapidgzip( std::move( buffer ) );
+                } );
+            printFocusedResult( "header", durations, data.size(), blockCandidates.size() );
+        };
+
+    const auto runFilter =
+        [&] ()
+        {
+            const auto [blockCandidates, durations] = timeRepeatedWithBufferCopy<std::vector<size_t> >(
+                iterations, data,
+                [] ( BufferedFileReader::AlignedBuffer buffer )
+                {
+                    return countFilterEfficiencies( std::move( buffer ), true );
+                } );
+            printFocusedResult( "filter", durations, data.size(), blockCandidates.size() );
+        };
+
+    /* Cross-check the production seek function against the independent benchmark-local LUT scanner. */
+    const auto runVerify =
+        [&] ()
+        {
+            const auto seekCandidates = findDeflateBlocksWithSeekToNonFinalDynamic<
+                blockfinder::OPTIMAL_NEXT_DEFLATE_LUT_SIZE>( data );
+            const auto lutCandidates = findDeflateBlocksRapidgzipLUT<blockfinder::OPTIMAL_NEXT_DEFLATE_LUT_SIZE>(
+                data );
+            std::cout << "[focused verify] seek: " << seekCandidates.size()
+                  << " candidates, lut: " << lutCandidates.size() << " candidates: "
+                  << ( seekCandidates == lutCandidates ? "MATCH" : "MISMATCH" ) << "\n";
+            if ( seekCandidates != lutCandidates ) {
+                throw std::logic_error( "Focused seek and LUT scanners returned different block candidates!" );
+            }
+        };
+
+    /* Paired microbenchmark of the current and the previous precode check on identical inputs. */
+    const auto runPrecodeMicro =
+        [&] ()
+        {
+            constexpr size_t INPUT_COUNT = 8_Mi;
+            std::vector<uint64_t> inputs( INPUT_COUNT );
+            std::mt19937_64 random( 0x19AAA8FDU );
+            for ( auto& value : inputs ) {
+                value = random() & nLowestBitsSet<uint64_t>( deflate::PRECODE_COUNT_BITS
+                                                          + deflate::MAX_PRECODE_COUNT * deflate::PRECODE_BITS );
+            }
+
+            const auto check =
+                [&inputs] ( const auto& checker ) {
+                    uint32_t errorCount{ 0 };
+                    for ( const auto value : inputs ) {
+                        const auto error = checker(
+                            value & nLowestBitsSet<uint64_t, deflate::PRECODE_COUNT_BITS>(),
+                            ( value >> deflate::PRECODE_COUNT_BITS )
+                    & nLowestBitsSet<uint64_t, deflate::MAX_PRECODE_COUNT * deflate::PRECODE_BITS>() );
+                        errorCount += static_cast<uint32_t>( error != Error::NONE );
+                    }
+                    return errorCount;
+                };
+
+            std::vector<double> oldDurations;
+            std::vector<double> newDurations;
+            uint32_t oldResult{ 0 };
+            uint32_t newResult{ 0 };
+            for ( size_t i = 0; i < iterations; ++i ) {
+                const auto runOld =
+                    [&] () {
+                        const auto t0 = now();
+                        oldResult = check( checkPrecodeUint16Lut );
+                        return duration( t0 );
+                    };
+                const auto runNew =
+                    [&] () {
+                        const auto t0 = now();
+                        newResult = check( [] ( uint64_t a, uint64_t b ) {
+                                               return PrecodeCheck::CountAllocatedLeaves::checkPrecode( a, b );
+                                           } );
+                        return duration( t0 );
+                    };
+                if ( i % 2 == 0 ) {
+                    oldDurations.push_back( runOld() );
+                    newDurations.push_back( runNew() );
+                } else {
+                    newDurations.push_back( runNew() );
+                    oldDurations.push_back( runOld() );
                 }
             }
-        }
 
-        if ( ( candidates[0] != candidates[1] ) || ( candidates[0] != candidates[2] ) ) {
-            throw std::logic_error( "Different LUT sizes returned different candidates!" );
-        }
-        std::cout << "[focused lutsize] candidates: " << candidates[0].size() << "\n";
-        for ( size_t i = 0; i < 3; ++i ) {
-            std::cout << "[focused lutsize] " << ( 13 + i ) << " bits: " << bestDurations[i]
+            if ( oldResult != newResult ) {
+                throw std::logic_error( "Old and new precode checks disagree!" );
+            }
+            const auto oldMin = *std::min_element( oldDurations.begin(), oldDurations.end() );
+            const auto newMin = *std::min_element( newDurations.begin(), newDurations.end() );
+            std::cout << "[focused precode] old uint16 LUT: " << oldMin << " s, new saturating byte LUT: "
+                  << newMin << " s, speedup: " << oldMin / newMin << "x\n";
+        };
+
+    /* Ground truth via zlib. Note that this always reads the full file, not only @ref maxBytes. */
+    const auto runStats =
+        [&] ()
+        {
+            const auto [streamOffsets, blockOffsets] = parseWithZlib( fileName );
+            std::vector<size_t> blockSizes( blockOffsets.size() );
+            std::adjacent_difference( blockOffsets.begin(), blockOffsets.end(), blockSizes.begin() );
+            if ( !blockSizes.empty() ) {
+                blockSizes.erase( blockSizes.begin() );
+            }
+            const Statistics<double> sizes( blockSizes.begin(), blockSizes.end() );
+            std::cout << "[focused stats] gzip streams: " << streamOffsets.size()
+                  << ", deflate blocks: " << blockOffsets.size();
+            if ( !blockSizes.empty() ) {
+                std::cout << ", block size in bits: min " << sizes.min
+                      << ", avg " << sizes.average()
+                      << ", max " << sizes.max;
+            }
+            std::cout << "\n";
+        };
+
+    /* Paired comparison of LUT sizes, instantiated in one process to cancel machine noise. */
+    const auto runLutSize =
+        [&] ()
+        {
+            std::array<double, 3> bestDurations{};
+            bestDurations.fill( std::numeric_limits<double>::max() );
+            std::array<std::vector<size_t>, 3> candidates;
+
+            const auto runOne =
+                [&] ( const auto& tag ) {
+                    constexpr auto index = static_cast<size_t>( std::decay_t<decltype( tag )>::value ) - 13U;
+                    const auto [blocks, durations] = timeRepeatedWithBufferCopy<std::vector<size_t> >(
+                        iterations, data,
+                        [] ( BufferedFileReader::AlignedBuffer buffer )
+                        {
+                            return findDeflateBlocksWithSeekToNonFinalDynamic<std::decay_t<decltype( tag )>::value>(
+                                std::move( buffer ) );
+                        } );
+                    candidates[index] = blocks;
+                    bestDurations[index] = std::min( bestDurations[index],
+                                                     *std::min_element( durations.begin(), durations.end() ) );
+                };
+
+        /* Rotate the order so that a slow drift affects all LUT sizes equally. */
+            for ( size_t round = 0; round < 5; ++round ) {
+                const auto first = round % 3;
+                for ( size_t i = 0; i < 3; ++i ) {
+                    switch ( ( first + i ) % 3 ) {
+                    case 0: runOne( std::integral_constant<uint8_t, 13>{} ); break;
+                    case 1: runOne( std::integral_constant<uint8_t, 14>{} ); break;
+                    case 2: runOne( std::integral_constant<uint8_t, 15>{} ); break;
+                    }
+                }
+            }
+
+            if ( ( candidates[0] != candidates[1] ) || ( candidates[0] != candidates[2] ) ) {
+                throw std::logic_error( "Different LUT sizes returned different candidates!" );
+            }
+            std::cout << "[focused lutsize] candidates: " << candidates[0].size() << "\n";
+            for ( size_t i = 0; i < 3; ++i ) {
+                std::cout << "[focused lutsize] " << ( 13 + i ) << " bits: " << bestDurations[i]
                       << " s (" << data.size() / bestDurations[i] / 1e6 << " MB/s)\n";
-        }
-        std::cout << "[focused lutsize] speedup 14 vs 15: " << bestDurations[2] / bestDurations[1]
+            }
+            std::cout << "[focused lutsize] speedup 14 vs 15: " << bestDurations[2] / bestDurations[1]
                   << "x, 13 vs 15: " << bestDurations[2] / bestDurations[0] << "x\n";
-    };
+        };
 
     if ( ( caseName == "lut" ) || ( caseName == "all" ) ) {
         runLUT();

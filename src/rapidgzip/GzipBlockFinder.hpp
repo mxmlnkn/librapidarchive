@@ -43,7 +43,7 @@ public:
                      uint64_t         spacing ) :
         m_file( std::move( fileReader ) ),
         m_fileSizeInBits( optional::transform( m_file ? m_file->size() : std::nullopt,
-                                              [] ( auto size ) { return size * BYTE_SIZE; } ) ),
+                                               [] ( auto size ) { return size * BYTE_SIZE; } ) ),
         m_spacingInBits( spacing * BYTE_SIZE )
     {
         if ( m_spacingInBits < 32_Ki ) {

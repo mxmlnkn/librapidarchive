@@ -68,14 +68,16 @@ testBurstWhileIdleSpawnsWorker()
     warmup.get();
     std::this_thread::sleep_for( std::chrono::milliseconds( 50 ) );
 
-    auto first = threadPool.submit( [] () {
-        std::this_thread::sleep_for( std::chrono::milliseconds( 100 ) );
-        return std::this_thread::get_id();
-    } );
-    auto second = threadPool.submit( [] () {
-        std::this_thread::sleep_for( std::chrono::milliseconds( 100 ) );
-        return std::this_thread::get_id();
-    } );
+    auto first = threadPool.submit(
+        [] () {
+            std::this_thread::sleep_for( std::chrono::milliseconds( 100 ) );
+            return std::this_thread::get_id();
+        } );
+    auto second = threadPool.submit(
+        [] () {
+            std::this_thread::sleep_for( std::chrono::milliseconds( 100 ) );
+            return std::this_thread::get_id();
+        } );
 
     REQUIRE( first.get() != second.get() );
 }
