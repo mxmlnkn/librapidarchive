@@ -186,11 +186,11 @@
     #define BZIP2_KERNEL_FRONT_UPDATE( SYMBOL ) \
             do { \
                 const auto* const control = SYMBOL_KERNEL_FRONT_SHUFFLES_NEON.data() + ( SYMBOL ) * 32U; \
-                uint8x16x2_t table; \
-                table.val[0] = front0; \
-                table.val[1] = front1; \
-                front0 = vqtbl2q_u8( table, vld1q_u8( control ) ); \
-                front1 = vqtbl2q_u8( table, vld1q_u8( control + 16 ) ); \
+                uint8x16x2_t shuffleTable; \
+                shuffleTable.val[0] = front0; \
+                shuffleTable.val[1] = front1; \
+                front0 = vqtbl2q_u8( shuffleTable, vld1q_u8( control ) ); \
+                front1 = vqtbl2q_u8( shuffleTable, vld1q_u8( control + 16 ) ); \
             } while ( false )
 
     #define BZIP2_KERNEL_FRONT_BYTE() static_cast<uint32_t>( vgetq_lane_u8( front0, 0 ) )

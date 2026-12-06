@@ -125,7 +125,7 @@ testTailAcrossBlockBoundary()
 
     for ( size_t length = 0; length <= data.size(); ++length ) {
         const auto initialCRC = static_cast<uint32_t>( random() );
-        const auto expected = scalarCRC( initialCRC, data.data(), length );
+        [[maybe_unused]] const auto expected = scalarCRC( initialCRC, data.data(), length );
     #if LIBRAPIDARCHIVE_COMPILE_X86_SIMD_KERNELS
         if ( bzip2::hasPCLMULCRC32() ) {
             REQUIRE_EQUAL( bzip2::updateCRC32PCLMUL( initialCRC, data.data(), length ), expected );

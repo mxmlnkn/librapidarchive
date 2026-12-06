@@ -27,9 +27,7 @@
 
 namespace rapidgzip
 {
-namespace simd
-{
-namespace bitStringFinder
+namespace simd::bitStringFinder
 {
 [[nodiscard]] inline bool
 isSupported( const SimdKernel kernel ) noexcept
@@ -40,11 +38,12 @@ isSupported( const SimdKernel kernel ) noexcept
         return true;
     #if LIBRAPIDARCHIVE_COMPILE_X86_SIMD_KERNELS
     case SimdKernel::SSE2:
-        return __builtin_cpu_supports( "sse2" ) != 0;
+        return static_cast<unsigned int>( __builtin_cpu_supports( "sse2" ) ) != 0U;
     case SimdKernel::AVX2:
-        return __builtin_cpu_supports( "avx2" ) != 0;
+        return static_cast<unsigned int>( __builtin_cpu_supports( "avx2" ) ) != 0U;
     case SimdKernel::AVX512:
-        return ( __builtin_cpu_supports( "avx512f" ) != 0 ) && ( __builtin_cpu_supports( "avx512bw" ) != 0 );
+        return ( static_cast<unsigned int>( __builtin_cpu_supports( "avx512f" ) ) != 0U )
+               && ( static_cast<unsigned int>( __builtin_cpu_supports( "avx512bw" ) ) != 0U );
     #else
     case SimdKernel::SSE2:
     case SimdKernel::AVX2:
@@ -105,8 +104,7 @@ selectedKernel() noexcept
     return automaticKernel();
 #endif
 }
-}  // namespace bitStringFinder
-}  // namespace simd
+}  // namespace simd::bitStringFinder
 
 
 namespace detail
@@ -271,7 +269,10 @@ findBitStringsScalarRange( const uint8_t*                buffer,
         const auto shifts5 = pattern.shiftsByFirstByte[bytes[5]];
         const auto shifts6 = pattern.shiftsByFirstByte[bytes[6]];
         const auto shifts7 = pattern.shiftsByFirstByte[bytes[7]];
-        if ( ( shifts0 | shifts1 | shifts2 | shifts3 | shifts4 | shifts5 | shifts6 | shifts7 ) == 0 ) {
+        if ( ( static_cast<unsigned int>( shifts0 ) | static_cast<unsigned int>( shifts1 )
+               | static_cast<unsigned int>( shifts2 ) | static_cast<unsigned int>( shifts3 )
+               | static_cast<unsigned int>( shifts4 ) | static_cast<unsigned int>( shifts5 )
+               | static_cast<unsigned int>( shifts6 ) | static_cast<unsigned int>( shifts7 ) ) == 0 ) {
             continue;
         }
         if ( shifts0 != 0 ) {
@@ -547,7 +548,7 @@ public:
         if ( m_movingBytesToKeep >= m_fileChunksInBytes ) {
             std::stringstream msg;
             msg << "The file buffer size of " << m_fileChunksInBytes << "B is too small to look for strings with "
-                << bitStringSize << " bits!";
+                << static_cast<unsigned int>( bitStringSize ) << " bits!";
             throw std::invalid_argument( std::move( msg ).str() );
         }
     }

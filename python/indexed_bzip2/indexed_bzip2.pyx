@@ -443,7 +443,7 @@ def cli() -> None:
                 raise
             cargs[i] = <char*>buffers[i].buf
 
-        return ibzip2CLI(len(args), cargs)
+        return ibzip2CLI(<int>len(args), cargs)
     finally:
         free(cargs)
         for buffer in buffers:

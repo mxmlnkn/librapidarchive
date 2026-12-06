@@ -464,7 +464,7 @@ public:
                               const uint64_t                  untilOffset,
                               const std::optional<WindowView> initialWindow,
                               const ChunkConfiguration&       chunkDataConfiguration,
-                              const PeriodicWindowGetter&     getWindow = {} )
+                              const PeriodicWindowGetter&     getWindow [[maybe_unused]] = {} )
     {
         if ( bitReader == nullptr ) {
             throw std::invalid_argument( "BitReader must be non-null!" );

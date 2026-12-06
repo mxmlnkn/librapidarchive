@@ -12,23 +12,23 @@ using namespace rapidgzip;
 void
 testIsBase64()
 {
-    std::vector<uint8_t> test;
-    REQUIRE( isBase64<uint8_t>( { test.data(), test.size() } ) );
+    std::string test;
+    REQUIRE( isBase64( test ) );
 
-    test = { 'b' };
-    REQUIRE( isBase64<uint8_t>( { test.data(), test.size() } ) );
+    test = "b";
+    REQUIRE( isBase64( test ) );
 
-    test = { '6' };
-    REQUIRE( isBase64<uint8_t>( { test.data(), test.size() } ) );
+    test = "6";
+    REQUIRE( isBase64( test ) );
 
-    test = { '\n' };
-    REQUIRE( isBase64<uint8_t>( { test.data(), test.size() } ) );
+    test = "\n";
+    REQUIRE( isBase64( test ) );
 
-    test = { '/' };
-    REQUIRE( isBase64<uint8_t>( { test.data(), test.size() } ) );
+    test = "/";
+    REQUIRE( isBase64( test ) );
 
-    test = { '\2' };
-    REQUIRE( !isBase64<uint8_t>( { test.data(), test.size() } ) );
+    test = "\2";
+    REQUIRE( !isBase64( test ) );
 }
 
 

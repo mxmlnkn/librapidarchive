@@ -792,15 +792,15 @@ rapidgzipCLI( int                  argc,
             {
                 for ( const auto fileDescriptor : outputFileDescriptors ) {
                     const auto writeStart = now();
-                    const auto errorCode = writeAllToFd( fileDescriptor, buffer, size );
+                    const auto writeErrorCode = writeAllToFd( fileDescriptor, buffer, size );
                     writeDuration += duration( writeStart );
-                    if ( errorCode == EPIPE ) {
+                    if ( writeErrorCode == EPIPE ) {
                         throw BrokenPipeException();
                     }
-                    if ( errorCode != 0 ) {
+                    if ( writeErrorCode != 0 ) {
                         std::stringstream message;
-                        message << "Failed to write all bytes because of: " << strerror( errorCode )
-                                << " (" << errorCode << ")";
+                        message << "Failed to write all bytes because of: " << strerror( writeErrorCode )
+                                << " (" << writeErrorCode << ")";
                         throw std::runtime_error( std::move( message ).str() );
                     }
                 }

@@ -4,7 +4,7 @@
 #include <cassert>
 #include <cmath>
 #include <cstdio>
-#if !defined( LIBRAPIDARCHIVE_WITH_RPMALLOC )
+#ifndef LIBRAPIDARCHIVE_WITH_RPMALLOC
     #include <cstdlib>
 #endif
 #include <iterator>

@@ -900,21 +900,10 @@ rangesIntersect( const PairA& rangeA,
 constexpr std::string_view BASE64_SYMBOLS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+/";
 
 
-template<typename CharT>
-[[nodiscard]] bool
-isBase64( std::basic_string_view<CharT> data )
+[[nodiscard]] inline bool
+isBase64( const std::string_view data )
 {
-    static const auto base64Symbols =
-        [] ()
-        {
-            std::basic_string<CharT> result;
-            result.resize( BASE64_SYMBOLS.size() );
-            std::transform( BASE64_SYMBOLS.begin(), BASE64_SYMBOLS.end(), result.begin(),
-                            [] ( const auto x ) { return static_cast<CharT>( x ); } );
-            result.push_back( static_cast<CharT>( '\n' ) );
-            return result;
-        }();
-
+    static const std::string base64Symbols = std::string( BASE64_SYMBOLS ) + '\n';
     return data.find_first_not_of( base64Symbols ) == std::string_view::npos;
 }
 }  // namespace rapidgzip
