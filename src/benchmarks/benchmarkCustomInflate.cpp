@@ -61,6 +61,7 @@ enum class DecodeMode
     WINDOW_FULL,
     USAGE_TRACKING,
     GZIP_READER,
+    ESTIMATE,
 };
 
 
@@ -85,6 +86,7 @@ toString( const DecodeMode mode )
     case DecodeMode::WINDOW_FULL: return "window-full";
     case DecodeMode::USAGE_TRACKING: return "usage";
     case DecodeMode::GZIP_READER: return "gzip-reader";
+    case DecodeMode::ESTIMATE: return "estimate";
     }
     return "unknown";
 }
@@ -132,7 +134,13 @@ decodeWithBlock( const std::vector<uint8_t>& compressed,
 
     DecodeResult result;
     uint32_t crc{ 0 };
+    double estimateWeightedSum{ 0 };
+    double actualWeightedSum{ 0 };
+    uint64_t estimateDecodedBytes{ 0 };
+    size_t estimateBlockCount{ 0 };
     while ( ( result.decodedBytes < maxBytes ) && !block->eos() ) {
+        const auto blockStartDecoded = result.decodedBytes;
+        const auto blockStartBits = bitReader.tell();
         const auto headerError = block->readHeader( bitReader );
         if ( headerError == Error::END_OF_FILE ) {
             break;
@@ -141,6 +149,10 @@ decodeWithBlock( const std::vector<uint8_t>& compressed,
             throw std::logic_error( "Failed to read deflate block header: " + toString( headerError ) );
         }
         ++result.blockCount;
+        std::optional<double> estimate;
+        if ( mode == DecodeMode::ESTIMATE ) {
+            estimate = block->estimateCompressionRatio();
+        }
 
         while ( !block->eob() && ( result.decodedBytes < maxBytes ) ) {
             const auto [view, error] = block->read( bitReader, maxBytes - result.decodedBytes );
@@ -152,6 +164,28 @@ decodeWithBlock( const std::vector<uint8_t>& compressed,
             }
             result.decodedBytes += view.size();
         }
+
+        if ( ( mode == DecodeMode::ESTIMATE ) && block->eob() && estimate ) {
+            const auto blockDecoded = result.decodedBytes - blockStartDecoded;
+            const auto blockBits = bitReader.tell() - blockStartBits;
+            if ( ( blockDecoded > 0 ) && ( blockBits > 0 ) ) {
+                const auto actual = static_cast<double>( blockDecoded ) / ( static_cast<double>( blockBits ) / 8.0 );
+                estimateWeightedSum += *estimate * static_cast<double>( blockDecoded );
+                actualWeightedSum += actual * static_cast<double>( blockDecoded );
+                estimateDecodedBytes += blockDecoded;
+                ++estimateBlockCount;
+            }
+        }
+    }
+
+    if ( ( mode == DecodeMode::ESTIMATE ) && ( estimateDecodedBytes > 0 ) ) {
+        const auto estimated = estimateWeightedSum / static_cast<double>( estimateDecodedBytes );
+        const auto actual = actualWeightedSum / static_cast<double>( estimateDecodedBytes );
+        std::cerr << "[estimate] blocks=" << estimateBlockCount
+                  << " decoded=" << estimateDecodedBytes
+                  << " estimatedRatio=" << estimated
+                  << " actualRatio=" << actual
+                  << " estimate/actual=" << ( estimated / actual ) << "\n";
     }
 
     result.crc32 = crc;
@@ -253,6 +287,7 @@ runOnce( const Dataset&   dataset,
         result = decodeWithBlock( dataset.deflateStream, mode, maxBytes, dataset.window, computeChecksum );
         break;
     case DecodeMode::USAGE_TRACKING:
+    case DecodeMode::ESTIMATE:
         result = decodeWithBlock( dataset.deflateStream, mode, maxBytes, {}, computeChecksum );
         break;
     case DecodeMode::GZIP_READER:
@@ -281,6 +316,7 @@ main( int    argc,
         DecodeMode::WINDOW_FULL,
         DecodeMode::USAGE_TRACKING,
         DecodeMode::GZIP_READER,
+        DecodeMode::ESTIMATE,
     };
     size_t size{ 64_Mi };
     size_t iterations{ 5 };
@@ -295,7 +331,8 @@ main( int    argc,
             modes.clear();
             for ( const auto mode : { DecodeMode::NO_WINDOW_FIRST, DecodeMode::NO_WINDOW_CHUNK,
                                       DecodeMode::NO_WINDOW_FULL, DecodeMode::WINDOW_FULL,
-                                      DecodeMode::USAGE_TRACKING, DecodeMode::GZIP_READER } ) {
+                                      DecodeMode::USAGE_TRACKING, DecodeMode::GZIP_READER,
+                                      DecodeMode::ESTIMATE } ) {
                 if ( modeName == toString( mode ) ) {
                     modes.push_back( mode );
                 }

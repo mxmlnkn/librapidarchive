@@ -787,6 +787,15 @@ public:
         return m_literalCL;
     }
 
+    /**
+     * Rough estimate of the compression ratio of a dynamic-Huffman block from its Huffman code lengths.
+     * Symbol probabilities are approximated by 2^-codeLength, length values by the midpoints of their
+     * extra-bit ranges, and distance extra-bit costs by the number of extra bits. Fixed Huffman blocks
+     * are ignored (often used for tails), as are blocks whose tree yields no usable information.
+     */
+    [[nodiscard]] std::optional<double>
+    estimateCompressionRatio() const noexcept;
+
     void
     setTrackBackreferences( bool enable ) noexcept
     {
@@ -1202,23 +1211,21 @@ Block<ENABLE_STATISTICS>::readDynamicHuffmanCoding( gzip::BitReader& bitReader )
      *                This means, there can be no longer Huffman code than 7 for this, i.e., fits into a char.
      */
 
-    const auto literalCodeCount = 257 + bitReader.read<5>();
-    if ( literalCodeCount > MAX_LITERAL_OR_LENGTH_SYMBOLS ) {
+    this->codeCounts.literal = 257 + bitReader.read<5>();
+    if ( this->codeCounts.literal > MAX_LITERAL_OR_LENGTH_SYMBOLS ) {
         durations.readDynamicHeader += duration( times.readDynamicStart );
         return Error::EXCEEDED_LITERAL_RANGE;
     }
-    const auto distanceCodeCount = 1 + bitReader.read<5>();
-    if ( distanceCodeCount > MAX_DISTANCE_SYMBOL_COUNT ) {
+    this->codeCounts.distance = 1 + bitReader.read<5>();  // Also used for compression ratio estimation.
+    if ( this->codeCounts.distance > MAX_DISTANCE_SYMBOL_COUNT ) {
         durations.readDynamicHeader += duration( times.readDynamicStart );
         return Error::EXCEEDED_DISTANCE_RANGE;
     }
     const auto codeLengthCount = 4 + bitReader.read<4>();
+    this->codeCounts.precode = codeLengthCount;
 
     if constexpr ( ENABLE_STATISTICS ) {
         this->precodeCLHistogram[codeLengthCount - 4]++;
-        this->codeCounts.precode = codeLengthCount;
-        this->codeCounts.distance = distanceCodeCount;
-        this->codeCounts.literal = literalCodeCount;
     }
 
     /* Get code lengths (CL) for alphabet P. */
@@ -1249,7 +1256,7 @@ Block<ENABLE_STATISTICS>::readDynamicHuffmanCoding( gzip::BitReader& bitReader )
 
     /* Decode the code lengths for the literal/length and distance alphabets. */
     auto precodeApplyError = readDistanceAndLiteralCodeLengths(
-        m_literalCL, bitReader, m_precodeHC, literalCodeCount + distanceCodeCount );
+        m_literalCL, bitReader, m_precodeHC, this->codeCounts.literal + this->codeCounts.distance );
 
     if constexpr ( ENABLE_STATISTICS ) {
         times.appliedPrecodeHC = now();
@@ -1276,7 +1283,7 @@ Block<ENABLE_STATISTICS>::readDynamicHuffmanCoding( gzip::BitReader& bitReader )
     /* Create distance HC
      * When encoding base64-encoded random-data, I encountered a length of 9, so uint16_t is necessary! */
     error = m_distanceHC.initializeFromLengths(
-        VectorView<uint8_t>( m_literalCL.data() + literalCodeCount, distanceCodeCount ) );
+        VectorView<uint8_t>( m_literalCL.data() + this->codeCounts.literal, this->codeCounts.distance ) );
 
     if constexpr ( ENABLE_STATISTICS ) {
         times.createdDistanceHC = now();
@@ -1293,10 +1300,10 @@ Block<ENABLE_STATISTICS>::readDynamicHuffmanCoding( gzip::BitReader& bitReader )
 
     /* Create literal HC */
 #ifdef WITH_DEFLATE_SPECIFIC_HUFFMAN_DECODER
-    error = m_literalHC.initializeFromLengths( VectorView<uint8_t>( m_literalCL.data(), literalCodeCount ),
+    error = m_literalHC.initializeFromLengths( VectorView<uint8_t>( m_literalCL.data(), this->codeCounts.literal ),
                                                m_distanceHC );
 #else
-    error = m_literalHC.initializeFromLengths( VectorView<uint8_t>( m_literalCL.data(), literalCodeCount ) );
+    error = m_literalHC.initializeFromLengths( VectorView<uint8_t>( m_literalCL.data(), this->codeCounts.literal ) );
 #endif
     if ( error != Error::NONE ) {
         if constexpr ( ENABLE_STATISTICS ) {
@@ -1461,6 +1468,108 @@ try
     return { lastDecodedData( nBytesRead ), error };
 } catch ( const EndOfFileReached& ) {
     return { {}, Error::END_OF_FILE };
+}
+
+
+template<bool ENABLE_STATISTICS>
+std::optional<double>
+Block<ENABLE_STATISTICS>::estimateCompressionRatio() const noexcept
+{
+    switch ( m_compressionType )
+    {
+    case CompressionType::FIXED_HUFFMAN:
+    case CompressionType::RESERVED:
+        return std::nullopt;
+    case CompressionType::UNCOMPRESSED:
+        return 1;
+    case CompressionType::DYNAMIC_HUFFMAN:
+        break;
+    }
+
+    const auto& codeLengths = m_literalCL;
+    if ( ( this->codeCounts.literal == 0 ) || ( this->codeCounts.literal > codeLengths.size() ) ) {
+        return std::nullopt;
+    }
+
+    /* Average decoded length for a length symbol (codes 257..285), assuming the extra bits are uniform.
+     * @see getLength */
+    const auto averageLength =
+        [] ( const uint16_t code ) noexcept -> double
+        {
+            if ( code <= 264 ) {
+                return static_cast<double>( code - 257U + 3U );
+            }
+            if ( code >= 285 ) {
+                return 258.0;
+            }
+            const auto index = static_cast<uint16_t>( code - 261U );
+            const auto extraBits = static_cast<uint16_t>( index / 4U );
+            return static_cast<double>( lengthLUT[index] )
+               + ( static_cast<double>( ( 1U << extraBits ) - 1U ) / 2.0 );
+        };
+
+    const auto lengthExtraBits =
+        [] ( const uint16_t code ) noexcept ->uint16_t {
+            return ( code <= 264 || code >= 285 ) ? 0 : static_cast<uint16_t>( ( code - 261U ) / 4U );
+        };
+
+    const auto distanceExtraBits =
+        [] ( const uint16_t code ) noexcept ->uint16_t {
+            return code <= 3 ? 0 : static_cast<uint16_t>( ( code - 2U ) / 2U );
+        };
+
+    double weightSum{ 0 };
+    double matchWeight{ 0 };
+    double decodedBytesPerToken{ 0 };
+    double encodedBitsPerToken{ 0 };
+
+    for ( uint32_t symbol = 0; symbol < this->codeCounts.literal; ++symbol ) {
+        const auto codeLength = codeLengths[symbol];
+        if ( codeLength == 0 ) {
+            continue;
+        }
+        const auto weight = 1.0 / static_cast<double>( 1U << codeLength );
+        weightSum += weight;
+        encodedBitsPerToken += weight * codeLength;
+
+        if ( symbol < 256U ) {
+            decodedBytesPerToken += weight;  /* one byte per literal */
+        } else if ( symbol == END_OF_BLOCK_SYMBOL ) {
+            /* Consumes bits but produces no output. */
+        } else if ( symbol <= 285U ) {
+            matchWeight += weight;
+            decodedBytesPerToken += weight * averageLength( static_cast<uint16_t>( symbol ) );
+            encodedBitsPerToken += weight * lengthExtraBits( static_cast<uint16_t>( symbol ) );
+        }
+    }
+
+    if ( ( weightSum <= 0 ) || ( matchWeight <= 0 ) || ( this->codeCounts.distance == 0 ) ) {
+        return std::nullopt;
+    }
+
+    /* Distance symbols only occur once per match. Their code length and extra bits add to the match cost. */
+    double distanceWeightSum{ 0 };
+    double distanceBits{ 0 };
+    const auto distanceCodesAvailable =
+        std::min<uint32_t>( this->codeCounts.distance,
+                            static_cast<uint32_t>( codeLengths.size() - this->codeCounts.literal ) );
+    for ( uint32_t distanceCode = 0; distanceCode < distanceCodesAvailable; ++distanceCode ) {
+        const auto codeLength = codeLengths[this->codeCounts.literal + distanceCode];
+        if ( codeLength == 0 ) {
+            continue;
+        }
+        const auto weight = 1.0 / static_cast<double>( 1U << codeLength );
+        distanceWeightSum += weight;
+        distanceBits += weight * ( codeLength + distanceExtraBits( static_cast<uint16_t>( distanceCode ) ) );
+    }
+    if ( distanceWeightSum > 0 ) {
+        encodedBitsPerToken += matchWeight * ( distanceBits / distanceWeightSum );
+    }
+
+    if ( ( encodedBitsPerToken <= 0 ) || ( decodedBytesPerToken <= 0 ) ) {
+        return std::nullopt;
+    }
+    return decodedBytesPerToken / ( encodedBitsPerToken / 8.0 );
 }
 
 
