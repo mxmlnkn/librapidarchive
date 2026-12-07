@@ -31,9 +31,6 @@ public:
 
     ~RpmallocInit()
     {
-    #ifdef LIBRAPIDARCHIVE_RPMALLOC_STATISTICS
-        rpmalloc_dump_statistics( stderr );
-    #endif
         rpmalloc_finalize();
     }
 };
@@ -57,9 +54,6 @@ public:
 
     ~RpmallocThreadInit()
     {
-    #ifdef LIBRAPIDARCHIVE_RPMALLOC_STATISTICS
-        rpmalloc_dump_statistics( stderr );
-    #endif
         /* Collecting first releases blocks other threads freed into this thread's heaps. Finalizing alone
          * only queues the heap, and a queued heap that is never adopted keeps its free pages committed. */
         rpmalloc_thread_collect();

@@ -22,6 +22,7 @@
 
 #include <core/AffinityHelpers.hpp>
 #include <core/common.hpp>
+#include <core/Memory.hpp>
 #include <core/FileRanges.hpp>
 #include <core/FileUtils.hpp>
 #include <core/Statistics.hpp>
@@ -234,6 +235,10 @@ decompressParallel( RapidgzipArguments& args,
 
     if ( args.verbose && !hadImportedIndex && args.indexSaveFile ) {
         printIndexAnalytics( reader );
+    }
+
+    if ( args.verbose ) {
+        printMemoryStatistics( std::cerr );
     }
 
     return DecompressErrorCode::SUCCESS;
