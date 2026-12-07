@@ -479,6 +479,12 @@ public:
         std::vector<Subchunk> subchunks;
         startNewSubchunk( subchunks, result.encodedOffsetInBits );
 
+        /* Time spent in the custom/marker decoder only. The ISA-L continuation after the window becomes
+         * known is attributed to @ref ChunkData::Statistics::decodeDurationIsal instead of being lumped into
+         * the "custom inflate" statistic, which otherwise makes it impossible to see how much was actually
+         * decoded with markers. */
+        const auto tCustomStart = now();
+
     #ifdef LIBRAPIDARCHIVE_WITH_ISAL
         /** @todo ZlibInflateWrapper is missing the API methods setStoppingPoints, stoppedAt, isFinalBlock, and
          *        and compressionType. If we had that, we could improve performance for -P 1 without ISA-L, by
@@ -491,10 +497,19 @@ public:
          * resolved. AUTOMATIC and ISAL switch to ISA-L as soon as that is safe. */
         const auto backend = chunkDataConfiguration.inflateBackend;
         const auto isalAllowed = ( backend == InflateBackend::AUTOMATIC ) || ( backend == InflateBackend::ISAL );
+
+        const auto handOffToIsal = [&] ( const WindowView& window ) -> ChunkData
+        {
+            const auto customDuration = duration( tCustomStart );
+            auto decoded = finishDecodeChunkWithInexactOffset<IsalInflateWrapper>(
+                bitReader, untilOffset, window, maxDecompressedChunkSize,
+                std::move( result ), std::move( subchunks ), getWindow );
+            decoded.statistics.decodeDuration = customDuration;
+            return decoded;
+        };
+
         if ( initialWindow && isalAllowed ) {
-            return finishDecodeChunkWithInexactOffset<IsalInflateWrapper>(
-                bitReader, untilOffset, *initialWindow, maxDecompressedChunkSize,
-                std::move( result ), std::move( subchunks ) );
+            return handOffToIsal( *initialWindow );
         }
     #endif
 
@@ -555,9 +570,7 @@ public:
 
             #ifdef LIBRAPIDARCHIVE_WITH_ISAL
                 if ( isalAllowed ) {
-                    return finishDecodeChunkWithInexactOffset<IsalInflateWrapper>(
-                        bitReader, untilOffset, /* initialWindow */ {}, maxDecompressedChunkSize, std::move( result ),
-                        std::move( subchunks ), getWindow );
+                    return handOffToIsal( WindowView{} );
                 }
             #endif
 
@@ -597,9 +610,7 @@ public:
                 }
 
                 if ( lastWindow ) {
-                    return finishDecodeChunkWithInexactOffset<IsalInflateWrapper>(
-                        bitReader, untilOffset, std::move( *lastWindow ), maxDecompressedChunkSize,
-                        std::move( result ), std::move( subchunks ), getWindow );
+                    return handOffToIsal( *lastWindow );
                 }
             }
         #endif
@@ -734,6 +745,7 @@ public:
         }
 
         finalizeChunk( result, std::move( subchunks ), *bitReader, nextBlockOffset );
+        result.statistics.decodeDuration = duration( tCustomStart );
         return result;
     }
 
@@ -965,7 +977,6 @@ public:
                 const auto tBlockFinderStop = now();
                 if ( auto result = tryToDecode( offsetToTest ); result ) {
                     result->statistics.blockFinderDuration = duration( tBlockFinderStart, tBlockFinderStop );
-                    result->statistics.decodeDuration = duration( tBlockFinderStop );
                     result->statistics.falsePositiveCount = falsePositiveCount;
                     return *std::move( result );
                 }
