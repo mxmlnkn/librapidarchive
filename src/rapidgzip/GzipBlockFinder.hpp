@@ -44,28 +44,17 @@ public:
         m_file( std::move( fileReader ) ),
         m_fileSizeInBits( optional::transform( m_file ? m_file->size() : std::nullopt,
                                                [] ( auto size ) { return size * BYTE_SIZE; } ) ),
-        m_spacingInBits( spacing * BYTE_SIZE )
+        /* The spacing is in the compressed stream, so it is hard to gauge the minimum size that makes sense.
+         * Furthermore, this is also used for bzip2. But even the compressed block size has a minimum size for
+         * magic bits, so anything smaller than 4 (for deflate Fixed Huffman blocks), or 48 bzip2 magic bits
+         * makes no sense at all. For this helper, it is only important to have a non-zero positive spacing. */
+        m_spacingInBits( std::max( uint64_t( 1_Ki ), spacing ) * BYTE_SIZE )
     {
-        if ( m_spacingInBits < 32_Ki ) {
-            /* Well, actually, it could make sense because this is about the spacing in the compressed data but
-             * then even more! A spacing of 32 KiB in uncompressed data can lead to index sizes up to the
-             * decompressed file. A spacing of 32 KiB in the compressed data can only lead to an index equal that
-             * of the compressed file, so it behaves much more reasonable! */
-            throw std::invalid_argument( "A spacing smaller than the window size makes no sense!" );
-        }
-
-        Error gzipHeaderError = Error::NONE;
-        const auto detectedFormat = determineFileTypeAndOffset( m_file, &gzipHeaderError );
-        if ( !detectedFormat ) {
-            throw std::invalid_argument( formatFileTypeDetectionError( gzipHeaderError ) );
-        }
-
-        m_fileType = detectedFormat->first;
-        if ( m_fileType == FileType::BGZF ) {
+        if ( fileType() == FileType::BGZF ) {
             m_bgzfBlockFinder = std::make_unique<blockfinder::Bgzf>( m_file->clone() );
         }
 
-        m_blockOffsets.push_back( detectedFormat->second );
+        m_blockOffsets.push_back( /* header end is the first block offset */ m_detectedFileTypeAndHeaderEnd.second );
     }
 
     /**
@@ -95,7 +84,7 @@ public:
     [[nodiscard]] FileType
     fileType() const noexcept
     {
-        return m_fileType;
+        return m_detectedFileTypeAndHeaderEnd.first;
     }
 
     /**
@@ -123,7 +112,7 @@ public:
     {
         const std::scoped_lock lock( m_mutex );
 
-        if ( m_fileType == FileType::BGZF ) {
+        if ( fileType() == FileType::BGZF ) {
             return getBgzfBlock( blockIndex );
         }
 
@@ -297,7 +286,7 @@ private:
 
     const UniqueFileReader m_file;
     std::optional<uint64_t> m_fileSizeInBits;
-    bool m_finalized{ false };
+    std::atomic<bool> m_finalized{ false };
     const uint64_t m_spacingInBits;
 
     /**
@@ -307,7 +296,16 @@ private:
     std::deque<uint64_t> m_blockOffsets;
 
     /** Only used for Bgzf files in which case it will gather offsets in chunks of this. */
-    FileType m_fileType{ FileType::NONE };
+    const std::pair<FileType, /* offset */ size_t> m_detectedFileTypeAndHeaderEnd =
+        [] ( const auto& file )
+        {
+            auto gzipHeaderError = Error::NONE;
+            const auto detectedFormat = determineFileTypeAndOffset( file, &gzipHeaderError );
+            if ( !detectedFormat ) {
+                throw std::invalid_argument( formatFileTypeDetectionError( gzipHeaderError ) );
+            }
+            return *detectedFormat;
+        } ( m_file );
     std::unique_ptr<blockfinder::Bgzf> m_bgzfBlockFinder;
     const size_t m_batchFetchCount = std::max<size_t>( 16, 3ULL * std::thread::hardware_concurrency() );
 };
