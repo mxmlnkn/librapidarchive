@@ -138,12 +138,8 @@ public:
         const auto partitionIndex = firstPartitionIndex() + blockIndexOutside;
         const auto blockOffset = partitionIndex * m_spacingInBits;
 
-        if ( !m_fileSizeInBits ) {
-            if ( const auto fileSize = m_file->size() ) {
-                m_fileSizeInBits = *fileSize * CHAR_BIT;
-            }
-        }
-        if ( !m_fileSizeInBits || ( blockOffset < *m_fileSizeInBits ) ) {
+        const auto size = fileSize();
+        if ( !size || ( blockOffset < *size ) ) {
             return { blockOffset, GetReturnCode::SUCCESS };
         }
 
@@ -152,7 +148,7 @@ public:
          *  - the BlockFetcher waiting until this index becomes "available"
          *  - the previous index offset not being used because there is no untilOffset for it */
         if ( partitionIndex > 0 ) {
-            return { *m_fileSizeInBits, GetReturnCode::FAILURE };
+            return { size, GetReturnCode::FAILURE };
         }
 
         /* This shouldn't happen. */
