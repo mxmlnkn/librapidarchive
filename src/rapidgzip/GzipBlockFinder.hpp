@@ -204,17 +204,11 @@ public:
         m_finalized = true;
     }
 
-    [[nodiscard]] size_t
+    [[nodiscard]] uint64_t
     partitionOffsetContainingOffset( uint64_t blockOffset ) const
     {
         /* Round down to m_spacingInBits grid. */
         return ( blockOffset / m_spacingInBits ) * m_spacingInBits;
-    }
-
-    [[nodiscard]] constexpr size_t
-    spacingInBits() const noexcept
-    {
-        return m_spacingInBits;
     }
 
 private:
@@ -292,8 +286,8 @@ private:
      * @return the "index" corresponding to the first "guessed" block offset given by the formula i * m_spacingInBits
      *         for i in N_0 with the requirement that it must be larger (not equal) than the last confirmed offset.
      */
-    [[nodiscard]] size_t
-    firstPartitionIndex() const
+    [[nodiscard]] uint64_t
+    firstPartitionIndex() const noexcept
     {
         /* Consider a spacing of 2. The guesses would return offsets at 0, 2, 4, 6, ...
          * If the last confirmed offset was 0 or 1 , then the next partition offset would be 2, i.e.,
