@@ -3,12 +3,16 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iostream>
 #include <iterator>
 #include <limits>
 #include <optional>
 #include <vector>
 
+#include <core/BlockMap.hpp>
 #include <core/common.hpp>
+
+#include "gzip/gzip.hpp"
 
 
 namespace rapidgzip
@@ -39,9 +43,18 @@ class AdaptiveChunkSchedule
 {
 public:
     explicit
-    AdaptiveChunkSchedule( uint64_t initialSpacingInBits ) :
-        m_currentSpacingInBits( std::max( uint64_t( 1 ), initialSpacingInBits ) )
+    AdaptiveChunkSchedule( uint64_t initialSpacingInBits,
+                           FileType fileType = FileType::NONE ) :
+        m_defaultSpacingInBits( std::max( uint64_t( 1 ), initialSpacingInBits ) ),
+        m_fileType( fileType )
     {}
+
+    /** The spacing used for newly generated guesses. */
+    [[nodiscard]] uint64_t
+    currentSpacingInBits() const noexcept
+    {
+        return m_currentSpacingInBits;
+    }
 
     /**
      * Change the spacing used for guesses that have not been generated yet. Already emitted guesses and
@@ -53,6 +66,93 @@ public:
         if ( spacingInBits != 0 ) {
             m_currentSpacingInBits = spacingInBits;
         }
+    }
+
+    /**
+     * Consume the confirmed block offsets and choose a spacing for future guesses from the recent
+     * compression ratio.
+     *
+     * The ratio is computed backwards over the last @p maxDecodedChunkSize decoded bytes, starting with
+     * the last block, whose size is stored separately because it has no successor offset yet.
+     *
+     * @param blockMap Reference to the block map with the confirmed offsets.
+     * @param maxDecodedChunkSize The hard decoded-size limit. std::numeric_limits<uint64_t>::max() disables
+     *        adaptation.
+     * @param verbose Print the chosen spacing and ratio when the spacing changes.
+     * @return Whether the spacing changed.
+     */
+    [[nodiscard]] bool
+    update( const BlockMap& blockMap,
+            uint64_t        maxDecodedChunkSize,
+            bool            verbose = false )
+    {
+        /* Without a decoded-size limit, there is no reason to adapt the chunk size. */
+        if ( maxDecodedChunkSize == std::numeric_limits<uint64_t>::max() ) {
+            return false;
+        }
+
+        /* Measure the compression ratio over the most recent maxDecodedChunkSize decoded bytes. */
+        const auto ratio =
+            [&] ()
+            {
+                auto view = blockMap.blockToDataOffsets();
+                const auto& offsets = view.offsets;
+                if ( offsets.empty() ) {
+                    return 0.0;
+                }
+
+                const auto decodedEnd = offsets.back().second + view.lastBlockDecodedSizeInBytes;
+
+                /* Bisect for the block maxDecodedChunkSize back from the last offset. */
+                const auto upper = std::upper_bound(
+                    offsets.begin(), offsets.end(), saturatingSubtraction( decodedEnd, maxDecodedChunkSize ),
+                    [] ( uint64_t offset, const auto& block ) { return offset < block.second; } );
+                const auto first = ( upper == offsets.begin() ) ? upper : std::prev( upper );
+
+                /* Start offsets are cumulative, so the range size is the end minus the start. */
+                return static_cast<double>( decodedEnd - first->second ) * BYTE_SIZE
+                       / static_cast<double>( offsets.back().first + view.lastBlockEncodedSizeInBits - first->first );
+            }();
+
+        if ( !( ratio > 0 ) ) {
+            return false;
+        }
+
+        /* Convert the ratio into the largest spacing that still keeps a future chunk below the limit. */
+        const auto defaultSpacingBytes = m_defaultSpacingInBits / BYTE_SIZE;
+        const auto targetDecodedBytes =
+            static_cast<double>( maxDecodedChunkSize )
+            * ( ( ratio * static_cast<double>( defaultSpacingBytes ) >= static_cast<double>( maxDecodedChunkSize ) )
+                ? 0.5 : 3.0 / 4.0 );
+
+        /* Very small chunks have too much per-chunk overhead. The encoded chunk size, not the decoded
+         * one, determines the block finder and prefetch overhead. BZIP2 finds blocks much faster, so it
+         * can profit from a smaller floor. */
+        const auto minimumSpacingBytes =
+            std::min( defaultSpacingBytes, m_fileType == FileType::BZIP2 ? 32_Ki : 256_Ki );
+        auto targetSpacingBytes = defaultSpacingBytes;
+        for ( const auto idealSpacingBytes = targetDecodedBytes / ratio;
+              ( static_cast<double>( targetSpacingBytes ) > idealSpacingBytes )
+              && ( targetSpacingBytes / 2 >= minimumSpacingBytes );
+              targetSpacingBytes /= 2 )
+        {}
+
+        /* The spacing may grow again when the recent ratio drops, which keeps the chunk size responsive
+         * instead of ratcheting down forever after a single high-ratio window. */
+        const auto targetSpacingInBits = targetSpacingBytes * BYTE_SIZE;
+        if ( targetSpacingInBits == m_currentSpacingInBits ) {
+            return false;
+        }
+
+        if ( verbose ) {
+            std::cerr << "[AdaptiveChunkSchedule] " << m_defaultSpacingInBits / BYTE_SIZE / 1024
+                      << " KiB default -> " << targetSpacingInBits / BYTE_SIZE / 1024
+                      << " KiB compressed (decoded target " << targetDecodedBytes / 1024
+                      << " KiB, ratio " << ratio << ")\n";
+        }
+
+        m_currentSpacingInBits = targetSpacingInBits;
+        return true;
     }
 
     /**
@@ -145,7 +245,9 @@ private:
     }
 
 private:
-    uint64_t m_currentSpacingInBits{ 1 };
+    const uint64_t m_defaultSpacingInBits{ 1 };
+    uint64_t m_currentSpacingInBits{ m_defaultSpacingInBits };
+    const FileType m_fileType{ FileType::NONE };
     std::vector<uint64_t> m_emittedGuesses;
 };
 }  // namespace rapidgzip

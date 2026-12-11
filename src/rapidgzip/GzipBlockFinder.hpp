@@ -49,8 +49,7 @@ public:
          * Furthermore, this is also used for bzip2. But even the compressed block size has a minimum size for
          * magic bits, so anything smaller than 4 (for deflate Fixed Huffman blocks), or 48 bzip2 magic bits
          * makes no sense at all. For this helper, it is only important to have a non-zero positive spacing. */
-        m_spacingInBits( std::max( uint64_t( 1_Ki ), spacing ) * BYTE_SIZE ),
-        m_chunkSchedule( m_spacingInBits )
+        m_spacingInBits( std::max( uint64_t( 1_Ki ), spacing ) * BYTE_SIZE )
     {
         if ( fileType() == FileType::BGZF ) {
             m_bgzfBlockFinder = std::make_unique<blockfinder::Bgzf>( m_file->clone() );
@@ -87,6 +86,20 @@ public:
     fileType() const noexcept
     {
         return m_detectedFileTypeAndHeaderEnd.first;
+    }
+
+    /**
+     * Feed the confirmed block offsets to the adaptive schedule.
+     * @param verbose Print the new spacing and ratio when the spacing changes.
+     * @return Whether the spacing changed.
+     */
+    [[nodiscard]] bool
+    updateChunkSchedule( const BlockMap& blockMap,
+                         uint64_t        maxDecodedChunkSize,
+                         bool            verbose = false )
+    {
+        const std::scoped_lock lock( m_mutex );
+        return m_chunkSchedule.update( blockMap, maxDecodedChunkSize, verbose );
     }
 
     /**
@@ -277,15 +290,7 @@ private:
     std::atomic<bool> m_finalized{ false };
     const uint64_t m_spacingInBits;
 
-    AdaptiveChunkSchedule m_chunkSchedule;
-
-    /**
-     * These should only contain confirmed block offsets in order. Use a deque to avoid having to move all
-     * subsequent elements when inserting into the sorted container.
-     */
-    std::deque<uint64_t> m_blockOffsets;
-
-    /** Only used for Bgzf files in which case it will gather offsets in chunks of this. */
+    /** Detected early because the adaptive schedule needs the file type during construction. */
     const std::pair<FileType, /* offset */ size_t> m_detectedFileTypeAndHeaderEnd =
         [] ( const auto& file )
         {
@@ -296,6 +301,16 @@ private:
             }
             return *detectedFormat;
         } ( m_file );
+
+    AdaptiveChunkSchedule m_chunkSchedule{ m_spacingInBits, m_detectedFileTypeAndHeaderEnd.first };
+
+    /**
+     * These should only contain confirmed block offsets in order. Use a deque to avoid having to move all
+     * subsequent elements when inserting into the sorted container.
+     */
+    std::deque<uint64_t> m_blockOffsets;
+
+    /** Only used for Bgzf files in which case it will gather offsets in chunks of this. */
     std::unique_ptr<blockfinder::Bgzf> m_bgzfBlockFinder;
     const size_t m_batchFetchCount = std::max<size_t>( 16, 3ULL * std::thread::hardware_concurrency() );
 };

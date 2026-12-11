@@ -177,6 +177,7 @@ public:
         size_t prefetchCount{ 0 };
         size_t prefetchDirectHits{ 0 };
         size_t waitOnBlockFinderCount{ 0 };
+        uint64_t chunkScheduleUpdateCount{ 0 };
 
         std::optional<std::decay_t<decltype( now() )> > decodeBlockStartTime;
         std::optional<std::decay_t<decltype( now() )> > decodeBlockEndTime;
@@ -739,8 +740,10 @@ private:
         return blockData;
     }
 
-private:
+protected:
     mutable Statistics m_statistics;
+
+private:
     std::atomic<bool> m_statisticsEnabled{ false };
     mutable std::mutex m_analyticsMutex;
 
