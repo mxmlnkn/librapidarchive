@@ -201,6 +201,8 @@ public:
             out << "    Replace markers with < 32 KiB window     : " << m_statistics.applyShortWindowCount << "\n";
             out << "    Chunks publishing windows asynchronously : " << m_statistics.directWindowPublishCount << "\n";
             out << "    Windows decompressed on main thread      : " << m_statistics.decompressedWindowCount << "\n";
+            out << "    Adaptive chunk schedule updates          : "
+                << BaseType::m_statistics.chunkScheduleUpdateCount << "\n";
             out << "    BGZF file                                : " << m_isBgzfFile << "\n";
 
             std::cerr << std::move( out ).str();
@@ -399,6 +401,22 @@ private:
         appendSubchunksToIndexes( chunkData, chunkData->subchunks(), *lastWindow );
 
         m_statistics.merge( *chunkData );
+
+        /* Adaptive spacing only applies to speculative block offsets. BGZF offsets are exact, so changing the
+         * spacing cannot help there. It works with and without index retention because changing the spacing
+         * only affects offsets that have not been generated yet. */
+        if ( !m_isBgzfFile ) {
+            const auto maxDecompressedChunkSize = [&] () {
+                const std::scoped_lock lock{ m_chunkConfigurationMutex };
+                return m_chunkConfiguration.maxDecompressedChunkSize;
+            }();
+
+            if ( m_blockFinder->updateChunkSchedule( *m_blockMap, maxDecompressedChunkSize,
+                                                     BaseType::statisticsEnabled() ) )
+            {
+                BaseType::m_statistics.chunkScheduleUpdateCount++;
+            }
+        }
 
         return chunkData;
     }

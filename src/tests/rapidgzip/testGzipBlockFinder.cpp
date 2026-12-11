@@ -308,6 +308,65 @@ testAdaptiveChunkSchedule()
 }
 
 
+void
+testAdaptiveChunkScheduleUpdate()
+{
+    using rapidgzip::BlockMap;
+
+    const auto spacing = 512_Ki * BYTE_SIZE;
+    const auto spacingInBits = spacing;
+
+    /* The just-confirmed block is already included via its stored size. */
+    {
+        BlockMap blockMap;
+        AdaptiveChunkSchedule schedule( spacingInBits );
+
+        blockMap.push( 0, 1000, 2000 );
+
+        REQUIRE( schedule.update( blockMap, 8_Mi ) );
+        REQUIRE_EQUAL( schedule.currentSpacingInBits(), 256_Ki * BYTE_SIZE );
+    }
+
+    /* A low-ratio window does not grow the spacing back after a stop. */
+    {
+        BlockMap blockMap;
+        AdaptiveChunkSchedule schedule( spacingInBits );
+
+        blockMap.push( 0, 1000, 10000 );
+        REQUIRE( schedule.update( blockMap, 100 ) );
+        REQUIRE_EQUAL( schedule.currentSpacingInBits(), 256_Ki * BYTE_SIZE );
+
+        blockMap.push( 1000, 1000, 200 );
+        REQUIRE( !schedule.update( blockMap, 100 ) );
+        REQUIRE_EQUAL( schedule.currentSpacingInBits(), 256_Ki * BYTE_SIZE );
+    }
+
+    /* The window excludes the older high-ratio block: ratio 16 instead of ~27 halves 4 MiB twice. */
+    {
+        BlockMap blockMap;
+        AdaptiveChunkSchedule schedule( 4_Mi * BYTE_SIZE );
+
+        blockMap.push( 0, 5_Mi, 50_Mi );    /* old high-ratio block */
+        blockMap.push( 5_Mi, 8_Mi, 16_Mi );
+        blockMap.push( 13_Mi, 8_Mi, 16_Mi );
+        blockMap.push( 21_Mi, 8_Mi, 16_Mi );
+
+        REQUIRE( schedule.update( blockMap, 48_Mi ) );
+        REQUIRE_EQUAL( schedule.currentSpacingInBits(), 1_Mi * BYTE_SIZE );
+    }
+
+    /* Without a decoded-size limit there is nothing to optimize. */
+    {
+        BlockMap blockMap;
+        AdaptiveChunkSchedule schedule( spacingInBits );
+        blockMap.push( 0, 1000, 2000 );
+        blockMap.push( 1000, 1000, 2000 );
+        REQUIRE( !schedule.update( blockMap, std::numeric_limits<uint64_t>::max() ) );
+        REQUIRE_EQUAL( schedule.currentSpacingInBits(), spacingInBits );
+    }
+}
+
+
 int
 main( int    argc,
       char** argv )
@@ -357,6 +416,7 @@ main( int    argc,
     testPigzStringViewShortBoundary();
     testFixedSpacingGuessSchedule();
     testAdaptiveChunkSchedule();
+    testAdaptiveChunkScheduleUpdate();
     testBgzfBlockFinderWithUnknownFileSize( testsFolder / "base64-32KiB.bgz" );
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";
