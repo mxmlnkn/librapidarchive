@@ -49,8 +49,7 @@ public:
          * Furthermore, this is also used for bzip2. But even the compressed block size has a minimum size for
          * magic bits, so anything smaller than 4 (for deflate Fixed Huffman blocks), or 48 bzip2 magic bits
          * makes no sense at all. For this helper, it is only important to have a non-zero positive spacing. */
-        m_spacingInBits( std::max( uint64_t( 1_Ki ), spacing ) * BYTE_SIZE ),
-        m_guessSchedule( m_spacingInBits )
+        m_spacingInBits( std::max( uint64_t( 1_Ki ), spacing ) * BYTE_SIZE )
     {
         if ( fileType() == FileType::BGZF ) {
             m_bgzfBlockFinder = std::make_unique<blockfinder::Bgzf>( m_file->clone() );
@@ -126,7 +125,8 @@ public:
             return { std::nullopt, GetReturnCode::FAILURE };
         }
         const auto size = fileSize();
-        const auto blockOffset = m_guessSchedule.get( blockIndex - m_blockOffsets.size(), m_blockOffsets.back(), size );
+        const auto blockOffset = m_guessSchedule.get( blockIndex - m_blockOffsets.size(), m_blockOffsets.back(),
+                                                      size, m_spacingInBits );
         if ( !blockOffset ) {
             /* Return the file size as offset for all indexes past the file.
              * This avoids:
@@ -156,7 +156,8 @@ public:
                                      + std::to_string( encodedBlockOffsetInBits ) + "!" );
         }
 
-        if ( const auto blockIndex = m_guessSchedule.find( encodedBlockOffsetInBits, m_blockOffsets.back() );
+        if ( const auto blockIndex = m_guessSchedule.find( encodedBlockOffsetInBits, m_blockOffsets.back(),
+                                                           m_spacingInBits );
              blockIndex && ( blockIndex > std::numeric_limits<size_t>::max() - m_blockOffsets.size() ) )
         {
             return *blockIndex + m_blockOffsets.size();
@@ -181,7 +182,7 @@ public:
     [[nodiscard]] uint64_t
     partitionOffsetContainingOffset( uint64_t blockOffset ) const
     {
-        return m_guessSchedule.partitionContaining( blockOffset );
+        return m_guessSchedule.partitionContaining( blockOffset, m_spacingInBits );
     }
 
 private:

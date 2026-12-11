@@ -229,19 +229,20 @@ testUncompressedBlockFinder( const std::filesystem::path&                   path
 void
 testFixedSpacingGuessSchedule()
 {
-    rapidgzip::PartitionGuessSchedule schedule( /* spacing */ 512_Ki * BYTE_SIZE );
+    rapidgzip::PartitionGuessSchedule schedule;
+    const auto spacing = 512_Ki * BYTE_SIZE;
 
-    REQUIRE( schedule.get( 0, 0, std::nullopt ) == std::optional<uint64_t>( 512_Ki * BYTE_SIZE ) );
-    REQUIRE( schedule.get( 1, 0, std::nullopt ) == std::optional<uint64_t>( 1024_Ki * BYTE_SIZE ) );
-    REQUIRE( schedule.get( 0, 300_Ki * BYTE_SIZE, std::nullopt )
+    REQUIRE( schedule.get( 0, 0, std::nullopt, spacing ) == std::optional<uint64_t>( 512_Ki * BYTE_SIZE ) );
+    REQUIRE( schedule.get( 1, 0, std::nullopt, spacing ) == std::optional<uint64_t>( 1024_Ki * BYTE_SIZE ) );
+    REQUIRE( schedule.get( 0, 300_Ki * BYTE_SIZE, std::nullopt, spacing )
              == std::optional<uint64_t>( 512_Ki * BYTE_SIZE ) );
 
-    REQUIRE( schedule.find( 512_Ki * BYTE_SIZE, 0 ) == std::optional<size_t>( 0U ) );
-    REQUIRE( !schedule.find( 300_Ki * BYTE_SIZE, 0 ).has_value() );
-    REQUIRE( !schedule.find( 0, 0 ).has_value() );
+    REQUIRE( schedule.find( 512_Ki * BYTE_SIZE, 0, spacing ) == std::optional<size_t>( 0U ) );
+    REQUIRE( !schedule.find( 300_Ki * BYTE_SIZE, 0, spacing ).has_value() );
+    REQUIRE( !schedule.find( 0, 0, spacing ).has_value() );
 
-    REQUIRE_EQUAL( schedule.partitionContaining( 600_Ki * BYTE_SIZE ), 512_Ki * BYTE_SIZE );
-    REQUIRE( !schedule.get( 0, 0, 512_Ki * BYTE_SIZE ).has_value() );
+    REQUIRE_EQUAL( schedule.partitionContaining( 600_Ki * BYTE_SIZE, spacing ), 512_Ki * BYTE_SIZE );
+    REQUIRE( !schedule.get( 0, 0, 512_Ki * BYTE_SIZE, spacing ).has_value() );
 }
 
 
