@@ -17,7 +17,7 @@
 #include "blockfinder/Bgzf.hpp"
 #include "gzip/deflate.hpp"
 #include "gzip/format.hpp"
-#include "PartitionGuessSchedule.hpp"
+#include "AdaptiveChunkSchedule.hpp"
 
 
 namespace rapidgzip
@@ -49,7 +49,8 @@ public:
          * Furthermore, this is also used for bzip2. But even the compressed block size has a minimum size for
          * magic bits, so anything smaller than 4 (for deflate Fixed Huffman blocks), or 48 bzip2 magic bits
          * makes no sense at all. For this helper, it is only important to have a non-zero positive spacing. */
-        m_spacingInBits( std::max( uint64_t( 1_Ki ), spacing ) * BYTE_SIZE )
+        m_spacingInBits( std::max( uint64_t( 1_Ki ), spacing ) * BYTE_SIZE ),
+        m_chunkSchedule( m_spacingInBits )
     {
         if ( fileType() == FileType::BGZF ) {
             m_bgzfBlockFinder = std::make_unique<blockfinder::Bgzf>( m_file->clone() );
@@ -125,14 +126,19 @@ public:
             return { std::nullopt, GetReturnCode::FAILURE };
         }
         const auto size = fileSize();
-        const auto blockOffset = m_guessSchedule.get( blockIndex - m_blockOffsets.size(), m_blockOffsets.back(),
-                                                      size, m_spacingInBits );
+        if ( m_finalized ) {
+            return { size, GetReturnCode::FAILURE };
+        }
+        const auto blockOffset = m_chunkSchedule.get( blockIndex - m_blockOffsets.size(), m_blockOffsets.back(), size );
         if ( !blockOffset ) {
             /* Return the file size as offset for all indexes past the file.
              * This avoids:
              *  - the BlockFetcher waiting until this index becomes "available"
              *  - the previous index offset not being used because there is no untilOffset for it */
             return { size, GetReturnCode::FAILURE };
+        }
+        if ( size && ( *blockOffset >= *size ) ) {
+            return { *size, GetReturnCode::FAILURE };
         }
         return { blockOffset, GetReturnCode::SUCCESS };
     }
@@ -145,26 +151,32 @@ public:
     {
         const std::scoped_lock lock( m_mutex );
 
-        /* Find in sorted vector by bisection. */
-        const auto match = std::lower_bound( m_blockOffsets.begin(), m_blockOffsets.end(), encodedBlockOffsetInBits );
-        if ( ( match != m_blockOffsets.end() ) && ( *match == encodedBlockOffsetInBits ) ) {
-            return std::distance( m_blockOffsets.begin(), match );
-        }
-
         if ( m_blockOffsets.empty() ) {
             throw std::out_of_range( "No blocks were found for the requested offset "
                                      + std::to_string( encodedBlockOffsetInBits ) + "!" );
         }
 
-        if ( const auto blockIndex = m_guessSchedule.find( encodedBlockOffsetInBits, m_blockOffsets.back(),
-                                                           m_spacingInBits );
-             blockIndex && ( blockIndex > std::numeric_limits<size_t>::max() - m_blockOffsets.size() ) )
-        {
-            return *blockIndex + m_blockOffsets.size();
+        if ( encodedBlockOffsetInBits < m_blockOffsets.front() ) {
+            throw std::out_of_range( "No block with the specified offset "
+                                     + std::to_string( encodedBlockOffsetInBits ) + " exists!" );
         }
 
-        throw std::out_of_range( "No block with the specified offset " + std::to_string( encodedBlockOffsetInBits )
-                                 + " exists in the block finder map!" );
+        if ( encodedBlockOffsetInBits <= m_blockOffsets.back() ) {
+            /* Find the last confirmed block at or before the requested offset by bisection. */
+            const auto upper = std::upper_bound( m_blockOffsets.begin(), m_blockOffsets.end(),
+                                                 encodedBlockOffsetInBits );
+            return static_cast<size_t>( std::distance( m_blockOffsets.begin(), std::prev( upper ) ) );
+        }
+
+        /* Offset inside the range of a guessed chunk. */
+        if ( const auto relativeIndex = m_chunkSchedule.find( encodedBlockOffsetInBits, m_blockOffsets.back() );
+             relativeIndex.has_value() )
+        {
+            return m_blockOffsets.size() + *relativeIndex;
+        }
+
+        /* Between the last confirmed block and the first unconfirmed guess. */
+        return m_blockOffsets.size() - 1;
     }
 
     void
@@ -182,7 +194,8 @@ public:
     [[nodiscard]] uint64_t
     partitionOffsetContainingOffset( uint64_t blockOffset ) const
     {
-        return m_guessSchedule.partitionContaining( blockOffset, m_spacingInBits );
+        const std::scoped_lock lock( m_mutex );
+        return m_chunkSchedule.partitionContaining( blockOffset );
     }
 
 private:
@@ -264,7 +277,7 @@ private:
     std::atomic<bool> m_finalized{ false };
     const uint64_t m_spacingInBits;
 
-    PartitionGuessSchedule m_guessSchedule;
+    AdaptiveChunkSchedule m_chunkSchedule;
 
     /**
      * These should only contain confirmed block offsets in order. Use a deque to avoid having to move all

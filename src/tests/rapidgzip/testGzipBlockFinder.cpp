@@ -18,6 +18,7 @@
 #include <rapidgzip/blockfinder/DynamicHuffman.hpp>
 #include <rapidgzip/blockfinder/PigzStringView.hpp>
 #include <rapidgzip/blockfinder/Uncompressed.hpp>
+#include <rapidgzip/AdaptiveChunkSchedule.hpp>
 #include <rapidgzip/GzipBlockFinder.hpp>
 #include <rapidgzip/PartitionGuessSchedule.hpp>
 
@@ -43,6 +44,13 @@ testBgzfBlockFinderWithUnknownFileSize( const std::filesystem::path& path )
         REQUIRE( !offset );
         REQUIRE( returnCode == BlockFinderInterface::GetReturnCode::FAILURE );
     }
+
+    /* Offsets between confirmed blocks resolve to the containing block. */
+    blockFinder.setBlockOffsets( { 18U * CHAR_BIT, 1000U * CHAR_BIT } );
+    REQUIRE_EQUAL( blockFinder.find( 18U * CHAR_BIT ), 0U );
+    REQUIRE_EQUAL( blockFinder.find( 19U * CHAR_BIT ), 0U );
+    REQUIRE_EQUAL( blockFinder.find( 999U * CHAR_BIT ), 0U );
+    REQUIRE_EQUAL( blockFinder.find( 1000U * CHAR_BIT ), 1U );
 }
 }  // namespace
 
@@ -246,6 +254,60 @@ testFixedSpacingGuessSchedule()
 }
 
 
+void
+testAdaptiveChunkSchedule()
+{
+    using rapidgzip::AdaptiveChunkSchedule;
+
+    const auto spacing = 512_Ki * BYTE_SIZE;
+
+    /* With a fixed spacing this is a pure fixed-spacing grid. Confirmed offsets only determine which
+     * emitted guesses are still speculative. Emitted guesses stay as stable cache keys. */
+    {
+        AdaptiveChunkSchedule schedule( spacing );
+        REQUIRE( schedule.get( 0, 0, std::nullopt ) == std::optional<uint64_t>( spacing ) );
+        REQUIRE( schedule.get( 1, 0, std::nullopt ) == std::optional<uint64_t>( 2U * spacing ) );
+        REQUIRE( schedule.get( 2, 0, std::nullopt ) == std::optional<uint64_t>( 3U * spacing ) );
+
+        REQUIRE( schedule.get( 0, 600_Ki * BYTE_SIZE, std::nullopt )
+                 == std::optional<uint64_t>( 2U * spacing ) );
+        REQUIRE_EQUAL( schedule.partitionContaining( 600_Ki * BYTE_SIZE ), spacing );
+        REQUIRE( schedule.find( 3U * spacing, 600_Ki * BYTE_SIZE ) == std::optional<size_t>( 1U ) );
+        REQUIRE( schedule.find( 2U * spacing, 600_Ki * BYTE_SIZE ) == std::optional<size_t>( 0U ) );
+        REQUIRE( !schedule.find( 300_Ki * BYTE_SIZE, 0 ).has_value() );
+    }
+
+    /* Out of range guesses are not emitted. */
+    {
+        AdaptiveChunkSchedule schedule( spacing );
+        REQUIRE( !schedule.get( 0, 0, spacing ).has_value() );
+    }
+
+    /* Changing the spacing only affects guesses that have not been emitted yet. New guesses start from the
+     * last emitted guess. */
+    {
+        AdaptiveChunkSchedule schedule( spacing );
+        REQUIRE( schedule.get( 0, 0, std::nullopt ) == std::optional<uint64_t>( spacing ) );
+        REQUIRE( schedule.get( 1, 0, std::nullopt ) == std::optional<uint64_t>( 2U * spacing ) );
+
+        schedule.setSpacingInBits( 256_Ki * BYTE_SIZE );
+        REQUIRE( schedule.get( 2, 0, std::nullopt ) == std::optional<uint64_t>( 1280_Ki * BYTE_SIZE ) );
+        REQUIRE( schedule.get( 3, 0, std::nullopt ) == std::optional<uint64_t>( 3U * spacing ) );
+
+        REQUIRE_EQUAL( schedule.partitionContaining( 600_Ki * BYTE_SIZE ), spacing );
+        REQUIRE_EQUAL( schedule.partitionContaining( 1300_Ki * BYTE_SIZE ), ( 2U * 512_Ki + 256_Ki ) * BYTE_SIZE );
+    }
+
+    /* A guess that is confirmed exactly is not treated as unconfirmed. */
+    {
+        AdaptiveChunkSchedule schedule( spacing );
+        REQUIRE( schedule.get( 1, 0, std::nullopt ) == std::optional<uint64_t>( 2U * spacing ) );
+        REQUIRE( schedule.get( 0, 2U * spacing, std::nullopt )
+                 == std::optional<uint64_t>( 3U * spacing ) );
+    }
+}
+
+
 int
 main( int    argc,
       char** argv )
@@ -294,6 +356,7 @@ main( int    argc,
     testUncompressedBlockFinderAtStart();
     testPigzStringViewShortBoundary();
     testFixedSpacingGuessSchedule();
+    testAdaptiveChunkSchedule();
     testBgzfBlockFinderWithUnknownFileSize( testsFolder / "base64-32KiB.bgz" );
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";
