@@ -366,12 +366,16 @@ rapidgzipCLI( int                  argc,
       cxxopts::value<int>()->default_value( "-1" ) );
 
     options.add_options( "Advanced" )
-    ( "chunk-size", "The chunk size decoded by the parallel workers in KiB.",
+    ( "chunk-size",
+      "The chunk size decoded by the parallel workers in KiB. It is primarily the index chunk spacing, i.e., "
+      "the distance between guessed block offsets. For decompression without an index it also acts as the "
+      "maximum chunk spacing, which implies a maximum RSS. See --max-decompressed-chunk-size.",
       cxxopts::value<unsigned int>()->default_value( "4096" ) )
     ( "max-decompressed-chunk-size",
-      "Stop decoding a chunk preemptively when it decompresses to more than this many bytes. Defaults to 20 times "
-      "the chunk size. Sizes accept SI and binary suffixes, e.g. 64Mi.",
-      cxxopts::value<std::string>() )
+      "Stop decoding a chunk preemptively when it decompresses to more than this many bytes. It is clamped to "
+      "at least the chunk size. Accepts an absolute size with SI or binary suffixes (e.g. 200MiB) or a "
+      "relative multiplier '<N>x' (e.g. 20x) of the chunk size.",
+      cxxopts::value<std::string>()->default_value( "20x" ) )
     ( "vmsplice",
       std::string{ "Write decoded data to a stdout pipe with vmsplice to avoid a copy. This only affects pipe "
                    "output and forces the chunk pipeline when the sequential fast path would otherwise be used. " }
@@ -744,9 +748,14 @@ rapidgzipCLI( int                  argc,
         };
 
     args.chunkSize = parsedArgs["chunk-size"].as<unsigned int>() * 1_Ki;
-    if ( parsedArgs.count( "max-decompressed-chunk-size" ) > 0 ) {
-        args.maxDecompressedChunkSize = parseByteSize( parsedArgs["max-decompressed-chunk-size"].as<std::string>() );
-    }
+    const auto maxDecompressedChunkSize = parsedArgs["max-decompressed-chunk-size"].as<std::string>();
+    const auto isRelative = ( maxDecompressedChunkSize.size() > 1 )
+                            && ( ( maxDecompressedChunkSize.back() == 'x' )
+                                 || ( maxDecompressedChunkSize.back() == 'X' ) );
+    const auto multiplier = parseByteSize( maxDecompressedChunkSize.substr( 0, maxDecompressedChunkSize.size() - 1 ) );
+    args.maxDecompressedChunkSize = isRelative
+                                    ? saturatingMultiply( multiplier, args.chunkSize )
+                                    : parseByteSize( maxDecompressedChunkSize );
 
     const auto backendName = parsedArgs["inflate-backend"].as<std::string>();
     if ( backendName == "automatic" ) {
