@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -20,25 +21,24 @@ namespace rapidgzip
 class PartitionGuessSchedule
 {
 public:
-    explicit
-    PartitionGuessSchedule( uint64_t spacingInBits ) :
-        m_spacingInBits( std::max( uint64_t( 1 ), spacingInBits ) )
-    {}
-
     /**
      * @param relativeBlockIndex The requested block index. A value of 0 corresponds to the first guessed
-     +        schedule offset after @ref lastConfirmedOffsetInBits.
+     *        schedule offset after @ref lastConfirmedOffsetInBits.
      * @param lastConfirmedOffsetInBits The largest confirmed block offset.
      * @param fileSizeInBits If known, no guess at or beyond the file size is returned.
+     * @param spacingInBits The grid spacing. Values below 1 are treated as 1.
      * @return The guessed offset for the requested index, or nothing if it is out of range.
      */
     [[nodiscard]] std::optional<uint64_t>
     get( size_t                  relativeBlockIndex,
          uint64_t                lastConfirmedOffsetInBits,
-         std::optional<uint64_t> fileSizeInBits ) const
+         std::optional<uint64_t> fileSizeInBits,
+         uint64_t                spacingInBits ) const
     {
+        const auto spacing = std::max( uint64_t( 1 ), spacingInBits );
+
         /* We have to convert the @ref blockIndex accounting for the confirmedCount. */
-        const auto first = firstPartitionIndex( lastConfirmedOffsetInBits );
+        const auto first = firstPartitionIndex( lastConfirmedOffsetInBits, spacing );
         /* unlikely verbose overflow check */
         if ( UNLIKELY( relativeBlockIndex > std::numeric_limits<uint64_t>::max() - first ) ) [[unlikely]] {
             return std::nullopt;
@@ -46,11 +46,11 @@ public:
 
         const auto partitionIndex = first + relativeBlockIndex;
         /* unlikely verbose overflow check */
-        if ( UNLIKELY( partitionIndex > std::numeric_limits<uint64_t>::max() / m_spacingInBits ) ) [[unlikely]] {
+        if ( UNLIKELY( partitionIndex > std::numeric_limits<uint64_t>::max() / spacing ) ) [[unlikely]] {
             return std::nullopt;
         }
 
-        const auto blockOffset = partitionIndex * m_spacingInBits;
+        const auto blockOffset = partitionIndex * spacing;
         if ( fileSizeInBits.has_value() && ( blockOffset >= *fileSizeInBits ) ) {
             return std::nullopt;
         }
@@ -62,22 +62,25 @@ public:
      */
     [[nodiscard]] std::optional<size_t>
     find( uint64_t encodedBlockOffsetInBits,
-          uint64_t lastConfirmedOffsetInBits ) const
+          uint64_t lastConfirmedOffsetInBits,
+          uint64_t spacingInBits ) const
     {
+        const auto spacing = std::max( uint64_t( 1 ), spacingInBits );
+
         /* Reject offsets smaller than te last confirmed because this class is only responsible for the guesses.
-         * We can also filter bogus offsets because all we return are expected to be divisible by m_spacingInBits.
-         * This is in contrast to @ref partitionOffsetContainingOffset, which allows inexact offsets.
-         * Alternatively, we could also correct encodedBlockOffsetInBits with partitionOffsetContainingOffset. */
+         * We can also filter bogus offsets because all we return are expected to be divisible by spacingInBits.
+         * This is in contrast to @ref partitionContaining, which allows inexact offsets.
+         * Alternatively, we could also correct encodedBlockOffsetInBits with partitionContaining. */
         if ( ( encodedBlockOffsetInBits <= lastConfirmedOffsetInBits )
-             || ( encodedBlockOffsetInBits % m_spacingInBits != 0 ) )
+             || ( encodedBlockOffsetInBits % spacing != 0 ) )
         {
             return std::nullopt;
         }
 
         /* We have to adjust the pure guess index using the actual confirmed indexes. This way we account
          * for guessed offsets not containing any block, or multiple in case of chunk splitting, etc. */
-        const auto partitionIndex = encodedBlockOffsetInBits / m_spacingInBits;
-        const auto first = firstPartitionIndex( lastConfirmedOffsetInBits );
+        const auto partitionIndex = encodedBlockOffsetInBits / spacing;
+        const auto first = firstPartitionIndex( lastConfirmedOffsetInBits, spacing );
         if ( partitionIndex < first ) {
             return std::nullopt;
         }
@@ -91,28 +94,28 @@ public:
 
     /** @return The grid partition offset containing @p blockOffset. */
     [[nodiscard]] uint64_t
-    partitionContaining( uint64_t blockOffset ) const
+    partitionContaining( uint64_t blockOffset,
+                         uint64_t spacingInBits ) const
     {
-        /* Round down to m_spacingInBits grid. */
-        return ( blockOffset / m_spacingInBits ) * m_spacingInBits;
+        const auto spacing = std::max( uint64_t( 1 ), spacingInBits );
+        /* Round down to the spacing grid. */
+        return ( blockOffset / spacing ) * spacing;
     }
 
 private:
     /**
-     * @return the "index" corresponding to the first "guessed" block offset given by the formula i * m_spacingInBits
+     * @return the "index" corresponding to the first "guessed" block offset given by the formula i * @p spacing
      *         for i in N_0 with the requirement that it must be larger (not equal) than the last confirmed offset.
      */
     [[nodiscard]] uint64_t
-    firstPartitionIndex( uint64_t lastConfirmedOffsetInBits ) const noexcept
+    firstPartitionIndex( uint64_t lastConfirmedOffsetInBits,
+                         uint64_t spacing ) const noexcept
     {
         /* Consider a spacing of 2. The guesses would return offsets at 0, 2, 4, 6, ...
          * If the last confirmed offset was 0 or 1 , then the next partition offset would be 2, i.e.,
          * we should return the index 1. If the last confirmed offset was 2 or 3, we should return 2 and so on.
          * This means we want to divide by the spacing and round the result down and add plus 1 to that. */
-        return lastConfirmedOffsetInBits / m_spacingInBits + 1;
+        return lastConfirmedOffsetInBits / spacing + 1;
     }
-
-private:
-    const uint64_t m_spacingInBits{ 0 };
 };
 }  // namespace rapidgzip
