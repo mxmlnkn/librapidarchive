@@ -498,15 +498,16 @@ public:
         const auto backend = chunkDataConfiguration.inflateBackend;
         const auto isalAllowed = ( backend == InflateBackend::AUTOMATIC ) || ( backend == InflateBackend::ISAL );
 
-        const auto handOffToIsal = [&] ( const WindowView& window ) -> ChunkData
-        {
-            const auto customDuration = duration( tCustomStart );
-            auto decoded = finishDecodeChunkWithInexactOffset<IsalInflateWrapper>(
-                bitReader, untilOffset, window, maxDecompressedChunkSize,
-                std::move( result ), std::move( subchunks ), getWindow );
-            decoded.statistics.decodeDuration = customDuration;
-            return decoded;
-        };
+        const auto handOffToIsal =
+            [&] ( const WindowView& window ) -> ChunkData
+            {
+                const auto customDuration = duration( tCustomStart );
+                auto decoded = finishDecodeChunkWithInexactOffset<IsalInflateWrapper>(
+                    bitReader, untilOffset, window, maxDecompressedChunkSize,
+                    std::move( result ), std::move( subchunks ), getWindow );
+                decoded.statistics.decodeDuration = customDuration;
+                return decoded;
+            };
 
         if ( initialWindow && isalAllowed ) {
             return handOffToIsal( *initialWindow );

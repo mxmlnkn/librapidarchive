@@ -815,7 +815,6 @@ ChunkData::split( [[maybe_unused]] const size_t spacing ) const
 static_assert( !std::is_polymorphic_v<ChunkData>, "Simply making it polymorphic halves performance!" );
 
 
-
 [[nodiscard]] inline int
 writeAll( const std::shared_ptr<ChunkData>&   chunkData,
           const int                           outputFileDescriptor,

@@ -351,7 +351,6 @@ testInvalidDeflateErrors()
 }
 
 
-
 namespace
 {
 /**

@@ -199,7 +199,6 @@ using FixedHuffmanCoding =
                                    /* USE_DOUBLING_CONSTRUCTION */ false>;
 
 
-
 /**
  * [findDeflateBlocksRapidgzipLUT with 13 bits, Walk Tree LUT] ( 42.1 <= 42.6 +- 0.3 <= 43 ) MB/s
  * [findDeflateBlocksRapidgzipLUT with 14 bits, Walk Tree LUT] ( 42.14 <= 42.56 +- 0.22 <= 42.9 ) MB/s
@@ -1494,7 +1493,7 @@ Block<ENABLE_STATISTICS>::estimateCompressionRatio() const noexcept
     /* Average decoded length for a length symbol (codes 257..285), assuming the extra bits are uniform.
      * @see getLength */
     const auto averageLength =
-        [] ( const uint16_t code ) noexcept -> double
+        [] ( const uint16_t code ) noexcept ->double
         {
             if ( code <= 264 ) {
                 return static_cast<double>( code - 257U + 3U );
