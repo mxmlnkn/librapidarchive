@@ -14,6 +14,7 @@ using namespace rapidgzip;
 
 __AFL_FUZZ_INIT();
 
+
 namespace
 {
 constexpr size_t MAX_DECOMPRESSED_SIZE = 16_Mi;

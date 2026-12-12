@@ -13,6 +13,7 @@
 
 #include "common.hpp"
 
+
 namespace rapidgzip
 {
 struct FileRange

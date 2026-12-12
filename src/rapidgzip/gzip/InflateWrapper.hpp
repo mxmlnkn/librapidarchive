@@ -13,6 +13,7 @@
     #include "isal.hpp"
 #endif
 
+
 namespace rapidgzip
 {
 template<typename InflateWrapper,

@@ -6,6 +6,7 @@
 #include <optional>
 #include <utility>
 
+
 namespace rapidgzip
 {
 class BlockFinderInterface

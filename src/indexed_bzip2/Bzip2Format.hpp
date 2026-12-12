@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <string_view>
 
+
 namespace bzip2
 {
 constexpr auto MAGIC_BITS_BLOCK = 0x314159265359ULL;  /* bcd(pi) */

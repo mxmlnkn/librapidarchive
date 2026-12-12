@@ -47,6 +47,7 @@
     #define S_IFIFO _S_IFIFO
     #define S_IFMT _S_IFMT
 
+
 namespace rapidgzip
 {
 template<typename FileMode, typename FileType>
@@ -86,6 +87,7 @@ testFileType( FileMode fileMode,
 #else
     #define LIBRAPIDARCHIVE_RESTRICT
 #endif
+
 
 namespace rapidgzip
 {

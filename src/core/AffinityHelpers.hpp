@@ -7,6 +7,7 @@
 
 #include <thread>
 
+
 namespace rapidgzip
 {
 inline void
@@ -43,6 +44,7 @@ availablePhysicalCores()
     #define _GNU_SOURCE
 #endif
 #include <sched.h>
+
 
 namespace rapidgzip
 {

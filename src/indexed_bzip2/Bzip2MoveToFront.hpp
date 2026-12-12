@@ -11,6 +11,7 @@
 #include <core/common.hpp>
 #include <core/simd.hpp>
 
+
 namespace bzip2
 {
 /**

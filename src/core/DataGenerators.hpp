@@ -12,6 +12,7 @@
 
 #include "common.hpp"
 
+
 namespace rapidgzip
 {
 inline void

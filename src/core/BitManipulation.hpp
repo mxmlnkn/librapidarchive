@@ -10,6 +10,7 @@
     #include <intrin.h>
 #endif
 
+
 namespace rapidgzip
 {
 [[nodiscard]] inline bool

@@ -18,6 +18,7 @@
     #include <rpmalloc.h>
 #endif
 
+
 namespace rapidgzip
 {
 #ifdef LIBRAPIDARCHIVE_WITH_RPMALLOC
