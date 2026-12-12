@@ -191,7 +191,8 @@ main( int    argc,
                 decodedTestFilePath.string(), encodedTestFilePath.string(), parallelization );
             testImportedDecodedSizesAreValidated<ParallelReaderPolicy>(
                 encodedTestFilePath.string(),
-                parallelization ); testStreamCRCVerificationAfterSeekToStart<ParallelReaderPolicy>(
+                parallelization );
+            testStreamCRCVerificationAfterSeekToStart<ParallelReaderPolicy>(
                 decodedTestFilePath.string(), encodedTestFilePath.string(), parallelization );
             testConcatenatedStreamCRCVerification<ParallelReaderPolicy>(
                 decodedTestFilePath.string(), encodedTestFilePath.string(), parallelization );

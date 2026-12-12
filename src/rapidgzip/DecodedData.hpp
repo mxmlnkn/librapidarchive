@@ -618,7 +618,7 @@ toIoVec( const DecodedData& decodedData,
         const auto& [data, size] = *it;
         ::iovec buffer{};
         /* The const_cast should be safe because vmsplice and writev should not modify the input data. */
-        buffer.iov_base = const_cast<void*>( reinterpret_cast<const void*>( data ) );;
+        buffer.iov_base = const_cast<void*>( reinterpret_cast<const void*>( data ) );
         buffer.iov_len = size;
         buffersToWrite.emplace_back( buffer );
     }

@@ -170,7 +170,7 @@ testAutomaticMarkerResolution( const std::filesystem::path& testFolder )
 
 
 using DecodedDataView = rapidgzip::deflate::DecodedDataView;
-using Subchunk = rapidgzip::ChunkData::Subchunk;;
+using Subchunk = rapidgzip::ChunkData::Subchunk;
 
 
 std::ostream&
