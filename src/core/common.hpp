@@ -57,7 +57,7 @@ testFileType( FileMode fileMode,
 {
     return ( fileMode & S_IFMT ) == fileType;
 }
-}      // namespace rapidgzip;
+}      // namespace rapidgzip
 
     #define S_ISFIFO( m ) testFileType( m, S_IFIFO )
 
@@ -114,13 +114,59 @@ absDiff( const T& a,
 }
 
 
+/* C++26 saturation arithmetic (https://en.cppreference.com/w/cpp/numeric#Saturation_arithmetic)
+ * supersedes these helpers. */
+
+
+template<typename U,
+         typename V,
+         std::enable_if_t<std::is_unsigned_v<U> && std::is_unsigned_v<V> >* = nullptr>
+[[nodiscard]] constexpr std::common_type_t<U, V>
+saturatingAddition( const U a,
+                    const V b )
+{
+    using W = std::common_type_t<U, V>;
+    const auto ua = static_cast<W>( a );
+    const auto ub = static_cast<W>( b );
+    return ua > std::numeric_limits<W>::max() - ub ? std::numeric_limits<W>::max() : ua + ub;
+}
+
+
+template<typename U,
+         typename V,
+         std::enable_if_t<std::is_unsigned_v<U> && std::is_unsigned_v<V> >* = nullptr>
+[[nodiscard]] constexpr std::common_type_t<U, V>
+saturatingMultiply( const U a,
+                    const V b )
+{
+    using W = std::common_type_t<U, V>;
+    const auto ua = static_cast<W>( a );
+    const auto ub = static_cast<W>( b );
+    return ( ua != 0 ) && ( ub > std::numeric_limits<W>::max() / ua )
+           ? std::numeric_limits<W>::max()
+           : ua * ub;
+}
+
+
 template<typename U,
          std::enable_if_t<std::is_unsigned_v<U> >* = nullptr>
-[[nodiscard]] constexpr U
-saturatingAddition( const U a,
-                    const U b )
+[[nodiscard]] constexpr std::optional<U>
+checkedAddition( const U a,
+                 const U b ) noexcept
 {
-    return a > std::numeric_limits<U>::max() - b ? std::numeric_limits<U>::max() : a + b;
+    return a > std::numeric_limits<U>::max() - b ? std::nullopt : std::make_optional<U>( a + b );
+}
+
+
+template<typename U,
+         std::enable_if_t<std::is_unsigned_v<U> >* = nullptr>
+[[nodiscard]] constexpr std::optional<U>
+checkedMultiply( const U a,
+                 const U b ) noexcept
+{
+    return ( a != 0 ) && ( b > std::numeric_limits<U>::max() / a )
+           ? std::nullopt
+           : std::make_optional<U>( a * b );
 }
 
 
@@ -425,7 +471,7 @@ public:
 
     /**
      * Runs the cleanup on both normal exit and stack unwinding. If the cleanup throws during unwinding,
-     * the original exception is preserved; on normal exit, cleanup errors propagate like a Python/Java
+     * the original exception is preserved. On normal exit, cleanup errors propagate like a Python/Java
      * finally block.
      */
     ~Finally() noexcept( false )

@@ -61,6 +61,65 @@ testUnsignedSaturatingAddition()
 
     REQUIRE_EQUAL( saturatingAddition( MAX, MAX - 1U ), MAX );
     REQUIRE_EQUAL( saturatingAddition( MAX - 1U, MAX - 1U ), MAX );
+
+    /* Mixed unsigned types use their common type instead of requiring a call-site cast. */
+    REQUIRE_EQUAL( saturatingAddition( uint32_t( 1 ), uint64_t( 2 ) ), uint64_t( 3 ) );
+    REQUIRE_EQUAL( saturatingAddition( uint64_t( 1 ), size_t( 2 ) ), uint64_t( 3 ) );
+    REQUIRE_EQUAL( saturatingAddition( MAX, size_t( 1 ) ), MAX );
+}
+
+
+void
+testUnsignedSaturatingMultiplication()
+{
+    REQUIRE_EQUAL( saturatingMultiply( 0U, 0U ), 0U );
+    REQUIRE_EQUAL( saturatingMultiply( 0U, 1U ), 0U );
+    REQUIRE_EQUAL( saturatingMultiply( 1U, 0U ), 0U );
+    REQUIRE_EQUAL( saturatingMultiply( 2U, 3U ), 6U );
+    REQUIRE_EQUAL( saturatingMultiply( 3U, 2U ), 6U );
+
+    constexpr auto MAX = std::numeric_limits<uint64_t>::max();
+    REQUIRE_EQUAL( saturatingMultiply( MAX, uint64_t( 0 ) ), uint64_t( 0 ) );
+    REQUIRE_EQUAL( saturatingMultiply( uint64_t( 0 ), MAX ), uint64_t( 0 ) );
+    REQUIRE_EQUAL( saturatingMultiply( MAX, uint64_t( 1 ) ), MAX );
+    REQUIRE_EQUAL( saturatingMultiply( uint64_t( 1 ), MAX ), MAX );
+
+    REQUIRE_EQUAL( saturatingMultiply( MAX / 2U, uint64_t( 2 ) ), MAX - 1U );
+    REQUIRE_EQUAL( saturatingMultiply( uint64_t( 2 ), MAX / 2U ), MAX - 1U );
+
+    REQUIRE_EQUAL( saturatingMultiply( MAX / 2U + 1U, uint64_t( 2 ) ), MAX );
+    REQUIRE_EQUAL( saturatingMultiply( uint64_t( 2 ), MAX / 2U + 1U ), MAX );
+
+    REQUIRE_EQUAL( saturatingMultiply( MAX, uint64_t( 2 ) ), MAX );
+    REQUIRE_EQUAL( saturatingMultiply( uint64_t( 2 ), MAX ), MAX );
+    REQUIRE_EQUAL( saturatingMultiply( MAX, MAX ), MAX );
+
+    /* Mixed unsigned types use their common type instead of requiring a call-site cast. */
+    REQUIRE_EQUAL( saturatingMultiply( uint32_t( 2 ), uint64_t( 3 ) ), uint64_t( 6 ) );
+    REQUIRE_EQUAL( saturatingMultiply( uint64_t( 2 ), size_t( 3 ) ), uint64_t( 6 ) );
+    REQUIRE_EQUAL( saturatingMultiply( MAX, size_t( 2 ) ), MAX );
+}
+
+
+void
+testUnsignedCheckedArithmetic()
+{
+    constexpr auto MAX = std::numeric_limits<uint64_t>::max();
+
+    REQUIRE( checkedAddition( uint64_t( 1 ), uint64_t( 2 ) ) == std::optional<uint64_t>( 3 ) );
+    REQUIRE( checkedAddition( uint64_t( 0 ), MAX ) == std::optional<uint64_t>( MAX ) );
+    REQUIRE( checkedAddition( MAX, uint64_t( 0 ) ) == std::optional<uint64_t>( MAX ) );
+    REQUIRE( !checkedAddition( MAX, uint64_t( 1 ) ).has_value() );
+    REQUIRE( !checkedAddition( MAX, MAX ).has_value() );
+
+    REQUIRE( checkedMultiply( uint64_t( 2 ), uint64_t( 3 ) ) == std::optional<uint64_t>( 6 ) );
+    REQUIRE( checkedMultiply( uint64_t( 0 ), MAX ) == std::optional<uint64_t>( 0 ) );
+    REQUIRE( checkedMultiply( MAX, uint64_t( 1 ) ) == std::optional<uint64_t>( MAX ) );
+    REQUIRE( checkedMultiply( MAX, uint64_t( 0 ) ) == std::optional<uint64_t>( 0 ) );
+    REQUIRE( checkedMultiply( MAX / 2U, uint64_t( 2 ) ) == std::optional<uint64_t>( MAX - 1U ) );
+    REQUIRE( !checkedMultiply( MAX / 2U + 1U, uint64_t( 2 ) ).has_value() );
+    REQUIRE( !checkedMultiply( MAX, uint64_t( 2 ) ).has_value() );
+    REQUIRE( !checkedMultiply( MAX, MAX ).has_value() );
 }
 
 
@@ -166,6 +225,8 @@ main()
 {
     testIsBase64();
     testUnsignedSaturatingAddition();
+    testUnsignedSaturatingMultiplication();
+    testUnsignedCheckedArithmetic();
     testSignedSaturatingAddition();
     testCountNewlines();
     testFindNthNewline();
