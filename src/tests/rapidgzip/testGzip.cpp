@@ -390,6 +390,44 @@ testSeekingWithIndex( const std::filesystem::path& encodedFilePath,
 }
 
 void
+testImportIndexRequiresFirstCheckpointAtZero()
+{
+    const auto appendLittleEndian =
+        [] ( std::vector<uint8_t>& data, uint64_t value, size_t size ) {
+            for ( size_t i = 0; i < size; ++i ) {
+                data.push_back( static_cast<uint8_t>( ( value >> ( 8 * i ) ) & 0xFFU ) );
+            }
+        };
+
+    /* A valid indexed_gzip header with a single checkpoint that starts at decoded offset 50. The parser bounds
+     * the checkpoint but does not require it to start at zero, which the readers do. */
+    std::vector<uint8_t> indexData{ 'G', 'Z', 'I', 'D', 'X', 1, 0 };
+    appendLittleEndian( indexData, uint64_t( 1000 ), sizeof( uint64_t ) );  // compressed size
+    appendLittleEndian( indexData, uint64_t( 100 ), sizeof( uint64_t ) );   // uncompressed size
+    appendLittleEndian( indexData, uint64_t( 1 ), sizeof( uint32_t ) );     // checkpoint spacing
+    appendLittleEndian( indexData, uint64_t( 32_Ki ), sizeof( uint32_t ) ); // window size
+    appendLittleEndian( indexData, uint64_t( 1 ), sizeof( uint32_t ) );     // checkpoint count
+    appendLittleEndian( indexData, uint64_t( 1 ), sizeof( uint64_t ) );     // compressed offset
+    appendLittleEndian( indexData, uint64_t( 50 ), sizeof( uint64_t ) );    // uncompressed offset
+    indexData.push_back( 0 );  // compressed bit offset
+    indexData.push_back( 0 );  // no window data
+
+    const std::vector<uint8_t> archive( 1000, 0 );
+    GzipReader reader( std::make_unique<BufferViewFileReader>( archive ) );
+
+    bool threwInvalidArgument{ false };
+    try {
+        reader.importIndex( std::make_unique<BufferViewFileReader>( indexData ) );
+    } catch ( const std::invalid_argument& ) {
+        threwInvalidArgument = true;
+    } catch ( const std::exception& exception ) {
+        std::cerr << "Expected std::invalid_argument but caught: " << exception.what() << "\n";
+    }
+    REQUIRE( threwInvalidArgument );
+}
+
+
+void
 testSeekingWithBgzfIndex( const std::vector<uint8_t>& compressed,
                           const std::vector<uint8_t>& indexData,
                           const std::vector<char>&    expected )
@@ -925,6 +963,7 @@ main( int    argc,
                               testsFolder / "base64-256KiB" );
     testSeekingToStartVerifiesChecksum( testsFolder / "base64-256KiB.gz",
                                         testsFolder / "base64-256KiB.gz.index" );
+    testImportIndexRequiresFirstCheckpointAtZero();
     testSeekingWithBgzfIndex(
         readFile<std::vector<uint8_t> >( testsFolder / "base64-256KiB.bgz" ),
         readFile<std::vector<uint8_t> >( testsFolder / "base64-256KiB.bgz.gzi" ),

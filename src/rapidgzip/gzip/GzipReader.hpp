@@ -603,6 +603,10 @@ private:
             throw std::invalid_argument( "Index checkpoints must be sorted by uncompressed offsets!" );
         }
 
+        if ( index.checkpoints.front().uncompressedOffsetInBytes != 0 ) {
+            throw std::invalid_argument( "The first index checkpoint must start at uncompressed offset 0!" );
+        }
+
         if ( index.hasLineOffsets ) {
             throw std::invalid_argument( "Index with line offsets is not supported!" );
         }
