@@ -256,21 +256,24 @@ make && time ./blockfinder /dev/shm/large.bz2
 using namespace rapidgzip;
 
 
+/** The count table has 2^n size_t entries. Bound a single table to 1 GiB (2^27 * 8 B) to avoid overflow and OOM. */
+constexpr unsigned int MAX_PATTERN_BITS{ 27 };
+
+/** Every worker builds its own count table. Bound their combined memory so that large -n and -p cannot OOM. */
+constexpr size_t MAX_TOTAL_TABLE_BYTES{ 1U << 30U };
+
+
 std::vector<size_t>
 countBitPatterns( const std::string& filePath,
                   unsigned int       patternLength,
                   size_t             offset = 0,
                   size_t             size = std::numeric_limits<size_t>::max() )
 {
-    size_t mask = 0;
-    if ( patternLength > sizeof( mask ) * CHAR_BIT ) {
-        throw std::invalid_argument( "Pattern to search for longer than buffer data type!" );
+    if ( patternLength > MAX_PATTERN_BITS ) {
+        throw std::invalid_argument( "Pattern to search for longer than " + std::to_string( MAX_PATTERN_BITS )
+                                     + " bits!" );
     }
-    if ( patternLength == sizeof( mask ) * CHAR_BIT ) {
-        mask = std::numeric_limits<size_t>::max();
-    } else {
-        mask = ( 1ULL << patternLength ) - 1ULL;
-    }
+    const auto mask = ( size_t{ 1 } << patternLength ) - 1U;
 
     std::vector<size_t> counts( mask + 1ULL, 0 );
 
@@ -293,8 +296,8 @@ countBitPatterns( const std::string& filePath,
 
 
 int
-main( int    argc,
-      char** argv )
+runBitPatternStats( int    argc,
+                    char** argv )
 {
     cxxopts::Options options( "bitpatternstats",
                               "Simple tool to count 0s and 1s in respect to the last n bits before it." );
@@ -321,9 +324,23 @@ main( int    argc,
 
     const auto filePath = parsedArgs["input"].as<std::string>();
     const auto bitsPerPattern = parsedArgs["pattern-bits"].as<unsigned int>();
+    if ( bitsPerPattern > MAX_PATTERN_BITS ) {
+        std::cerr << "Pattern length must be at most " << MAX_PATTERN_BITS
+                  << " bits because the count table has 2^n entries.\n";
+        return 1;
+    }
     auto parallelism = parsedArgs["parallelism"].as<unsigned int>();
     if ( parallelism == 0 ) {
         parallelism = std::thread::hardware_concurrency();
+    }
+
+    const auto tableBytes = ( size_t{ 1 } << bitsPerPattern ) * sizeof( size_t );
+    if ( ( tableBytes > MAX_TOTAL_TABLE_BYTES )
+         || ( parallelism > MAX_TOTAL_TABLE_BYTES / tableBytes ) ) {
+        std::cerr << "The count tables for " << parallelism << " workers need " << tableBytes
+                  << " bytes each, exceeding the " << MAX_TOTAL_TABLE_BYTES
+                  << "-byte total limit. Reduce --pattern-bits or --parallelism.\n";
+        return 1;
     }
 
     std::list<std::future<std::vector<size_t> > > results;
@@ -354,4 +371,20 @@ main( int    argc,
     }
 
     return 0;
+}
+
+
+int
+main( int    argc,
+      char** argv )
+{
+    try {
+        return runBitPatternStats( argc, argv );
+    } catch ( const std::exception& exception ) {
+        std::cerr << "Error: " << exception.what() << "\n";
+        return 1;
+    } catch ( ... ) {
+        std::cerr << "Error: Unknown exception.\n";
+        return 1;
+    }
 }
