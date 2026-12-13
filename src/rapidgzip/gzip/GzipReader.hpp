@@ -606,6 +606,11 @@ private:
             }
         }
 
+        /* Some index writers might omit an empty window at the file start. */
+        if ( !newBlockOffsets.empty() && ( newBlockOffsets.begin()->first == 0 ) && !windowMap->get( 0 ) ) {
+            windowMap->emplace( 0, {}, CompressionType::NONE );
+        }
+
         /* Input file-end offset if not included in checkpoints. */
         if ( const auto fileEndOffset = newBlockOffsets.find( index.compressedSizeInBytes * 8 );
              fileEndOffset == newBlockOffsets.end() )
@@ -761,6 +766,14 @@ GzipReader::readBlock( const WriteFunctor& writeFunctor,
                 std::stringstream message;
                 message << "Encountered error: " << toString( error ) << " while decompressing deflate block.";
                 throw std::domain_error( std::move( message ).str() );
+            }
+
+            /* The sequential reader has no way to materialize marker output. A block without a known
+             * initial window must be rejected instead of silently dropping the marker bytes. */
+            if ( m_lastBlockData.containsMarkers() ) {
+                throw std::logic_error(
+                          "GzipReader decoded marker output, which requires an initial window. The imported index "
+                          "is missing the window for the current block!" );
             }
 
             if ( ( m_lastBlockData.size() == 0 ) && !m_currentDeflateBlock->eob() ) {
