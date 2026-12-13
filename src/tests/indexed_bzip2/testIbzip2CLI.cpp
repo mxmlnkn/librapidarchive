@@ -143,6 +143,24 @@ testRanges( const std::filesystem::path& dataFolder )
 
 
 void
+testRangeOffsetOverflow( const std::filesystem::path& dataFolder )
+{
+    const auto compressedPath = ( dataFolder / "base64-256KiB.bz2" ).string();
+    const auto tmpFolder = createTemporaryDirectory( "indexed_bzip2.testIbzip2CLI" );
+    const auto outputPath = ( tmpFolder.path() / "overflow.out" ).string();
+
+    /* Offsets above LLONG_MAX used to wrap to a negative seek and silently read from offset 0. */
+    for ( const auto* const offset : { "9223372036854775808", "18446744073709551615" } ) {
+        const auto result = callCLI( "./ibzip2", ibzip2CLI,
+                                     { "-d", "-o", outputPath, "--ranges", std::string( "10B@" ) + offset,
+                                       compressedPath }, /* expectSuccess */ false );
+        REQUIRE( result.exitCode != 0 );
+        REQUIRE( !std::filesystem::exists( outputPath ) );
+    }
+}
+
+
+void
 testIndex( const std::filesystem::path& dataFolder )
 {
     const auto compressedPath = ( dataFolder / "base64-256KiB.bz2" ).string();
@@ -451,6 +469,7 @@ main( int    argc,
     testWriteFailure( dataFolder );
 #endif
     testRanges( dataFolder );
+    testRangeOffsetOverflow( dataFolder );
     testIndex( dataFolder );
     testStreamingOffsets( dataFolder );
 #ifdef LIBRAPIDARCHIVE_WITH_BZIP2_COMPRESSION

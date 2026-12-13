@@ -226,6 +226,10 @@ ibzip2CLI( int argc, char const* const* argv )
                 std::cerr << "Line-based ranges are not supported for bzip2. Use byte ranges instead.\n";
                 return 1;
             }
+            if ( range.offset > static_cast<uint64_t>( std::numeric_limits<long long int>::max() ) ) {
+                std::cerr << "Range offset out of range: " << range.offset << "\n";
+                return 1;
+            }
         }
     }
 
@@ -418,7 +422,7 @@ ibzip2CLI( int argc, char const* const* argv )
 
         if ( args.fileRanges ) {
             for ( const auto& range : *args.fileRanges ) {
-                reader->seek( static_cast<long long int>( range.offset ), SEEK_SET );
+                reader->seekTo( range.offset );
                 auto remaining = range.size;
                 while ( remaining > 0 ) {
                     const auto toRead = static_cast<size_t>( std::min<uint64_t>( buffer.size(), remaining ) );
