@@ -137,7 +137,11 @@ protected:
             /* Check if we can simply seek inside the buffer. */
             const auto bufferSize = static_cast<long long int>( egptr() - eback() );
             if ( bufferSize == 0 ) {
-                return m_file->tell();
+                /* The underlying file position is the logical position because the get area is empty. */
+                if ( offset == 0 ) {
+                    return m_file->tell();
+                }
+                return static_cast<pos_type>( m_file->seek( offset, SEEK_CUR ) );
             }
 
             const auto bufferPosition = static_cast<long long int>( gptr() - eback() );

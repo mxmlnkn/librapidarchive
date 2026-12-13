@@ -123,6 +123,31 @@ testFileStream( const std::string& tmpFileContents,
 }
 
 
+void
+testRelativeSeekWithEmptyBuffer( const std::vector<char>& fileContents )
+{
+    FileReaderStream fileStream( std::make_unique<BufferViewFileReader>( fileContents ) );
+
+    /* Before the first read the get area is empty, but a relative seek must still apply its offset. */
+    REQUIRE_EQUAL( static_cast<size_t>( fileStream.tellg() ), size_t( 0 ) );
+    fileStream.seekg( 5, std::ios_base::cur );
+    REQUIRE_EQUAL( static_cast<size_t>( fileStream.tellg() ), size_t( 5 ) );
+    char byte{ 0 };
+    fileStream.read( &byte, 1 );
+    REQUIRE_EQUAL( static_cast<size_t>( fileStream.gcount() ), size_t( 1 ) );
+    REQUIRE_EQUAL( byte, fileContents[5] );
+
+    /* After an absolute seek the get area is empty again, so the offset applies to the new position. */
+    fileStream.clear();
+    fileStream.seekg( 100, std::ios_base::beg );
+    REQUIRE_EQUAL( static_cast<size_t>( fileStream.tellg() ), size_t( 100 ) );
+    fileStream.seekg( 5, std::ios_base::cur );
+    REQUIRE_EQUAL( static_cast<size_t>( fileStream.tellg() ), size_t( 105 ) );
+    fileStream.read( &byte, 1 );
+    REQUIRE_EQUAL( byte, fileContents[105] );
+}
+
+
 int
 main()
 {
@@ -141,6 +166,7 @@ main()
 
     FileReaderStream fileStream( std::make_unique<BufferViewFileReader>( tmpFileContents ) );
     testFileStream( tmpFileContentsString, fileStream );
+    testRelativeSeekWithEmptyBuffer( tmpFileContents );
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";
 
