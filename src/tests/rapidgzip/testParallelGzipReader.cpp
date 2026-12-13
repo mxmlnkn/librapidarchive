@@ -1015,10 +1015,10 @@ testChecksummedMultiStreamDecompression( const std::filesystem::path& encoded,
               << formatBytes( compressedData.size() ) << " decompressing to " << formatBytes( decompressedData.size() )
               << "\n";
 
-    std::unordered_map<size_t, uint32_t> crc32s;
+    std::unordered_map<uint64_t, uint32_t> crc32s;
     crc32s.reserve( duplicationCount );
     for ( size_t i = 0; i < duplicationCount; ++i ) {
-        crc32s.emplace( ( i + 1 ) * singleStreamSize, checksummer.crc32() );
+        crc32s.emplace( static_cast<uint64_t>( i + 1 ) * singleStreamSize, checksummer.crc32() );
     }
 
     std::unique_ptr<GzipIndex> index;
@@ -1730,6 +1730,60 @@ testExternalCRC32( const std::filesystem::path& rootFolder )
     auto corruptedFooter = compressed;
     corruptedFooter[corruptedFooter.size() - 8] ^= 0xFF;
     requireToThrow( corruptedFooter, expectedCRC32 );
+
+    /* The external CRC map and its lookup must keep 64-bit offsets so that encoded stream ends above
+     * 2^32 bytes are not truncated on 32-bit targets. Verify a real lookup and CRC check at such an offset
+     * instead of only exercising the setter. */
+    {
+        constexpr uint64_t BITS_PER_BYTE = 8;
+        constexpr auto largeOffset = ( uint64_t{ 1 } << 32U ) + 1U;
+        const std::unordered_map<uint64_t, uint32_t> crc32s{ { largeOffset, expectedCRC32 } };
+        rapidgzip::ParallelGzipReader<rapidgzip::ChunkData> reader(
+            std::make_unique<BufferViewFileReader>( compressed ), /* parallelization */ 2, /* chunk size */ 16_Ki );
+        reader.setCRC32Enabled( true );
+        reader.setDeflateStreamCRC32s( crc32s );
+        reader.addDeflateStreamCRC32( largeOffset + 1, expectedCRC32 );
+
+        const std::vector<uint8_t> decodedData( 32, 0x5A );
+        rapidgzip::CRC32Calculator dataCRC32;
+        dataCRC32.setEnabled( true );
+        dataCRC32.update( decodedData.data(), decodedData.size() );
+
+        rapidgzip::ChunkData chunk;
+        chunk.configuration.fileType = FileType::GZIP;
+        chunk.configuration.crc32Enabled = true;
+        chunk.setCRC32Enabled( true );
+        chunk.encodedOffsetInBits = 0;
+        chunk.encodedSizeInBits = largeOffset * BITS_PER_BYTE;
+        chunk.append( deflate::DecodedVector( decodedData.begin(), decodedData.end() ) );
+        chunk.decodedSizeInBytes = decodedData.size();
+
+        Footer footer;
+        footer.blockBoundary.encodedOffset = largeOffset * BITS_PER_BYTE;
+        footer.blockBoundary.decodedOffset = decodedData.size();
+        footer.gzipFooter.crc32 = dataCRC32.crc32();
+        footer.gzipFooter.uncompressedSize = decodedData.size();
+        chunk.appendFooter( footer );
+
+        rapidgzip::ChecksumVerifier verifier;
+        verifier.setEnabled( true );
+        verifier.setDeflateStreamCRC32s( { { largeOffset, dataCRC32.crc32() } } );
+        verifier.resetState( 0 );
+        verifier.processChunk( chunk, /* chunkDecodedOffset */ 0 );
+        REQUIRE_EQUAL( verifier.verifiedCRC32Count(), 1U );
+
+        rapidgzip::ChecksumVerifier mismatchVerifier;
+        mismatchVerifier.setEnabled( true );
+        mismatchVerifier.setDeflateStreamCRC32s( { { largeOffset, dataCRC32.crc32() ^ 0x1U } } );
+        mismatchVerifier.resetState( 0 );
+        bool mismatchThrew{ false };
+        try {
+            mismatchVerifier.processChunk( chunk, /* chunkDecodedOffset */ 0 );
+        } catch ( const std::domain_error& ) {
+            mismatchThrew = true;
+        }
+        REQUIRE( mismatchThrew );
+    }
 }
 
 
@@ -1755,7 +1809,7 @@ testRawDeflateExternalCRC( const std::filesystem::path& rootFolder )
     secondCRC.update( secondDecoded.data(), secondDecoded.size() );
 
     const auto readAll =
-        [&] ( const std::unordered_map<size_t, uint32_t>& crc32s )
+        [&] ( const std::unordered_map<uint64_t, uint32_t>& crc32s )
         {
             rapidgzip::ParallelGzipReader<rapidgzip::ChunkData> reader(
                 std::make_unique<BufferViewFileReader>( concatenated ), /* parallelization */ 2,
@@ -1774,7 +1828,7 @@ testRawDeflateExternalCRC( const std::filesystem::path& rootFolder )
             return result;
         };
 
-    const std::unordered_map<size_t, uint32_t> correct{
+    const std::unordered_map<uint64_t, uint32_t> correct{
         { first.size(), firstCRC.crc32() },
         { first.size() + second.size(), secondCRC.crc32() },
     };

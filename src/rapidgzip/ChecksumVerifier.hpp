@@ -55,13 +55,13 @@ public:
     }
 
     void
-    setDeflateStreamCRC32s( std::unordered_map<size_t, uint32_t> crc32s )
+    setDeflateStreamCRC32s( std::unordered_map<uint64_t, uint32_t> crc32s )
     {
         m_deflateStreamCRC32s = std::move( crc32s );
     }
 
     void
-    addDeflateStreamCRC32( const size_t   endOfStreamOffsetInBytes,
+    addDeflateStreamCRC32( const uint64_t endOfStreamOffsetInBytes,
                            const uint32_t crc32 )
     {
         m_deflateStreamCRC32s.insert_or_assign( endOfStreamOffsetInBytes, crc32 );
@@ -310,13 +310,13 @@ private:
     Adler32Calculator m_adler32;
     /* Whether the running checksums still cover all data since the last known stream start. */
     bool m_checksumStateValid{ true };
-    size_t m_lastProcessedChecksumChunkOffset{ std::numeric_limits<size_t>::max() };
+    uint64_t m_lastProcessedChecksumChunkOffset{ std::numeric_limits<uint64_t>::max() };
     /* Global decoded offset at which the last seen gzip stream ended. Unknown after seeking into a stream. */
     std::optional<size_t> m_lastStreamEndDecodedOffset{ 0 };
     uint64_t m_lastProcessedSizeChunkOffset{ std::numeric_limits<uint64_t>::max() };
     uint64_t m_nextChunkOffset{ 0 };
     uint64_t m_verifiedCRC32Count{ 0 };
     uint64_t m_verifiedAdler32Count{ 0 };
-    std::unordered_map<size_t, uint32_t> m_deflateStreamCRC32s;
+    std::unordered_map<uint64_t, uint32_t> m_deflateStreamCRC32s;
 };
 }  // namespace rapidgzip

@@ -1391,13 +1391,13 @@ public:
     }
 
     void
-    setDeflateStreamCRC32s( std::unordered_map<size_t, uint32_t> crc32s )
+    setDeflateStreamCRC32s( std::unordered_map<uint64_t, uint32_t> crc32s )
     {
         m_checksumVerifier.setDeflateStreamCRC32s( std::move( crc32s ) );
     }
 
     void
-    addDeflateStreamCRC32( size_t   endOfStreamOffsetInBytes,
+    addDeflateStreamCRC32( uint64_t endOfStreamOffsetInBytes,
                            uint32_t crc32 )
     {
         m_checksumVerifier.addDeflateStreamCRC32( endOfStreamOffsetInBytes, crc32 );

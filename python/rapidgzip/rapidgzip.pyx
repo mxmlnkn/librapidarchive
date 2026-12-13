@@ -457,8 +457,8 @@ cdef extern from "rapidgzip/ParallelGzipReader.hpp" namespace "rapidgzip":
         void joinThreads() except +
         string fileTypeAsString() except +
 
-        void setDeflateStreamCRC32s(unordered_map[size_t, uint32_t])
-        void addDeflateStreamCRC32(size_t, uint32_t)
+        void setDeflateStreamCRC32s(unordered_map[uint64_t, uint32_t])
+        void addDeflateStreamCRC32(uint64_t, uint32_t)
 
     # To be used as template argument for ParallelGzipReader to avoid triggering the Cython
     # error message about template arguments being of an unknown type (because it is a value).
