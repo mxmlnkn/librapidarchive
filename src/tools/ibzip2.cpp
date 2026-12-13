@@ -209,6 +209,11 @@ ibzip2CLI( int argc, char const* const* argv )
         return 1;
     }
 
+    /* Resolve the automatic physical-core default before the sandbox is installed. The topology file in
+     * /sys is not readable after Landlock restricts filesystem access, which would silently fall back to
+     * the logical core count. */
+    const auto defaultPhysicalCores = availablePhysicalCores();
+
     const auto compressedOffsetsFilePath = getFilePath( parsedArgs, "list-compressed-offsets" );
     if ( !checkOutputFileWritable( compressedOffsetsFilePath, parsedArgs["force"].as<bool>() ) ) {
         return 1;
@@ -254,7 +259,7 @@ ibzip2CLI( int argc, char const* const* argv )
         return 1;
     }
     if ( args.decoderParallelism == 0 ) {
-        args.decoderParallelism = availablePhysicalCores();
+        args.decoderParallelism = defaultPhysicalCores;
     }
 
     /* Parse input and output file specifications. */
@@ -525,7 +530,7 @@ ibzip2CLI( int argc, char const* const* argv )
         auto sharedInputFile = ensureSharedFileReader( std::move( args.inputFile ) );
 
         const auto offsets = findCompressedBlocks(
-            *sharedInputFile, blockFinderParallelism > 0 ? blockFinderParallelism : availablePhysicalCores(),
+            *sharedInputFile, blockFinderParallelism > 0 ? blockFinderParallelism : defaultPhysicalCores,
             static_cast<unsigned int>( bufferSize > 0 ? bufferSize : 32_Ki ) );
         dumpOffsets( offsets, [&compressedOffsetsFile] ( const void* data, const size_t size )
                      { compressedOffsetsFile->write( data, size ); } );
