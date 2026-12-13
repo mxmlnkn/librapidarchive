@@ -1,8 +1,11 @@
+#include <cmath>
 #include <cstdint>
 #include <iostream>
+#include <string>
 #include <vector>
 
 #include <core/common.hpp>
+#include <core/Statistics.hpp>
 #include <core/TestHelpers.hpp>
 
 
@@ -244,6 +247,26 @@ testFindNthNewline()
 }
 
 
+void
+testStatisticsFormatting()
+{
+    /* A single sample has an undefined sample variance, and identical samples have zero spread. Both must
+     * produce a finite, parseable value instead of casting NaN or infinity to int for the precision. */
+    const auto oneSample = Statistics<double>( std::vector<double>{ 2.0 } ).formatAverageWithUncertainty();
+    REQUIRE( oneSample.find( "nan" ) == std::string::npos );
+    REQUIRE( std::isfinite( std::stod( oneSample ) ) );
+
+    const auto identicalSamples =
+        Statistics<double>( std::vector<double>{ 2.0, 2.0 } ).formatAverageWithUncertainty();
+    REQUIRE( identicalSamples.find( "nan" ) == std::string::npos );
+    REQUIRE_EQUAL( std::stod( identicalSamples ), 2.0 );
+
+    const auto withBounds = Statistics<double>( std::vector<double>{ 2.0, 2.0 } )
+                            .formatAverageWithUncertainty( true );
+    REQUIRE( withBounds.find( "nan" ) == std::string::npos );
+}
+
+
 int
 main()
 {
@@ -255,6 +278,7 @@ main()
     testSignedSaturatingAddition();
     testCountNewlines();
     testFindNthNewline();
+    testStatisticsFormatting();
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";
 

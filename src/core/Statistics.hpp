@@ -93,6 +93,23 @@ struct Statistics
                                   uint8_t sigmaMultiple = 1 ) const
     {
         const auto uncertainty = standardDeviation() * sigmaMultiple;
+
+        std::stringstream result;
+        /* The sample variance needs at least two samples, and identical samples have zero spread. Feeding
+         * NaN or zero into log10() would make the magnitude non-finite and its cast to int undefined.
+         * Format the value without an uncertainty in that case. */
+        if ( !std::isfinite( uncertainty ) || ( uncertainty <= 0 ) ) {
+            result << std::setprecision( 6 );
+            if ( includeBounds ) {
+                result << min << " <= ";
+            }
+            result << average();
+            if ( includeBounds ) {
+                result << " <= " << max;
+            }
+            return result.str();
+        }
+
         /* Round uncertainty and value according to DIN 1333
          * @see https://www.tu-chemnitz.de/physik/PGP/files/Allgemeines/Rundungsregeln.pdf */
 
@@ -119,7 +136,6 @@ struct Statistics
          *       integrating unit formatting into this routine. E.g., do not write (13000 +- 1000) MB but instead
          *       (13 +- 1) GB.
          */
-        std::stringstream result;
         result << std::fixed << std::setprecision( static_cast<int>( std::max( -magnitude, 0. ) ) );
 
         if ( includeBounds ) {
