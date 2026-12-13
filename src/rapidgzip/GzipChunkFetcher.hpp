@@ -268,6 +268,7 @@ public:
             }
         }
         m_markersBeingReplaced.clear();
+        m_unsplitBlocks.clear();
         BaseType::clearCache();
     }
 
