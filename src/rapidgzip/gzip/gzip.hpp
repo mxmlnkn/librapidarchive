@@ -297,55 +297,68 @@ readHeader( gzip::BitReader& bitReader,
 inline Error
 checkHeader( gzip::BitReader& bitReader )
 {
-    const auto readBytes = bitReader.read<3 * BYTE_SIZE>();
-    if ( readBytes != MAGIC_BYTES_GZIP ) {
-        return Error::INVALID_GZIP_HEADER;
+    try {
+        bitReader.peek<1>();
+    } catch ( const EndOfFileReached& ) {
+        return Error::END_OF_FILE;
     }
 
-    const auto flags = bitReader.read<BYTE_SIZE>();
-    bitReader.read<4 * BYTE_SIZE>();  // modification time
-    bitReader.read<BYTE_SIZE>();  // extra flags
-    bitReader.read<BYTE_SIZE>();  // OS identifier
+    try {
+        const auto readBytes = bitReader.read<3 * BYTE_SIZE>();
+        if ( readBytes != MAGIC_BYTES_GZIP ) {
+            return Error::INVALID_GZIP_HEADER;
+        }
 
-    const auto skipZeroTerminatedString =
-        [&bitReader] () -> Error
-        {
-            while ( true ) {
-                if ( bitReader.eof() ) {
-                    return Error::EOF_ZERO_STRING;
+        const auto flags = bitReader.read<BYTE_SIZE>();
+        bitReader.read<4 * BYTE_SIZE>();  // modification time
+        bitReader.read<BYTE_SIZE>();  // extra flags
+        bitReader.read<BYTE_SIZE>();  // OS identifier
+
+        const auto skipZeroTerminatedString =
+            [&bitReader] () -> Error
+            {
+                while ( true ) {
+                    if ( bitReader.eof() ) {
+                        return Error::EOF_ZERO_STRING;
+                    }
+                    if ( bitReader.read<BYTE_SIZE>() == 0 ) {
+                        return Error::NONE;
+                    }
                 }
-                if ( bitReader.read<BYTE_SIZE>() == 0 ) {
-                    return Error::NONE;
-                }
+            };
+
+        if ( ( flags & ( 1U << 2U ) ) != 0 ) {
+            const auto length = static_cast<size_t>( bitReader.read<16>() );
+            const auto expectedOffset = bitReader.tell() + static_cast<uintmax_t>( length ) * BYTE_SIZE;
+            if ( bitReader.seek( static_cast<long long int>( length ) * BYTE_SIZE, SEEK_CUR ) != expectedOffset ) {
+                return Error::INCOMPLETE_GZIP_HEADER;
             }
-        };
-
-    if ( ( flags & ( 1U << 2U ) ) != 0 ) {
-        const auto length = bitReader.read<16>();
-        bitReader.seek( static_cast<long long int>( length ) * BYTE_SIZE, SEEK_CUR );
-    }
-
-    Error error = Error::NONE;
-
-    if ( ( flags & ( 1U << 3U ) ) != 0 ) {
-        error = skipZeroTerminatedString();
-        if ( error != Error::NONE ) {
-            return error;
         }
-    }
 
-    if ( ( flags & ( 1U << 4U ) ) != 0 ) {
-        error = skipZeroTerminatedString();
-        if ( error != Error::NONE ) {
-            return error;
+        Error error = Error::NONE;
+
+        if ( ( flags & ( 1U << 3U ) ) != 0 ) {
+            error = skipZeroTerminatedString();
+            if ( error != Error::NONE ) {
+                return error;
+            }
         }
-    }
 
-    if ( ( flags & ( 1U << 1U ) ) != 0 ) {
-        bitReader.read<16>();  // CRC16
-    }
+        if ( ( flags & ( 1U << 4U ) ) != 0 ) {
+            error = skipZeroTerminatedString();
+            if ( error != Error::NONE ) {
+                return error;
+            }
+        }
 
-    return Error::NONE;
+        if ( ( flags & ( 1U << 1U ) ) != 0 ) {
+            bitReader.read<16>();  // CRC16
+        }
+
+        return Error::NONE;
+    } catch ( const EndOfFileReached& ) {
+        return Error::INCOMPLETE_GZIP_HEADER;
+    }
 }
 
 

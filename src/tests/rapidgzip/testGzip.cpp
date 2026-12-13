@@ -1007,6 +1007,69 @@ testSerialDecoderRejectsTruncationAfterHeader( const std::filesystem::path& root
 
 
 void
+testCheckHeaderReturnsErrorsForTruncatedInput()
+{
+    /* FNAME is set with a one-byte name, so the header ends at byte 12. */
+    const std::vector<uint8_t> header = {
+        0x1F, 0x8B, 0x08, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 'a', 0x00,
+    };
+
+    for ( size_t size = 0; size <= header.size(); ++size ) {
+        const std::vector<uint8_t> truncated( header.begin(), header.begin() + static_cast<std::ptrdiff_t>( size ) );
+        gzip::BitReader bitReader( std::make_unique<BufferViewFileReader>( truncated ) );
+
+        std::optional<Error> error;
+        try {
+            error = gzip::checkHeader( bitReader );
+        } catch ( const std::exception& exception ) {
+            std::cerr << "checkHeader threw for size " << size << ": " << exception.what() << "\n";
+        }
+        REQUIRE( error.has_value() );
+
+        if ( size == 0 ) {
+            REQUIRE_EQUAL( *error, Error::END_OF_FILE );
+        } else if ( size < header.size() ) {
+            /* An unterminated FNAME is reported specifically, all other incomplete fixed fields generically. */
+            REQUIRE( *error != Error::NONE );
+        } else {
+            REQUIRE_EQUAL( *error, Error::NONE );
+        }
+    }
+
+    /* Invalid magic bytes are a returned error as well and were already handled before the EOF fix. */
+    const std::vector<uint8_t> invalidMagic = { 0x00, 0x00, 0x00 };
+    gzip::BitReader bitReader( std::make_unique<BufferViewFileReader>( invalidMagic ) );
+    REQUIRE_EQUAL( gzip::checkHeader( bitReader ), Error::INVALID_GZIP_HEADER );
+
+    /* A declared FEXTRA field that does not fit into the available data is not a complete header. The reader
+     * used to clamp the seek to the end of the buffer and report the wrong header end. */
+    {
+        const std::vector<uint8_t> truncatedExtra = {
+            0x1F, 0x8B, 0x08, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0xFF, 0xFF,
+        };
+        gzip::BitReader extraReader( std::make_unique<BufferViewFileReader>( truncatedExtra ) );
+        REQUIRE_EQUAL( gzip::checkHeader( extraReader ), Error::INCOMPLETE_GZIP_HEADER );
+
+        const std::vector<uint8_t> partiallyTruncatedExtra = {
+            0x1F, 0x8B, 0x08, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x04, 0x00, 0x01, 0x02,
+        };
+        gzip::BitReader partialReader( std::make_unique<BufferViewFileReader>( partiallyTruncatedExtra ) );
+        REQUIRE_EQUAL( gzip::checkHeader( partialReader ), Error::INCOMPLETE_GZIP_HEADER );
+    }
+
+    /* A complete FEXTRA field is skipped and the reported header end is the real end. */
+    {
+        const std::vector<uint8_t> extraHeader = {
+            0x1F, 0x8B, 0x08, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x04, 0x00, 0x01, 0x02, 0x03, 0x04,
+        };
+        gzip::BitReader extraReader( std::make_unique<BufferViewFileReader>( extraHeader ) );
+        REQUIRE_EQUAL( gzip::checkHeader( extraReader ), Error::NONE );
+        REQUIRE_EQUAL( extraReader.tell(), extraHeader.size() * BYTE_SIZE );
+    }
+}
+
+
+void
 testFileTypeDetectionWithTruncatedHeader()
 {
     /* Two bytes whose first three bits look like a deflate header. Detection must return no type instead of
@@ -1184,6 +1247,7 @@ main( int    argc,
         testCloning( encodedFilePath );
     }
 
+    testCheckHeaderReturnsErrorsForTruncatedInput();
     testFileTypeDetectionWithTruncatedHeader();
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";
