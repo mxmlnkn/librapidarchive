@@ -11,10 +11,10 @@ from libc.stdio cimport SEEK_SET
 from libcpp.string cimport string
 from libcpp.map cimport map
 from libcpp.optional cimport optional
-from libcpp.vector cimport vector
 from libcpp cimport bool
-from cpython.buffer cimport PyObject_GetBuffer, PyBuffer_Release, PyBUF_ANY_CONTIGUOUS, PyBUF_SIMPLE, PyBUF_WRITABLE, PyBUF_C_CONTIGUOUS
+from cpython.buffer cimport PyObject_GetBuffer, PyBuffer_Release, PyBUF_WRITABLE, PyBUF_C_CONTIGUOUS
 from cpython.ref cimport PyObject
+from cpython.unicode cimport PyUnicode_AsUTF8AndSize
 
 import builtins
 import io
@@ -440,21 +440,24 @@ def open(filename: FileOrPath, parallelization: int = 1) -> IndexedBzip2File:
 
 def cli() -> None:
     args = sys.argv
-    cdef char** cargs = <char**> malloc(len(args) * sizeof(char*))
-    cdef vector[Py_buffer] buffers
-    buffers.resize(len(args))
+    cdef char** cargs = NULL
+    cdef Py_ssize_t argLength
 
     try:
+        cargs = <char**> malloc(len(args) * sizeof(char*))
+        if cargs == NULL:
+            raise MemoryError()
+
+        # PyUnicode_AsUTF8AndSize returns a buffer owned by the unicode object. The argv strings stay alive in
+        # sys.argv for the whole call, so the pointers remain valid without extra buffer references.
         for i, arg in enumerate(args):
-            if PyObject_GetBuffer(arg.encode(), &buffers[i], PyBUF_SIMPLE | PyBUF_ANY_CONTIGUOUS) < 0:
+            cargs[i] = <char*>PyUnicode_AsUTF8AndSize(arg, &argLength)
+            if cargs[i] == NULL:
                 raise
-            cargs[i] = <char*>buffers[i].buf
 
         return ibzip2CLI(<int>len(args), cargs)
     finally:
         free(cargs)
-        for buffer in buffers:
-            PyBuffer_Release(&buffer)
 
 
 __version__ = '2.0.1'
