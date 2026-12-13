@@ -229,6 +229,41 @@ private:
         return m_stream.avail_in * BYTE_SIZE + ( static_cast<uint32_t>( m_stream.data_type ) & 0b11'1111U );
     }
 
+    [[nodiscard]] bool
+    hasInputWithinRange()
+    {
+        if ( m_stream.avail_in > 0 ) {
+            return true;
+        }
+        if ( m_bitReader.tell() >= m_encodedUntilOffset ) {
+            return false;
+        }
+        try {
+            (void)m_bitReader.peek<1>();
+            return true;
+        } catch ( const EndOfFileReached& ) {
+            return false;
+        }
+    }
+
+    /**
+     * Running out of input in the middle of a deflate stream at the end of the file must not be reported
+     * as a successful partial read. Output-limited reads still have free space in the output buffer and
+     * exact chunks that end before the file end are validated by their exact stop offset.
+     */
+    void
+    throwIfTruncatedAtFileEnd() const
+    {
+        const auto fileSizeBits = m_bitReader.size();
+        if ( fileSizeBits
+             && ( m_stream.avail_out > 0 )
+             && ( m_bitReader.tell() >= m_encodedUntilOffset )
+             && ( m_encodedUntilOffset >= *fileSizeBits ) )
+        {
+            throw EndOfFileReached();
+        }
+    }
+
     template<size_t SIZE>
     std::array<std::byte, SIZE>
     readBytes();
@@ -354,6 +389,9 @@ ZlibInflateWrapper::readStream( uint8_t* const output,
     m_stream.total_out = 0;
 
     if ( m_needToReadHeader ) {
+        if ( !hasInputWithinRange() ) {
+            return { 0, std::nullopt };
+        }
         readHeader();
         m_needToReadHeader = false;
     }
@@ -378,6 +416,7 @@ ZlibInflateWrapper::readStream( uint8_t* const output,
          * @see https://github.com/madler/zlib/blob/09155eaa2f9270dc4ed1fa13e2b4b2613e6e4851/zlib.h#L511C68-L513C31
          */
         if ( errorCode == Z_BUF_ERROR ) {
+            throwIfTruncatedAtFileEnd();
             break;
         }
 
@@ -438,7 +477,16 @@ ZlibInflateWrapper::readStream( uint8_t* const output,
             std::optional<Footer> footer;
             if ( m_windowFlags < 0 ) {
                 footer = readFooter();
-                readHeader();
+                const auto footerEnd = tellCompressed();
+                if ( footerEnd >= m_encodedUntilOffset ) {
+                    /* A completed stream without remaining encoded bytes is a clean end. The next call
+                     * probes for another header and returns no data at physical EOF. */
+                    m_needToReadHeader = true;
+                } else if ( hasInputWithinRange() ) {
+                    readHeader();
+                } else {
+                    m_needToReadHeader = true;
+                }
             }
 
             m_stream.next_out = output + decodedSize;
@@ -448,6 +496,7 @@ ZlibInflateWrapper::readStream( uint8_t* const output,
         }
 
         if ( !progressedBits && !progressedOutput ) {
+            throwIfTruncatedAtFileEnd();
             break;
         }
     }

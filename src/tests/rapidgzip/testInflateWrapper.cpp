@@ -960,6 +960,67 @@ testCompressIncompressibleWithIsal()
 #endif
 
 
+
+/**
+ * Truncating a gzip file in the middle of the deflate stream must not be reported as a successful decode.
+ * Both wrappers must throw instead of returning the partial output as a normal end of the buffer.
+ */
+template<typename InflateWrapper>
+void
+testRejectsMidStreamTruncation( const std::filesystem::path& rootFolder )
+{
+    const auto encoded = readFile<std::vector<uint8_t> >( rootFolder / "base64-32KiB.gz" );
+    REQUIRE( encoded.size() > 24000 );
+
+    size_t headerBytes{ 0 };
+    {
+        gzip::BitReader bitReader( std::make_unique<BufferViewFileReader>( encoded ) );
+        REQUIRE_EQUAL( gzip::readHeader( bitReader ).second, Error::NONE );
+        REQUIRE_EQUAL( bitReader.tell() % BYTE_SIZE, uintmax_t{ 0 } );
+        headerBytes = static_cast<size_t>( bitReader.tell() / BYTE_SIZE );
+    }
+
+    /* Both early cuts, which leave only a few deflate bytes, and late cuts, which remove most of the stream,
+     * used to return a successful partial decode from the ISA-l wrapper. Keep the header intact so that the
+     * early cuts really are mid-deflate truncations. */
+    std::vector<size_t> truncatedSizes;
+    for ( const auto deflateBytes : { 1U, 2U, 3U, 4U, 6U, 10U, 24U, 64U, 256U, 1024U } ) {
+        truncatedSizes.emplace_back( headerBytes + deflateBytes );
+    }
+    for ( const auto bytesToCut : { 50U, 200U, 1000U, 4000U, 8000U, 12000U, 16000U, 20000U, 24000U } ) {
+        truncatedSizes.emplace_back( encoded.size() - bytesToCut );
+    }
+
+    for ( const auto truncatedSize : truncatedSizes ) {
+        const auto truncated = std::vector<uint8_t>(
+            encoded.begin(), encoded.begin() + static_cast<std::ptrdiff_t>( truncatedSize ) );
+        REQUIRE( truncatedSize > headerBytes );
+
+        gzip::BitReader bitReader( std::make_unique<BufferViewFileReader>( truncated ) );
+        REQUIRE_EQUAL( gzip::readHeader( bitReader ).second, Error::NONE );
+        InflateWrapper inflateWrapper( std::move( bitReader ), truncated.size() * BYTE_SIZE );
+        inflateWrapper.setFileType( FileType::GZIP );
+
+        std::vector<uint8_t> output( 4_Ki );
+        bool threw{ false };
+        try {
+            for ( size_t i = 0; i < 100; ++i ) {
+                const auto [decompressedSize, footer] = inflateWrapper.readStream( output.data(), output.size() );
+                if ( ( decompressedSize == 0 ) && !footer ) {
+                    break;
+                }
+            }
+        } catch ( const std::exception& ) {
+            threw = true;
+        }
+        if ( !threw ) {
+            std::cerr << "Truncating to " << truncatedSize << " B did not throw!\n";
+        }
+        REQUIRE( threw );
+    }
+}
+
+
 void
 testStoppingPoints()
 {
@@ -1145,8 +1206,10 @@ main( int    argc,
 #ifdef LIBRAPIDARCHIVE_WITH_ISAL
     testSmallBuffers<IsalInflateWrapper>();
     testCompressIncompressibleWithIsal();
+    testRejectsMidStreamTruncation<IsalInflateWrapper>( rootFolder );
 #endif
     testSmallBuffers<ZlibInflateWrapper>();
+    testRejectsMidStreamTruncation<ZlibInflateWrapper>( rootFolder );
 
     testGzipHeaderSkip();
     testCompressionRejectsOversizedInput();

@@ -371,15 +371,23 @@ IsalInflateWrapper::readStream( uint8_t* const output,
             /* If we started with raw deflate, then we also have to skip over the gzip footer.
              * Assuming we are decoding gzip and not zlib or multiple raw deflate streams. */
             const auto footer = readFooter();  // This resets m_stream.total_out
+            const auto footerEnd = tellCompressed();
+            const auto noMoreInput = footerEnd >= m_encodedUntilOffset;
             if ( ( m_stream.points_to_stop_at & ISAL_STOPPING_POINT_END_OF_STREAM ) != 0 ) {
                 m_needToReadHeader = true;
                 m_stream.stopped_at = ISAL_STOPPING_POINT_END_OF_STREAM;
+            } else if ( noMoreInput ) {
+                /* A completed stream without any remaining encoded bytes is a clean end, also for raw deflate
+                 * streams. The next call tries to read another header and returns no data at physical EOF. */
+                m_needToReadHeader = true;
             } else {
                 const auto headerSuccess = readHeader();
                 if ( headerSuccess
                      && ( ( m_stream.points_to_stop_at & ISAL_STOPPING_POINT_END_OF_STREAM_HEADER ) != 0 ) )
                 {
                     m_stream.stopped_at = ISAL_STOPPING_POINT_END_OF_STREAM_HEADER;
+                } else if ( !headerSuccess ) {
+                    m_needToReadHeader = true;
                 }
             }
 
@@ -390,6 +398,18 @@ IsalInflateWrapper::readStream( uint8_t* const output,
         }
 
         if ( !progressed ) {
+            /* Running out of input in the middle of a deflate stream at the end of the file must not be
+             * reported as a successful partial read. An output-limited read returns above via avail_out or
+             * the loop condition and is not affected. Exact chunks that end before the file end legitimately
+             * stop here and are validated by their exact stop offset. */
+            if ( ( m_stream.block_state != ISAL_BLOCK_FINISH ) && ( m_bitReader.tell() >= m_encodedUntilOffset ) ) {
+                /* A deflate block that is not finished and for which no encoded bytes remain is only valid
+                 * if the chunk intentionally ends before the file end. At the file end it is a truncated stream. */
+                if ( const auto fileSizeBits = m_bitReader.size();
+                     fileSizeBits && ( static_cast<uintmax_t>( m_encodedUntilOffset ) >= *fileSizeBits ) ) {
+                    throw EndOfFileReached();
+                }
+            }
             break;
         }
     }
@@ -505,6 +525,17 @@ IsalInflateWrapper::readHeader()
 
     case FileType::DEFLATE:
         /* There is no outer header to read. We need to directly read the deflate stream next. */
+        if ( hasInput() ) {
+            return true;
+        }
+        if ( m_bitReader.tell() >= m_encodedUntilOffset ) {
+            return false;
+        }
+        try {
+            (void)m_bitReader.peek<1>();
+        } catch ( const EndOfFileReached& ) {
+            return false;
+        }
         return true;
 
     case FileType::BGZF:
