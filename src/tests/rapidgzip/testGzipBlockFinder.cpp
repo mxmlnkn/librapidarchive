@@ -157,21 +157,21 @@ testUncompressedBlockFinderAtStart()
     const std::vector<uint8_t> data{ 0x01, 0x04, 0x00, 0xFB, 0xFF, 'a', 'b', 'c', 'd' };
     gzip::BitReader bitReader( std::make_unique<BufferViewFileReader>( data ) );
     const auto result = blockfinder::seekToNonFinalUncompressedDeflateBlock( bitReader );
-    REQUIRE_EQUAL( result.first, std::numeric_limits<size_t>::max() );
-    REQUIRE_EQUAL( result.second, std::numeric_limits<size_t>::max() );
+    REQUIRE_EQUAL( result.first, std::numeric_limits<uint64_t>::max() );
+    REQUIRE_EQUAL( result.second, std::numeric_limits<uint64_t>::max() );
 }
 
 
 void
-testUncompressedBlockFinder( const std::filesystem::path&                   path,
-                             const std::vector<std::pair<size_t, size_t> >& expected )
+testUncompressedBlockFinder( const std::filesystem::path&                       path,
+                             const std::vector<std::pair<uint64_t, uint64_t> >& expected )
 {
     gzip::BitReader bitReader( std::make_unique<StandardFileReader>( path.string() ) );
 
-    std::vector<std::pair<size_t, size_t> > foundRanges;
+    std::vector<std::pair<uint64_t, uint64_t> > foundRanges;
     while ( true ) {
         const auto foundRange = blockfinder::seekToNonFinalUncompressedDeflateBlock( bitReader );
-        if ( foundRange.first == std::numeric_limits<size_t>::max() ) {
+        if ( foundRange.first == std::numeric_limits<uint64_t>::max() ) {
             break;
         }
 
@@ -209,7 +209,7 @@ testUncompressedBlockFinder( const std::filesystem::path&                   path
     for ( size_t offset = 0; offset < bitReader.size().value(); offset += BLOCK_SIZE ) {
         bitReader.seek( static_cast<long long int>( offset ) );
         const auto foundRange = blockfinder::seekToNonFinalUncompressedDeflateBlock( bitReader, offset + BLOCK_SIZE );
-        if ( foundRange.first != std::numeric_limits<size_t>::max() ) {
+        if ( foundRange.first != std::numeric_limits<uint64_t>::max() ) {
             const auto validResult = rangesIntersect( foundRange, std::make_pair( offset, offset + BLOCK_SIZE ) );
             REQUIRE( validResult );
             if ( !validResult ) {
@@ -402,7 +402,7 @@ main( int    argc,
     /* Because the whole file consists of compressed blocks, the +5 can be easily explained.
      * After a compressed block, the next one will begin at byte-boundary but the latest it might begin is at
      * the next byte boundary minus 3 0-bits (non-final block + block type 0b00). */
-    const std::vector<std::pair<size_t, size_t> > expectedOffsetRanges = {
+    const std::vector<std::pair<uint64_t, uint64_t> > expectedOffsetRanges = {
         { 24ULL    * BYTE_SIZE - 2ULL, 24ULL    * BYTE_SIZE + 5ULL },
         { 32806ULL * BYTE_SIZE       , 32806ULL * BYTE_SIZE + 5ULL },
         { 65604ULL * BYTE_SIZE       , 65604ULL * BYTE_SIZE + 5ULL },

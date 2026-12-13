@@ -285,6 +285,33 @@ testBlockSplit()
 
 
 void
+testLargeEncodedOffsetBoundary()
+{
+    constexpr uint64_t largeOffset = ( 1ULL << 32U ) + 100U;
+
+    ChunkData chunk;
+    chunk.encodedOffsetInBits = 1ULL << 32U;
+    chunk.configuration.windowSparsity = false;
+
+    std::vector<Subchunk> subchunks;
+    GzipChunk<ChunkData>::startNewSubchunk( subchunks, chunk.encodedOffsetInBits );
+    subchunks.back().decodedSize = 1024;
+
+    gzip::BitReader bitReader{ std::make_unique<BufferedFileReader>( std::vector<char>( 1024, 0 ) ) };
+
+    GzipChunk<ChunkData>::appendDeflateBlockBoundary( chunk, subchunks, bitReader, largeOffset,
+                                                      /* decodedOffset */ 1024 );
+    GzipChunk<ChunkData>::finalizeChunk( chunk, std::move( subchunks ), bitReader, largeOffset + 200 );
+
+    REQUIRE_EQUAL( chunk.blockBoundaries.size(), 1U );
+    REQUIRE_EQUAL( chunk.blockBoundaries.back().encodedOffset, largeOffset );
+    REQUIRE_EQUAL( chunk.encodedEndOffsetInBits, largeOffset + 200 );
+    REQUIRE_EQUAL( chunk.encodedSizeInBits, uint64_t{ 300 } );
+    REQUIRE_EQUAL( chunk.subchunks().back().encodedSize, uint64_t{ 300 } );
+}
+
+
+void
 testIsalBug()
 {
     /**
@@ -1073,6 +1100,7 @@ main( int    argc,
     }
 
     testBlockSplit();
+    testLargeEncodedOffsetBoundary();
 
     const std::string binaryFilePath( argv[0] );
     std::string binaryFolder = ".";

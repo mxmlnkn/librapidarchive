@@ -151,7 +151,7 @@ public:
     finalizeChunk( ChunkData&              chunk,
                    std::vector<Subchunk>&& subchunks,
                    gzip::BitReader&        bitReader,
-                   const size_t            nextBlockOffset )
+                   const uint64_t          nextBlockOffset )
     {
         /* Finalize started subchunk. Merge with previous one if it is very small. */
         subchunks.back().encodedSize = nextBlockOffset - subchunks.back().encodedOffset;
@@ -177,7 +177,7 @@ public:
     appendDeflateBlockBoundary( ChunkData&             chunk,
                                 std::vector<Subchunk>& subchunks,
                                 gzip::BitReader&       bitReader,
-                                const size_t           encodedOffset,
+                                const uint64_t         encodedOffset,
                                 const size_t           decodedOffset )
     {
         /* Try to append the block boundary, and preemptively return if the boundary already exists. */
@@ -531,7 +531,7 @@ public:
         /* Loop over possibly gzip streams and deflate blocks. We cannot use GzipReader even though it does
          * something very similar because GzipReader only works with fully decodable streams but we
          * might want to return buffer with placeholders in case we don't know the initial window, yet! */
-        size_t nextBlockOffset{ 0 };
+        uint64_t nextBlockOffset{ 0 };
     #ifdef LIBRAPIDARCHIVE_WITH_ISAL
         size_t cleanDataCount{ 0 };
         size_t lastWindowCheckOffset{ 0 };
@@ -850,7 +850,7 @@ public:
         }
 
         const auto tryToDecode =
-            [&] ( const std::pair<size_t, size_t>& offset ) -> std::optional<ChunkData>
+            [&] ( const std::pair<uint64_t, uint64_t>& offset ) -> std::optional<ChunkData>
             {
                 try {
                     /* For decoding, it does not matter whether we seek to offset.first or offset.second but it did
@@ -919,18 +919,18 @@ public:
          */
 
         const auto findNextDynamic =
-            [&] ( size_t beginOffset, size_t endOffset ) {
+            [&] ( auto beginOffset, auto endOffset ) {
                 if ( beginOffset >= endOffset ) {
-                    return std::numeric_limits<size_t>::max();
+                    return std::numeric_limits<uint64_t>::max();
                 }
                 bitReader.seekTo( beginOffset );
                 return blockfinder::seekToNonFinalDynamicDeflateBlock( bitReader, endOffset );
             };
 
         const auto findNextUncompressed =
-            [&] ( size_t beginOffset, size_t endOffset ) {
+            [&] ( auto beginOffset, auto endOffset ) {
                 if ( beginOffset >= endOffset ) {
-                    return std::make_pair( std::numeric_limits<size_t>::max(), std::numeric_limits<size_t>::max() );
+                    return std::make_pair( std::numeric_limits<uint64_t>::max(), std::numeric_limits<uint64_t>::max() );
                 }
                 bitReader.seekTo( beginOffset );
                 return blockfinder::seekToNonFinalUncompressedDeflateBlock( bitReader, endOffset );
@@ -965,7 +965,7 @@ public:
                 }
 
                 /* Choose the lower offset to test next. */
-                std::pair<size_t, size_t> offsetToTest;
+                std::pair<uint64_t, uint64_t> offsetToTest;
                 if ( dynamicHuffmanOffset < uncompressedOffsetRange.first ) {
                     offsetToTest = { dynamicHuffmanOffset, dynamicHuffmanOffset };
                     dynamicHuffmanOffset = findNextDynamic( dynamicHuffmanOffset + 1, chunkEnd );

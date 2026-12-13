@@ -161,14 +161,14 @@ inline constexpr std::array<int8_t, 1U << 15U> NEXT_DYNAMIC_DEFLATE_CANDIDATE_LU
  * The idea is that fixed huffman blocks should be very rare and uncompressed blocks can be found very fast in a
  * separate run over the data (to be implemented).
  *
- * @param untilOffset All returned matches will be smaller than this offset or `std::numeric_limits<size_t>::max()`.
+ * @param untilOffset All returned matches will be smaller than this offset or `std::numeric_limits<uint64_t>::max()`.
  */
 template<uint8_t CACHED_BIT_COUNT = OPTIMAL_NEXT_DEFLATE_LUT_SIZE>
-[[nodiscard]] size_t
+[[nodiscard]] uint64_t
 seekToNonFinalDynamicDeflateBlock( gzip::BitReader& bitReader,
-                                   size_t const     untilOffset = std::numeric_limits<size_t>::max() )
+                                   uint64_t const   untilOffset = std::numeric_limits<uint64_t>::max() )
 {
-    const auto oldOffset = bitReader.tell();
+    const auto oldOffset = static_cast<uint64_t>( bitReader.tell() );
 
     try
     {
@@ -190,7 +190,7 @@ seekToNonFinalDynamicDeflateBlock( gzip::BitReader& bitReader,
                        "It must fit into 64-bit and it also must fit the largest possible jump in the LUT." );
         auto bitBufferPrecodeBits = bitReader.read<ALL_PRECODE_BITS>();
 
-        for ( size_t offset = oldOffset; offset < untilOffset; ) {
+        for ( auto offset = oldOffset; offset < untilOffset; ) {
             auto nextPosition = NEXT_DYNAMIC_DEFLATE_CANDIDATE_LUT<CACHED_BIT_COUNT>[bitBufferForLUT];
             const auto bitsToLoad = std::abs( nextPosition );
 
@@ -294,6 +294,6 @@ seekToNonFinalDynamicDeflateBlock( gzip::BitReader& bitReader,
         /* This might happen when calling readDynamicHuffmanCoding quite some bytes before the end! */
     }
 
-    return std::numeric_limits<size_t>::max();
+    return std::numeric_limits<uint64_t>::max();
 }
 }  // rapidgzip::blockfinder

@@ -183,7 +183,7 @@ public:
     readStream( uint8_t* output,
                 size_t   outputSize );
 
-    [[nodiscard]] size_t
+    [[nodiscard]] uintmax_t
     tellCompressed() const
     {
         return m_bitReader.tell() - getUnusedBits();

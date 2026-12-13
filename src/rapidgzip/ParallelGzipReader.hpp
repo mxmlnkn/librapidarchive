@@ -626,7 +626,7 @@ public:
                 std::min<uint64_t>( blockSize - offsetInBlock, nBytesToRead - nBytesDecoded ) );
 
             [[maybe_unused]] const auto tCRC32Start = now();
-            std::optional<size_t> firstBlockEncodedOffset;
+            std::optional<uint64_t> firstBlockEncodedOffset;
             if ( m_checksumVerifier.needsFirstBlockOffset( *chunkData ) && m_blockFinder ) {
                 const auto [offset, errorCode] = m_blockFinder->get( /* block index */ 0, /* timeout */ 0 );
                 if ( offset && ( errorCode == BlockFinder::GetReturnCode::SUCCESS ) ) {

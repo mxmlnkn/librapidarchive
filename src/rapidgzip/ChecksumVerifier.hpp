@@ -100,9 +100,9 @@ public:
      * chunk is processed at most once so that the running state and the verification counters stay consistent.
      */
     void
-    processChunk( const ChunkData&            chunkData,
-                  const size_t                chunkDecodedOffset,
-                  const std::optional<size_t> firstBlockEncodedOffset = std::nullopt )
+    processChunk( const ChunkData&              chunkData,
+                  const size_t                  chunkDecodedOffset,
+                  const std::optional<uint64_t> firstBlockEncodedOffset = std::nullopt )
     {
         if ( hasUncompressedSizeField( chunkData.configuration.fileType ) ) {
             processStreamSizes( chunkData, chunkDecodedOffset );
