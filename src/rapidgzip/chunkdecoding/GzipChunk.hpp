@@ -387,7 +387,7 @@ public:
                      * To extend the effective maximum chunk size limit, it would suffice to replace the markers
                      * only when exactly exceeding the limit. */
                     if ( result.containsMarkers() && getWindow
-                         && ( ( ( alreadyDecoded - lastWindowCheckOffset >= windowCheckInterval() )
+                         && ( ( ( alreadyDecoded + nBytesRead - lastWindowCheckOffset >= windowCheckInterval() )
                                 && ( result.sizeInBytes() >= maxDecompressedChunkSize / 2 ) )
                               || ( result.sizeInBytes() >= maxDecompressedChunkSize ) ) ) {
                         if ( const auto previousWindow = getWindow( result.encodedOffsetInBits ) ) {
