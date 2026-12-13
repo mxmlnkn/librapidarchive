@@ -102,7 +102,10 @@ def _hasValidFileno(file: Any) -> bool:
 
 
 def _fsencodePath(file: FileOrPath) -> bytes:
-    return os.fsencode(os.fspath(file))
+    path = os.fsencode(os.fspath(file))
+    if b'\0' in path:
+        raise ValueError("embedded null byte in path")
+    return path
 
 
 cdef class _IndexedBzip2File():
@@ -124,7 +127,7 @@ cdef class _IndexedBzip2File():
         elif _isFileObject(file):
             self.bz2reader = new BZ2Reader(<PyObject*>file)
         elif isinstance(file, bytes):
-            self.bz2reader = new BZ2Reader(<string>file)
+            self.bz2reader = new BZ2Reader(<string>_fsencodePath(file))
         elif isinstance(file, basestring) and hasattr(file, 'encode'):
             # Note that BytesIO also is an instance of basestring but fortunately has no encode method!
             self.bz2reader = new BZ2Reader(<string>_fsencodePath(file))
@@ -248,7 +251,7 @@ cdef class _IndexedBzip2FileParallel():
         elif _isFileObject(file):
             self.bz2reader = new ParallelBZ2Reader(<PyObject*>file, <int>parallelization)
         elif isinstance(file, bytes):
-            self.bz2reader = new ParallelBZ2Reader(<string>file, <int>parallelization)
+            self.bz2reader = new ParallelBZ2Reader(<string>_fsencodePath(file), <int>parallelization)
         elif isinstance(file, basestring) and hasattr(file, 'encode'):
             # Note that BytesIO also is an instance of basestring but fortunately has no encode method!
             self.bz2reader = new ParallelBZ2Reader(<string>_fsencodePath(file), <int>parallelization)

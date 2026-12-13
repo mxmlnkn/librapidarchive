@@ -60,7 +60,10 @@ def _hasValidFileno(file: Any) -> bool:
 
 
 def _fsencodePath(file: FileOrPath) -> bytes:
-    return os.fsencode(os.fspath(file))
+    path = os.fsencode(os.fspath(file))
+    if b'\0' in path:
+        raise ValueError("embedded null byte in path")
+    return path
 
 
 cdef extern from "tools/ibzip2.cpp":
@@ -133,7 +136,7 @@ cdef class _IndexedBzip2File():
         elif _isFileObject(file):
             self.bz2reader = new BZ2Reader(<PyObject*>file)
         elif isinstance(file, bytes):
-            self.bz2reader = new BZ2Reader(<string>file)
+            self.bz2reader = new BZ2Reader(<string>_fsencodePath(file))
         elif isinstance(file, str) and hasattr(file, 'encode'):
             # Note that BytesIO also is an instance of str but fortunately has no encode method!
             self.bz2reader = new BZ2Reader(<string>_fsencodePath(file))
@@ -257,7 +260,7 @@ cdef class _IndexedBzip2FileParallel():
         elif _isFileObject(file):
             self.bz2reader = new ParallelBZ2Reader(<PyObject*>file, <int>parallelization)
         elif isinstance(file, bytes):
-            self.bz2reader = new ParallelBZ2Reader(<string>file, <int>parallelization)
+            self.bz2reader = new ParallelBZ2Reader(<string>_fsencodePath(file), <int>parallelization)
         elif isinstance(file, str) and hasattr(file, 'encode'):
             # Note that BytesIO also is an instance of str but fortunately has no encode method!
             self.bz2reader = new ParallelBZ2Reader(<string>_fsencodePath(file), <int>parallelization)
@@ -518,7 +521,7 @@ cdef class _RapidgzipFile():
             )
         elif isinstance(file, bytes):
             self.gzipReader = new ParallelGzipReader[RapidgzipChunkData](
-                <string>file, <size_t>parallelization, <uint64_t>chunk_size, <IOReadMethod>io_read_method
+                <string>_fsencodePath(file), <size_t>parallelization, <uint64_t>chunk_size, <IOReadMethod>io_read_method
             )
         elif isinstance(file, str) and hasattr(file, 'encode'):
             # Note that BytesIO also is an instance of str but fortunately has no encode method!

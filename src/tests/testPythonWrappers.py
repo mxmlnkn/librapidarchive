@@ -661,6 +661,27 @@ def testNonUtf8StringPath():
                 assert reader.read() == contents
 
 
+def testEmbeddedNullInPathIsRejected():
+    contents = b'embedded null test\n' * 1000
+    with tempfile.TemporaryDirectory() as temporaryDirectory:
+        for extension, compressed, openReader in [
+            ('.gz', gzip.compress(contents), lambda path: RapidgzipFile(path, parallelization=1)),
+            ('.bz2', bz2.compress(contents), lambda path: IndexedBzip2File(path, parallelization=1)),
+        ]:
+            path = os.path.join(temporaryDirectory, 'valid' + extension)
+            with open(path, 'wb') as file:
+                file.write(compressed)
+
+            for badPath in (path + '\0ignored' + extension, os.fsencode(path) + b'\0ignored'):
+                try:
+                    reader = openReader(badPath)
+                except ValueError:
+                    pass
+                else:
+                    reader.close()
+                    raise AssertionError(f"Embedded null byte in {badPath!r} was accepted")
+
+
 class OversizedReadFile:
     """File-like object violating the read(size) contract by returning more data than requested."""
 
@@ -979,6 +1000,7 @@ if __name__ == '__main__':
     testIndexedBzip2BytesPath()
     testPathLikeOnlyObjects()
     testNonUtf8StringPath()
+    testEmbeddedNullInPathIsRejected()
     testUnclosedFileAtInterpreterShutdown()
     testReadReturnsMoreThanRequested()
     testIndexImportExport()
