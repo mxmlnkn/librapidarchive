@@ -9,6 +9,7 @@
 #include <functional>
 #include <limits>
 #include <memory>
+#include <new>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
@@ -865,10 +866,19 @@ public:
                      *        length encoding or by only undoing the Huffman coding in parallel and the LZ77 serially,
                      *        or by stopping decoding at a threshold and fall back to serial decoding in that case? */
                     return result;
-                } catch ( const std::exception& exception ) {
-                    /* Ignore errors and try next block candidate. This is very likely to happen if @ref blockOffset
-                     * is only an estimated offset! If it happens because decodeChunkWithRapidgzip has a bug, then it
-                     * might indirectly trigger an exception when the next required block offset cannot be found. */
+                } catch ( const std::bad_alloc& ) {
+                    throw;
+                } catch ( const std::length_error& ) {
+                    throw;
+                } catch ( const deflate::SparseWindowVerificationError& ) {
+                    /* A failed verification is a real bug, not the expected failure of a false-positive candidate. */
+                    throw;
+                } catch ( const EndOfFileReached& ) {
+                    /* The candidate offset may run past the end of the stream. */
+                } catch ( const std::runtime_error& ) {
+                    /* A false-positive candidate can parse a plausible header but fail ISIZE or size validation. */
+                } catch ( const std::logic_error& ) {
+                    /* Invalid deflate data can trip a validation or consistency check; still just a candidate. */
                 }
                 return std::nullopt;
             };
