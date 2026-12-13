@@ -99,6 +99,62 @@ deduceOutputPath( const std::string&                   inputFilePath,
 }
 
 
+/**
+ * Returns whether two paths refer to the same file or would create the same file.
+ *
+ * Existing paths are compared by device and inode. For paths that do not exist yet, the canonicalized absolute
+ * paths are compared, so that aliases such as './x' and 'x' are still detected.
+ */
+[[nodiscard]] inline bool
+pathsReferToSameFile( const std::string& firstPath,
+                      const std::string& secondPath )
+{
+    if ( firstPath.empty() || secondPath.empty() ) {
+        return false;
+    }
+
+    std::error_code error;
+    const auto firstExists = std::filesystem::exists( firstPath, error );
+    error.clear();
+    const auto secondExists = std::filesystem::exists( secondPath, error );
+    if ( firstExists && secondExists ) {
+        error.clear();
+        return std::filesystem::equivalent( firstPath, secondPath, error ) && !error;
+    }
+    if ( firstExists != secondExists ) {
+        return false;
+    }
+
+    auto firstCanonical = std::filesystem::weakly_canonical( firstPath, error );
+    if ( error ) {
+        firstCanonical = std::filesystem::absolute( firstPath );
+    }
+    error.clear();
+    auto secondCanonical = std::filesystem::weakly_canonical( secondPath, error );
+    if ( error ) {
+        secondCanonical = std::filesystem::absolute( secondPath );
+    }
+    return firstCanonical.lexically_normal() == secondCanonical.lexically_normal();
+}
+
+
+/* Rejects output paths that refer to the same file before any of them is opened for writing. */
+[[nodiscard]] inline bool
+checkOutputPathsAreDistinct( const std::vector<std::string>& outputPaths )
+{
+    for ( size_t i = 0; i < outputPaths.size(); ++i ) {
+        for ( size_t j = i + 1; j < outputPaths.size(); ++j ) {
+            if ( pathsReferToSameFile( outputPaths[i], outputPaths[j] ) ) {
+                std::cerr << "The output paths '" << outputPaths[i] << "' and '" << outputPaths[j]
+                          << "' refer to the same file. They must be different.\n";
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+
 /* Returns whether the output path may be written, printing the shared error message otherwise. */
 [[nodiscard]] inline bool
 checkOutputFileWritable( const std::string& outputFilePath,
@@ -303,6 +359,9 @@ struct ArgumentsOptions
     /** Route an index written to stdout to stderr when the tool can write decoded data to stdout at all. */
     bool indexSaveToStderrWhenStdoutFile{ false };
 
+    /** Tool-specific output paths that must not alias the decoded output or the index. */
+    std::vector<std::string> additionalOutputPaths;
+
     /** Opens tool-specific output files before the sandbox is installed. Return false on error. */
     std::function<bool( Arguments& )> openAdditionalFiles;
 };
@@ -407,13 +466,14 @@ openOutputFiles( Arguments&                  args,
 {
     /* --import-index */
 
+    std::optional<std::string> indexLoadPath;
     if ( parsedArgs.count( "import-index" ) > 0 ) {
-        const auto path = parsedArgs["import-index"].as<std::string>();
-        if ( !fileExists( path ) ) {
-            std::cerr << "The index to import was not found: " << path << "\n";
+        indexLoadPath = parsedArgs["import-index"].as<std::string>();
+        if ( !fileExists( *indexLoadPath ) ) {
+            std::cerr << "The index to import was not found: " << *indexLoadPath << "\n";
             return false;
         }
-        args.indexLoadFile = std::make_unique<StandardFileReader>( path );
+        args.indexLoadFile = std::make_unique<StandardFileReader>( *indexLoadPath );
     }
 
     /* --export-index */
@@ -447,6 +507,27 @@ openOutputFiles( Arguments&                  args,
 
     if ( writeOutput && !args.outputFilePath.empty() && !checkOutputFileWritable( args.outputFilePath, args.force ) ) {
         return false;
+    }
+
+    auto outputPaths = options.additionalOutputPaths;
+    if ( writeOutput && !args.outputFilePath.empty() ) {
+        outputPaths.push_back( args.outputFilePath );
+    }
+    if ( indexSavePath ) {
+        outputPaths.push_back( *indexSavePath );
+    }
+    if ( !checkOutputPathsAreDistinct( outputPaths ) ) {
+        return false;
+    }
+
+    if ( indexLoadPath ) {
+        for ( const auto& outputPath : outputPaths ) {
+            if ( pathsReferToSameFile( *indexLoadPath, outputPath ) ) {
+                std::cerr << "The imported index path '" << *indexLoadPath << "' and the output path '"
+                          << outputPath << "' refer to the same file. Refusing to overwrite the index.\n";
+                return false;
+            }
+        }
     }
 
     if ( args.verbose ) {

@@ -161,6 +161,24 @@ testRangeOffsetOverflow( const std::filesystem::path& dataFolder )
 
 
 void
+testDistinctOutputPaths( const std::filesystem::path& dataFolder )
+{
+    const auto compressedPath = ( dataFolder / "base64-256KiB.bz2" ).string();
+    const auto tmpFolder = createTemporaryDirectory( "indexed_bzip2.testIbzip2CLI" );
+    const auto outputPath = ( tmpFolder.path() / "aliased-output" ).string();
+
+    for ( const auto& arguments : std::vector<std::vector<std::string> >{
+            { "-d", "-o", outputPath, "-l", outputPath, compressedPath },
+            { "-d", "-o", outputPath, "--export-index", outputPath, compressedPath } } ) {
+        const auto result = callCLI( "./ibzip2", ibzip2CLI, arguments, /* expectSuccess */ false );
+        REQUIRE( result.exitCode != 0 );
+        REQUIRE( result.err.find( "same file" ) != std::string::npos );
+        REQUIRE( !std::filesystem::exists( outputPath ) );
+    }
+}
+
+
+void
 testIndex( const std::filesystem::path& dataFolder )
 {
     const auto compressedPath = ( dataFolder / "base64-256KiB.bz2" ).string();
@@ -489,6 +507,7 @@ main( int    argc,
 #endif
     testRanges( dataFolder );
     testRangeOffsetOverflow( dataFolder );
+    testDistinctOutputPaths( dataFolder );
     testIndex( dataFolder );
     testStreamingOffsets( dataFolder );
 #ifdef LIBRAPIDARCHIVE_WITH_BZIP2_COMPRESSION

@@ -716,6 +716,36 @@ testOutputPathDeduction( const std::filesystem::path& dataFolder )
 
 
 void
+testDistinctOutputPaths( const std::filesystem::path& dataFolder )
+{
+    const auto compressedPath = ( dataFolder / "base64-256KiB.gz" ).string();
+    const auto tmpFolder = createTemporaryDirectory( "rapidgzip.testCLI.output-alias" );
+    const auto outputPath = ( tmpFolder.path() / "aliased-output" ).string();
+
+    const auto result = callCLI( "./rapidgzip", rapidgzipCLI,
+                                 { "-d", "-o", outputPath, "--export-index", outputPath, compressedPath },
+                                 /* expectSuccess */ false );
+    REQUIRE( result.exitCode != 0 );
+    REQUIRE( result.err.find( "same file" ) != std::string::npos );
+    REQUIRE( !std::filesystem::exists( outputPath ) );
+
+    /* The imported index must survive an aliased export. The export would otherwise be truncated before
+     * decompressParallel reads the index. */
+    const auto importedIndexPath = ( tmpFolder.path() / "imported-index" ).string();
+    callCLI( "./rapidgzip", rapidgzipCLI, { "--export-index", importedIndexPath, compressedPath } );
+    const auto indexSize = std::filesystem::file_size( importedIndexPath );
+    const auto aliasResult = callCLI(
+        "./rapidgzip", rapidgzipCLI,
+        { "-t", "--import-index", importedIndexPath, "--export-index", importedIndexPath,
+          "--force", compressedPath },
+        /* expectSuccess */ false );
+    REQUIRE( aliasResult.exitCode != 0 );
+    REQUIRE( aliasResult.err.find( "same file" ) != std::string::npos );
+    REQUIRE_EQUAL( std::filesystem::file_size( importedIndexPath ), indexSize );
+}
+
+
+void
 testCompression( const std::filesystem::path& rootFolder )
 {
     const auto inputPath = rootFolder / "base64-256KiB";
@@ -824,6 +854,7 @@ main( int    argc,
     testTestVerifiesImportedIndex( rootFolder );
     testAnalyzeFeatureSelection( rootFolder );
     testOutputPathDeduction( rootFolder );
+    testDistinctOutputPaths( rootFolder );
     testVmspliceOptions( rootFolder );
     testCompression( rootFolder );
 

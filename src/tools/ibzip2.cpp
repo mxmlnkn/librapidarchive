@@ -239,6 +239,7 @@ ibzip2CLI( int argc, char const* const* argv )
     argumentsOptions.decompressionSuffixes = { ".bz2", ".bzip2" };
     argumentsOptions.additionalPathOptions = { "list-compressed-offsets" };
     if ( listCompressedOffsets ) {
+        argumentsOptions.additionalOutputPaths = { compressedOffsetsFilePath };
         argumentsOptions.openAdditionalFiles =
             [&compressedOffsetsFile, &compressedOffsetsFilePath] ( Arguments& args )
             {
