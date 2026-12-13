@@ -140,6 +140,8 @@ public:
             m_cancelReaderThread = true;
         }
         m_notifyReaderThread.notify_one();
+        /* A thread already waiting in bufferUpTo() waits on m_bufferChanged, not on m_notifyReaderThread. */
+        m_bufferChanged.notify_all();
         m_readerThread.reset();
 
         if ( m_file ) {
@@ -188,6 +190,10 @@ public:
     read( char*  buffer,
           size_t nMaxBytesToRead ) override
     {
+        if ( closed() ) {
+            throw ReaderClosed();
+        }
+
         if ( nMaxBytesToRead == 0 ) {
             return 0;
         }
@@ -236,6 +242,10 @@ public:
     seek( long long int offset,
           int           origin = SEEK_SET ) override
     {
+        if ( closed() ) {
+            throw ReaderClosed();
+        }
+
         if ( origin == SEEK_END ) {
             bufferUpTo( std::numeric_limits<size_t>::max() );
         }
@@ -351,7 +361,7 @@ private:
         m_bufferChanged.wait(
             lock,
             [this, untilOffset] () {
-                return m_underlyingFileEOF || m_readerThreadFailed
+                return m_cancelReaderThread || m_underlyingFileEOF || m_readerThreadFailed
                        || ( m_buffer.size() * CHUNK_SIZE >= untilOffset );
             } );
         lock.unlock();
@@ -436,6 +446,8 @@ private:
             }
             m_bufferChanged.notify_all();
         }
+        /* Wake a reader that is waiting in bufferUpTo() when cancellation ends the loop without another chunk. */
+        m_bufferChanged.notify_all();
     } catch ( ... ) {
         /* An exception escaping a std::thread entry function terminates the process. Store it, mark EOF
          * so that waiting readers wake up, and rethrow on the caller thread. */

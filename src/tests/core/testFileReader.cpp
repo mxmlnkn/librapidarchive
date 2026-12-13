@@ -1,11 +1,16 @@
 #include <algorithm>
+#include <atomic>
 #include <cerrno>
+#include <chrono>
+#include <condition_variable>
 #include <cstdio>
 #include <iostream>
 #include <memory>
+#include <mutex>
 #include <random>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <vector>
 
 #if !defined(_WIN32)
@@ -25,6 +30,118 @@
 
 
 using namespace rapidgzip;
+
+
+class BlockingFileReader final :
+    public FileReader
+{
+public:
+    void
+    close() override
+    {
+        m_closed = true;
+    }
+
+    [[nodiscard]] bool
+    closed() const override
+    {
+        return m_closed;
+    }
+
+    [[nodiscard]] bool
+    eof() const override
+    {
+        return false;
+    }
+
+    [[nodiscard]] bool
+    fail() const override
+    {
+        return false;
+    }
+
+    [[nodiscard]] int
+    fileno() const override
+    {
+        return -1;
+    }
+
+    [[nodiscard]] bool
+    seekable() const override
+    {
+        return false;
+    }
+
+    [[nodiscard]] size_t
+    read( char*, size_t ) override
+    {
+        std::unique_lock lock( m_mutex );
+        m_readStarted = true;
+        m_readStartedCondition.notify_all();
+        m_allowReadReturn.wait( lock, [this] () { return m_returnFromRead; } );
+        return 0;
+    }
+
+    uintmax_t
+    seek( long long int, int ) override
+    {
+        throw std::logic_error( "BlockingFileReader cannot seek!" );
+    }
+
+    [[nodiscard]] std::optional<uintmax_t>
+    size() const override
+    {
+        return std::nullopt;
+    }
+
+    [[nodiscard]] uintmax_t
+    tell() const override
+    {
+        return 0;
+    }
+
+    void
+    clearerr() override
+    {}
+
+    void
+    waitForReadToStart()
+    {
+        std::unique_lock lock( m_mutex );
+        m_readStartedCondition.wait( lock, [this] () { return m_readStarted; } );
+    }
+
+    void
+    returnFromRead()
+    {
+        const std::lock_guard lock( m_mutex );
+        m_returnFromRead = true;
+        m_allowReadReturn.notify_all();
+    }
+
+private:
+    std::mutex m_mutex;
+    std::condition_variable m_readStartedCondition;
+    std::condition_variable m_allowReadReturn;
+    bool m_readStarted{ false };
+    bool m_returnFromRead{ false };
+    std::atomic<bool> m_closed{ false };
+};
+
+
+std::string
+fillFile( const std::string& fileName )
+{
+    std::stringstream result;
+
+    std::ofstream outFile( fileName, std::ios_base::out | std::ios_base::binary );
+    for ( int i = 0; i < 100; ++i ) {
+        outFile << i;
+        result << i;
+    }
+
+    return result.str();
+}
 
 
 std::string
@@ -702,6 +819,79 @@ testSinglePassReaderReadAtOrPastEnd()
 
 
 void
+testSinglePassReaderRejectsReadAndSeekAfterClose()
+{
+    SinglePassFileReader reader( std::make_unique<NonSeekableFileReader>( std::vector<char>( 100, 'x' ) ) );
+    char byte{ 'y' };
+    /* Drain to EOF first so that a read after close fails fast instead of blocking on the stopped reader thread. */
+    REQUIRE_EQUAL( reader.read( nullptr, 100 ), size_t( 100 ) );
+    REQUIRE( reader.eof() );
+
+    reader.close();
+    REQUIRE( reader.closed() );
+
+    const auto throwsReaderClosed =
+        [&] ( const auto& operation )
+        {
+            try {
+                operation();
+            } catch ( const ReaderClosed& ) {
+                return true;
+            } catch ( ... ) {}
+            return false;
+        };
+
+    REQUIRE( throwsReaderClosed( [&] () { (void)reader.read( &byte, 1 ); } ) );
+    REQUIRE( throwsReaderClosed( [&] () { (void)reader.seek( 0, SEEK_SET ); } ) );
+}
+
+
+void
+testSinglePassReaderCloseWakesBlockedRead()
+{
+    auto blockingFile = std::make_unique<BlockingFileReader>();
+    auto* const blockingFileRaw = blockingFile.get();
+    SinglePassFileReader reader( std::move( blockingFile ) );
+
+    std::mutex readReturnMutex;
+    std::condition_variable readReturnCondition;
+    bool readReturned{ false };
+    std::thread readThread(
+        [&] () {
+            try {
+                char byte{ 0 };
+                (void)reader.read( &byte, 4 * SinglePassFileReader::CHUNK_SIZE );
+            } catch ( ... ) {}
+            {
+                const std::lock_guard lock( readReturnMutex );
+                readReturned = true;
+            }
+            readReturnCondition.notify_all();
+        } );
+
+    /* The consumer is now waiting in bufferUpTo() while the reader thread is blocked in the underlying read. */
+    blockingFileRaw->waitForReadToStart();
+
+    std::thread closeThread( [&] () { reader.close(); } );
+
+    bool returnedBeforeRelease{ false };
+    {
+        std::unique_lock lock( readReturnMutex );
+        returnedBeforeRelease =
+            readReturnCondition.wait_for( lock, std::chrono::seconds( 5 ), [&] () { return readReturned; } );
+    }
+
+    /* Let the underlying read return so that close() can join the reader thread even when the notification
+     * above did not wake the consumer. */
+    blockingFileRaw->returnFromRead();
+    closeThread.join();
+    readThread.join();
+
+    REQUIRE( returnedBeforeRelease );
+}
+
+
+void
 testSharedFileReaderCloneAndClose( const std::string& fileName )
 {
     auto reader = std::make_unique<SharedFileReader>( std::make_unique<StandardFileReader>( fileName ) );
@@ -816,6 +1006,8 @@ main()
     testSinglePassReaderPropagatesReadFailure();
     testSinglePassReaderFailureIsNotEof();
     testSinglePassReaderReadAtOrPastEnd();
+    testSinglePassReaderRejectsReadAndSeekAfterClose();
+    testSinglePassReaderCloseWakesBlockedRead();
     testSharedFileReaderCloneAndClose( tmpFileName );
     testBufferViewFileReaderNullBuffer();
     testBufferViewFileReaderRejectsSeeksOutsideRange();
