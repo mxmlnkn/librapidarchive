@@ -334,7 +334,18 @@ make_unique_file_ptr( int         fileDescriptor,
     if ( fileDescriptor < 0 ) {
         return nullptr;
     }
-    return make_unique_file_ptr( fdopen( fileDescriptor, mode ) );
+
+    if ( auto* const file = fdopen( fileDescriptor, mode ); file != nullptr ) {
+        return make_unique_file_ptr( file );
+    }
+
+    /* POSIX leaves the descriptor open when fdopen fails, but this function takes ownership of it. */
+#ifdef _MSC_VER
+    _close( fileDescriptor );
+#else
+    ::close( fileDescriptor );
+#endif
+    return nullptr;
 }
 
 

@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cerrno>
 #include <cstdio>
 #include <iostream>
 #include <memory>
@@ -8,6 +9,7 @@
 #include <vector>
 
 #if !defined(_WIN32)
+    #include <fcntl.h>
     #include <unistd.h>
 #endif
 
@@ -423,6 +425,24 @@ testStandardFileReaderNullBufferBeyondEnd( const std::string& tmpFileName,
 
 #if !defined(_WIN32)
 void
+testMakeUniqueFilePtrClosesDescriptorOnFdopenFailure()
+{
+    int fileDescriptors[2] = { -1, -1 };
+    REQUIRE_EQUAL( ::pipe( fileDescriptors ), 0 );
+    const auto duplicatedFd = ::dup( fileDescriptors[0] );
+    REQUIRE( duplicatedFd >= 0 );
+
+    /* An invalid mode makes fdopen fail before it takes ownership. The transferred descriptor must not leak. */
+    REQUIRE( make_unique_file_ptr( duplicatedFd, "invalid-mode" ) == nullptr );
+    REQUIRE_EQUAL( ::fcntl( duplicatedFd, F_GETFD ), -1 );
+    REQUIRE_EQUAL( errno, EBADF );
+
+    REQUIRE_EQUAL( ::close( fileDescriptors[0] ), 0 );
+    REQUIRE_EQUAL( ::close( fileDescriptors[1] ), 0 );
+}
+
+
+void
 testStandardFileReaderNullBufferOnPipe()
 {
     std::vector<char> fileContents( 100 );
@@ -756,6 +776,7 @@ main()
     testStandardFileReaderNullBufferBeyondEnd( tmpFileName, tmpFileContents.size() );
 
 #if !defined(_WIN32)
+    testMakeUniqueFilePtrClosesDescriptorOnFdopenFailure();
     testStandardFileReaderNullBufferOnPipe();
     testNonRegularFileHasUnknownSize();
     testBufferedFileReaderRetainsCacheOnPipe();
