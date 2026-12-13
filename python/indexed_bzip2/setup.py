@@ -58,14 +58,18 @@ print(f"  bzip2: {withBzip2}")
 print(f"  abi3: {withAbi3}")
 
 libsais_sources = ['src/external/libsais_prefixed.c'] if withLibsais == 'enable' else []
-bzip2_sources = [] if withBzip2 == 'system' else [
-    'src/external/bzip2/blocksort.c',
-    'src/external/bzip2/huffman.c',
-    'src/external/bzip2/crctable.c',
-    'src/external/bzip2/randtable.c',
-    'src/external/bzip2/compress.c',
-    'src/external/bzip2/bzlib.c',
-]
+bzip2_sources = (
+    []
+    if withBzip2 == 'system'
+    else [
+        'src/external/bzip2/blocksort.c',
+        'src/external/bzip2/huffman.c',
+        'src/external/bzip2/crctable.c',
+        'src/external/bzip2/randtable.c',
+        'src/external/bzip2/compress.c',
+        'src/external/bzip2/bzlib.c',
+    ]
+)
 
 include_dirs = ['src', 'src/external', 'src/external/cxxopts/include']
 if withLibsais == 'enable':
@@ -138,9 +142,7 @@ class Build(build_ext):
             objects = oldCompile(cppSources, *args, **kwargs) if cppSources else []
             for cSource in cSources:
                 if 'extra_postargs' in kwargs:
-                    kwargs['extra_postargs'] = cPostArgs + (
-                        externalWarningFlag if isExternalSource(cSource) else []
-                    )
+                    kwargs['extra_postargs'] = cPostArgs + (externalWarningFlag if isExternalSource(cSource) else [])
                 objects.extend(oldCompile([cSource], *args, **kwargs))
             if 'extra_postargs' in kwargs:
                 kwargs['extra_postargs'] = cppPostArgs

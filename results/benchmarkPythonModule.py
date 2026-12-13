@@ -6,7 +6,6 @@ import time
 import indexed_gzip
 import rapidgzip
 
-
 gzipFilePath = sys.argv[1]
 # Determine uncompressed file size
 fileSize = 0

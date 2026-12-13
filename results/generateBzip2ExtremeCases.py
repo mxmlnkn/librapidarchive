@@ -37,7 +37,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
-
 MIB = 1 << 20
 
 
@@ -236,8 +235,7 @@ def _build_single(case: Case, size: int, rng: random.Random, text_path: Path | N
         pattern = _run_boundary_pattern(lengths)
         return (pattern * (size // len(pattern) + 1))[:size], "run lengths at RLE1 boundaries"
     if name == "rle2-boundaries":
-        lengths = [1, 2, 3, 4, 7, 8, 15, 16, 31, 32, 63, 64, 127, 128, 255, 256, 257, 258, 259,
-                   511, 512, 513, 516, 517]
+        lengths = [1, 2, 3, 4, 7, 8, 15, 16, 31, 32, 63, 64, 127, 128, 255, 256, 257, 258, 259, 511, 512, 513, 516, 517]
         pattern = _run_boundary_pattern(lengths, separators=True)
         return (pattern * (size // len(pattern) + 1))[:size], "zero runs at RLE2 boundaries"
     raise ValueError(f"unknown single-file case: {name}")
@@ -255,8 +253,9 @@ def _compress_file(raw_path: Path, destination: Path, level: int, bzip2: str) ->
         subprocess.run([bzip2, f"-{level}", "-c"], stdin=source, stdout=output, check=True)
 
 
-def _generate_many_streams(size: int, rng: random.Random, text_path: Path | None,
-                           destination: Path, stream_count: int, bzip2: str) -> tuple[int, str]:
+def _generate_many_streams(
+    size: int, rng: random.Random, text_path: Path | None, destination: Path, stream_count: int, bzip2: str
+) -> tuple[int, str]:
     raw, source = _read_text_source(text_path, size, rng)
     chunk_size = max(1, size // stream_count)
     with tempfile.TemporaryDirectory(prefix="bzip2-extremes-streams-") as temp_dir:
@@ -279,8 +278,9 @@ def _generate_many_streams(size: int, rng: random.Random, text_path: Path | None
     return size, f"{len(parts)} concatenated -9 streams from {source}"
 
 
-def _generate_highratio(args: argparse.Namespace, size: int, rng: random.Random,
-                        text_path: Path | None, destination: Path) -> tuple[int | None, str]:
+def _generate_highratio(
+    args: argparse.Namespace, size: int, rng: random.Random, text_path: Path | None, destination: Path
+) -> tuple[int | None, str]:
     if args.highratio_source is not None and args.highratio_source.is_file():
         shutil.copyfile(args.highratio_source, destination)
         return None, f"copied {args.highratio_source}"
@@ -303,26 +303,30 @@ def _remove_raw(raw_path: Path) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--output-dir", required=True, type=Path,
-                        help="directory for .bin.bz2 files and manifest.json")
-    parser.add_argument("--size-mib", type=int, default=64,
-                        help="uncompressed size per case in MiB (default: 64)")
-    parser.add_argument("--seed", type=int, default=0xB22E47,
-                        help="deterministic random seed (default: 0xB22E47)")
-    parser.add_argument("--cases", default="all",
-                        help="comma-separated case names, or 'all'")
-    parser.add_argument("--stream-count", type=int, default=64,
-                        help="number of concatenated streams for many-streams")
-    parser.add_argument("--text-source", type=Path, default=None,
-                        help="English text source; defaults to tmp/ref-corpus/text.bin when found")
-    parser.add_argument("--highratio-source", type=Path, default=None,
-                        help="existing high-ratio .bz2; defaults to tmp/highratio-subset.bin.bz2")
-    parser.add_argument("--skip-existing", action="store_true",
-                        help="keep existing .bin.bz2 files instead of regenerating them")
-    parser.add_argument("--keep-raw", action="store_true",
-                        help="keep the uncompressed .bin intermediates (debugging only)")
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--output-dir", required=True, type=Path, help="directory for .bin.bz2 files and manifest.json")
+    parser.add_argument("--size-mib", type=int, default=64, help="uncompressed size per case in MiB (default: 64)")
+    parser.add_argument("--seed", type=int, default=0xB22E47, help="deterministic random seed (default: 0xB22E47)")
+    parser.add_argument("--cases", default="all", help="comma-separated case names, or 'all'")
+    parser.add_argument("--stream-count", type=int, default=64, help="number of concatenated streams for many-streams")
+    parser.add_argument(
+        "--text-source",
+        type=Path,
+        default=None,
+        help="English text source; defaults to tmp/ref-corpus/text.bin when found",
+    )
+    parser.add_argument(
+        "--highratio-source",
+        type=Path,
+        default=None,
+        help="existing high-ratio .bz2; defaults to tmp/highratio-subset.bin.bz2",
+    )
+    parser.add_argument(
+        "--skip-existing", action="store_true", help="keep existing .bin.bz2 files instead of regenerating them"
+    )
+    parser.add_argument(
+        "--keep-raw", action="store_true", help="keep the uncompressed .bin intermediates (debugging only)"
+    )
     parser.add_argument("--bzip2", default="bzip2", help="bzip2 executable (default: bzip2)")
     args = parser.parse_args()
 
@@ -330,14 +334,12 @@ def main() -> int:
     main_checkout = repo_root.parents[1] if len(repo_root.parents) >= 2 else repo_root
 
     if args.text_source is None:
-        for candidate in (repo_root / "tmp/ref-corpus/text.bin",
-                          main_checkout / "tmp/ref-corpus/text.bin"):
+        for candidate in (repo_root / "tmp/ref-corpus/text.bin", main_checkout / "tmp/ref-corpus/text.bin"):
             if candidate.is_file():
                 args.text_source = candidate
                 break
     if args.highratio_source is None:
-        for candidate in (repo_root / "tmp/highratio-subset.bin.bz2",
-                          main_checkout / "tmp/highratio-subset.bin.bz2"):
+        for candidate in (repo_root / "tmp/highratio-subset.bin.bz2", main_checkout / "tmp/highratio-subset.bin.bz2"):
             if candidate.is_file():
                 args.highratio_source = candidate
                 break
@@ -364,15 +366,17 @@ def main() -> int:
         raw_path = args.output_dir / f"{case.name}.bin"
         if args.skip_existing and destination.is_file():
             print(f"[skip] {case.name}: {destination} exists", file=sys.stderr)
-            manifest["cases"].append({
-                "name": case.name,
-                "description": case.description,
-                "stresses": case.stresses,
-                "level": case.level,
-                "compressed_size": destination.stat().st_size,
-                "raw_size": None,
-                "note": "skipped existing file",
-            })
+            manifest["cases"].append(
+                {
+                    "name": case.name,
+                    "description": case.description,
+                    "stresses": case.stresses,
+                    "level": case.level,
+                    "compressed_size": destination.stat().st_size,
+                    "raw_size": None,
+                    "note": "skipped existing file",
+                }
+            )
             continue
 
         print(f"[gen] {case.name}: {case.description}", file=sys.stderr)
@@ -384,31 +388,38 @@ def main() -> int:
                 raw_path.write_bytes(raw)
             del raw
         elif case.kind == "multi-stream":
-            raw_size, detail = _generate_many_streams(size, rng, args.text_source, destination,
-                                                      args.stream_count, args.bzip2)
+            raw_size, detail = _generate_many_streams(
+                size, rng, args.text_source, destination, args.stream_count, args.bzip2
+            )
         elif case.kind == "highratio":
             raw_size, detail = _generate_highratio(args, size, rng, args.text_source, destination)
         else:
             raise ValueError(f"unknown case kind: {case.kind}")
 
         _remove_raw(raw_path)
-        manifest["cases"].append({
-            "name": case.name,
-            "description": case.description,
-            "stresses": case.stresses,
-            "level": case.level,
-            "detail": detail,
-            "raw_size": raw_size,
-            "compressed_size": destination.stat().st_size,
-            "file": destination.name,
-        })
+        manifest["cases"].append(
+            {
+                "name": case.name,
+                "description": case.description,
+                "stresses": case.stresses,
+                "level": case.level,
+                "detail": detail,
+                "raw_size": raw_size,
+                "compressed_size": destination.stat().st_size,
+                "file": destination.name,
+            }
+        )
         if raw_size is not None:
             ratio = raw_size / destination.stat().st_size
-            print(f"[ ok] {case.name}: {raw_size} B -> {destination.stat().st_size} B (ratio {ratio:.2f})",
-                  file=sys.stderr)
+            print(
+                f"[ ok] {case.name}: {raw_size} B -> {destination.stat().st_size} B (ratio {ratio:.2f})",
+                file=sys.stderr,
+            )
         else:
-            print(f"[ ok] {case.name}: {destination.stat().st_size} B compressed (raw size pending verification)",
-                  file=sys.stderr)
+            print(
+                f"[ ok] {case.name}: {destination.stat().st_size} B compressed (raw size pending verification)",
+                file=sys.stderr,
+            )
 
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
     print(f"[done] manifest: {manifest_path}", file=sys.stderr)

@@ -23,6 +23,7 @@ THEME = {
     ),
 }
 
+# fmt: off
 ANSI_ESCAPE = re.compile(
     r"\x1b\[[0-9;?]*[ -/]*[@-~]"
     r"|\x1b\][^\x07]*(?:\x07|\x1b\\)"
@@ -30,6 +31,7 @@ ANSI_ESCAPE = re.compile(
     r"|\x1b[=>]"
     r"|\x1b[@-_]"
 )
+# fmt: on
 
 
 def hasVisibleText(text):
@@ -45,8 +47,7 @@ def trimInitialIdle(events, keep):
     well, so replaying the cast still produces the same keystrokes.
     """
     first_visible = next(
-        (index for index, (_, event_type, text) in enumerate(events)
-         if event_type == "o" and hasVisibleText(text)),
+        (index for index, (_, event_type, text) in enumerate(events) if event_type == "o" and hasVisibleText(text)),
         None,
     )
     if first_visible is None:
@@ -62,11 +63,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cast", type=Path, help="asciinema cast to finalize (v2 or v3)")
     parser.add_argument(
-        "--output", "-o", type=Path, default=None,
+        "--output",
+        "-o",
+        type=Path,
+        default=None,
         help="write the result here instead of replacing the input",
     )
     parser.add_argument(
-        "--keep-start", type=float, default=0.0,
+        "--keep-start",
+        type=float,
+        default=0.0,
         help="seconds of the idle screen to keep before the first visible output (default: 0)",
     )
     args = parser.parse_args()
@@ -108,8 +114,7 @@ def main():
 
     while events:
         timestamp, event_type, text = events[-1]
-        if ("[exited]" in text or "\x1b[?1049l" in text
-                or (event_type == "o" and not hasVisibleText(text))):
+        if "[exited]" in text or "\x1b[?1049l" in text or (event_type == "o" and not hasVisibleText(text)):
             events.pop()
             continue
         break
@@ -117,9 +122,7 @@ def main():
     trimInitialIdle(events, args.keep_start)
 
     output = args.output or args.cast
-    output.write_text(
-        "\n".join([json.dumps(header)] + [json.dumps(event) for event in events]) + "\n"
-    )
+    output.write_text("\n".join([json.dumps(header)] + [json.dumps(event) for event in events]) + "\n")
     print(f"Wrote {output} with {len(events)} events")
 
 

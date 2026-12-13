@@ -9,7 +9,6 @@ import numpy as np
 import pandas as pd
 import os, sys
 
-
 # Avoid Type 3 fonts as they are, for whatever obnoxious reason, not supported by publishing
 # http://phyletica.org/matplotlib-fonts/
 matplotlib.rcParams['pdf.fonttype'] = 42

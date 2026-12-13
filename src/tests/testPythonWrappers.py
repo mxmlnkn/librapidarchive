@@ -27,7 +27,6 @@ if __name__ == '__main__' and __package__ is None:
 
 import numpy as np
 
-
 faulthandler.enable()
 
 
@@ -716,7 +715,7 @@ class OversizedReadFile:
         count = self.oversizedReadSize if size >= 0 else len(self.data) - self.position
         start = self.position
         self.position = min(len(self.data), start + count)
-        return self.data[start:self.position]
+        return self.data[start : self.position]
 
     def write(self, data):
         raise NotImplementedError
@@ -805,9 +804,7 @@ def testMemoryReleaseAfterClose():
     gc.collect()
     baseline = currentRss()
 
-    gzipFile = rapidgzip.RapidgzipFile(
-        io.BytesIO(compressedData), chunk_size=16 * 1024 * 1024, parallelization=4
-    )
+    gzipFile = rapidgzip.RapidgzipFile(io.BytesIO(compressedData), chunk_size=16 * 1024 * 1024, parallelization=4)
     gzipFile.export_index(io.BytesIO())
     gzipFile.close()
     del gzipFile

@@ -147,9 +147,10 @@ if withZlibng == 'enable':
     ]
     zlib_sources = ["src/external/zlib-ng/" + source for source in zlib_sources]
     for name in ["zlib_name_mangling.h", "zlib.h", "zconf.h"]:
-        with open(f"src/external/zlib-ng/{name}.in", 'rb') as file, open(
-            f"src/external/zlib-ng/{name}", 'wb'
-        ) as out_file:
+        with (
+            open(f"src/external/zlib-ng/{name}.in", 'rb') as file,
+            open(f"src/external/zlib-ng/{name}", 'wb') as out_file,
+        ):
             out_file.write(file.read().replace(b"@ZLIB_SYMBOL_PREFIX@", b"LIBRAPIDARCHIVE_"))
 
 isal_sources = [
@@ -267,14 +268,18 @@ if withLibsais == 'enable':
     include_dirs += ['src/external/libsais/include']
 
 # Vendor libbz2 so that the ibzip2 CLI has compression support without a system dependency.
-bzip2_sources = [] if withBzip2 == 'system' else [
-    'src/external/bzip2/blocksort.c',
-    'src/external/bzip2/huffman.c',
-    'src/external/bzip2/crctable.c',
-    'src/external/bzip2/randtable.c',
-    'src/external/bzip2/compress.c',
-    'src/external/bzip2/bzlib.c',
-]
+bzip2_sources = (
+    []
+    if withBzip2 == 'system'
+    else [
+        'src/external/bzip2/blocksort.c',
+        'src/external/bzip2/huffman.c',
+        'src/external/bzip2/crctable.c',
+        'src/external/bzip2/randtable.c',
+        'src/external/bzip2/compress.c',
+        'src/external/bzip2/bzlib.c',
+    ]
+)
 if withBzip2 == 'enable':
     include_dirs += ['src/external/bzip2', 'src/external/bzip2_version']
 

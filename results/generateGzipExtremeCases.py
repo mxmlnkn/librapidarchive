@@ -31,7 +31,6 @@ import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
-
 MIB = 1 << 20
 GZIP_WBITS = 31
 
@@ -226,8 +225,7 @@ def _skewed_symbols(rng: random.Random, size: int) -> bytes:
     return bytes(int(256 * rng.random() ** 3) for _ in range(size))
 
 
-def _build_single(case: Case, size: int, rng: random.Random,
-                  text_path: Path | None) -> tuple[bytes, str]:
+def _build_single(case: Case, size: int, rng: random.Random, text_path: Path | None) -> tuple[bytes, str]:
     name = case.name
     if name == "dynamic-huffman":
         return _skewed_symbols(rng, size), "skewed 256-symbol alphabet"
@@ -254,8 +252,7 @@ def _build_single(case: Case, size: int, rng: random.Random,
     raise ValueError(f"unknown single-file case: {name}")
 
 
-def _compress(raw: bytes, destination: Path, level: int, strategy: int,
-              flush_interval: int | None = None) -> None:
+def _compress(raw: bytes, destination: Path, level: int, strategy: int, flush_interval: int | None = None) -> None:
     destination.parent.mkdir(parents=True, exist_ok=True)
     compressor = zlib.compressobj(level, zlib.DEFLATED, GZIP_WBITS, 8, strategy)
     parts: list[bytes] = []
@@ -263,14 +260,15 @@ def _compress(raw: bytes, destination: Path, level: int, strategy: int,
         parts.append(compressor.compress(raw))
     else:
         for begin in range(0, len(raw), flush_interval):
-            parts.append(compressor.compress(raw[begin:begin + flush_interval]))
+            parts.append(compressor.compress(raw[begin : begin + flush_interval]))
             parts.append(compressor.flush(zlib.Z_FULL_FLUSH))
     parts.append(compressor.flush(zlib.Z_FINISH))
     destination.write_bytes(b"".join(parts))
 
 
-def _generate_multi_stream(size: int, rng: random.Random, text_path: Path | None,
-                           destination: Path, stream_count: int) -> tuple[int, str]:
+def _generate_multi_stream(
+    size: int, rng: random.Random, text_path: Path | None, destination: Path, stream_count: int
+) -> tuple[int, str]:
     raw, source = _read_text_source(text_path, size, rng)
     chunk_size = max(1, size // stream_count)
     members: list[bytes] = []
@@ -287,8 +285,7 @@ def _generate_multi_stream(size: int, rng: random.Random, text_path: Path | None
     return size, f"{len(members) // 2} concatenated -9 members from {source}"
 
 
-def _generate_highratio(size: int, rng: random.Random, text_path: Path | None,
-                        destination: Path) -> tuple[int, str]:
+def _generate_highratio(size: int, rng: random.Random, text_path: Path | None, destination: Path) -> tuple[int, str]:
     text, source = _read_text_source(text_path, 8 * 1024, rng)
     repeated = (text * (size // max(1, len(text)) + 1))[:size]
     _compress(repeated, destination, 9, zlib.Z_DEFAULT_STRATEGY)
@@ -296,24 +293,21 @@ def _generate_highratio(size: int, rng: random.Random, text_path: Path | None,
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--output-dir", required=True, type=Path,
-                        help="directory for .gz files and manifest.json")
-    parser.add_argument("--size-mib", type=int, default=64,
-                        help="uncompressed size per case in MiB (default: 64)")
-    parser.add_argument("--seed", type=int, default=0x6717,
-                        help="deterministic random seed (default: 0x6717)")
-    parser.add_argument("--cases", default="all",
-                        help="comma-separated case names, or 'all'")
-    parser.add_argument("--stream-count", type=int, default=16,
-                        help="number of concatenated members for concatenated")
-    parser.add_argument("--flush-interval-kib", type=int, default=32,
-                        help="flush interval for small-blocks in KiB (default: 32)")
-    parser.add_argument("--text-source", type=Path, default=None,
-                        help="English text source; falls back to the built-in word text")
-    parser.add_argument("--skip-existing", action="store_true",
-                        help="keep existing .gz files instead of regenerating them")
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--output-dir", required=True, type=Path, help="directory for .gz files and manifest.json")
+    parser.add_argument("--size-mib", type=int, default=64, help="uncompressed size per case in MiB (default: 64)")
+    parser.add_argument("--seed", type=int, default=0x6717, help="deterministic random seed (default: 0x6717)")
+    parser.add_argument("--cases", default="all", help="comma-separated case names, or 'all'")
+    parser.add_argument("--stream-count", type=int, default=16, help="number of concatenated members for concatenated")
+    parser.add_argument(
+        "--flush-interval-kib", type=int, default=32, help="flush interval for small-blocks in KiB (default: 32)"
+    )
+    parser.add_argument(
+        "--text-source", type=Path, default=None, help="English text source; falls back to the built-in word text"
+    )
+    parser.add_argument(
+        "--skip-existing", action="store_true", help="keep existing .gz files instead of regenerating them"
+    )
     args = parser.parse_args()
 
     if args.text_source is not None and not args.text_source.is_file():
@@ -342,16 +336,18 @@ def main() -> int:
         destination = args.output_dir / f"{case.name}.gz"
         if args.skip_existing and destination.is_file():
             print(f"[skip] {case.name}: {destination} exists")
-            manifest["cases"].append({
-                "name": case.name,
-                "description": case.description,
-                "stresses": case.stresses,
-                "level": case.level,
-                "strategy": case.strategy,
-                "compressed_size": destination.stat().st_size,
-                "raw_size": None,
-                "note": "skipped existing file",
-            })
+            manifest["cases"].append(
+                {
+                    "name": case.name,
+                    "description": case.description,
+                    "stresses": case.stresses,
+                    "level": case.level,
+                    "strategy": case.strategy,
+                    "compressed_size": destination.stat().st_size,
+                    "raw_size": None,
+                    "note": "skipped existing file",
+                }
+            )
             continue
 
         print(f"[gen] {case.name}: {case.description}")
@@ -362,29 +358,29 @@ def main() -> int:
             del raw
         elif case.kind == "small-blocks":
             raw, detail = _read_text_source(args.text_source, size, rng)
-            _compress(raw, destination, case.level, case.strategy,
-                      flush_interval=args.flush_interval_kib * 1024)
+            _compress(raw, destination, case.level, case.strategy, flush_interval=args.flush_interval_kib * 1024)
             raw_size = len(raw)
             del raw
         elif case.kind == "multi-stream":
-            raw_size, detail = _generate_multi_stream(size, rng, args.text_source, destination,
-                                                      args.stream_count)
+            raw_size, detail = _generate_multi_stream(size, rng, args.text_source, destination, args.stream_count)
         elif case.kind == "highratio":
             raw_size, detail = _generate_highratio(size, rng, args.text_source, destination)
         else:
             raise ValueError(f"unknown case kind: {case.kind}")
 
-        manifest["cases"].append({
-            "name": case.name,
-            "description": case.description,
-            "stresses": case.stresses,
-            "level": case.level,
-            "strategy": case.strategy,
-            "detail": detail,
-            "raw_size": raw_size,
-            "compressed_size": destination.stat().st_size,
-            "file": destination.name,
-        })
+        manifest["cases"].append(
+            {
+                "name": case.name,
+                "description": case.description,
+                "stresses": case.stresses,
+                "level": case.level,
+                "strategy": case.strategy,
+                "detail": detail,
+                "raw_size": raw_size,
+                "compressed_size": destination.stat().st_size,
+                "file": destination.name,
+            }
+        )
         ratio = (raw_size / destination.stat().st_size) if raw_size else 0.0
         print(f"[ ok] {case.name}: {raw_size} B -> {destination.stat().st_size} B (ratio {ratio:.2f})")
 

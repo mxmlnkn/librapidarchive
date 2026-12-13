@@ -51,7 +51,7 @@ matplotlib.rcParams["ps.fonttype"] = 42
 
 # igzip decodes the gzip data far faster than the bzip2 tools and compresses the shared bandwidth axis.
 # The gzip variant of rapidgzip is excluded until the gzip and bzip2 comparisons are plotted separately.
-#PLOT_EXCLUDED_TOOLS = {"igzip", "rapidgzip-gzip"}
+# PLOT_EXCLUDED_TOOLS = {"igzip", "rapidgzip-gzip"}
 PLOT_EXCLUDED_TOOLS = {""}
 
 FIGURE_WIDTH = 18.0
@@ -60,6 +60,7 @@ AXES_RECT_WIDTH = 0.98
 
 # Saturated tab10 colors, matching the palette used by the ratarmount bandwidth plots. Red is the slow
 # baseline to improve upon, green is the ibzip2 command line tool, and violet is the Python library.
+# fmt: off
 COLORS = {
     "CPython.bz2": "#1f77b4",   # tab10 blue
     "GNU bzip2": "#d62728",     # tab10 red, slowest reference
@@ -82,6 +83,7 @@ COLORS = {
     "ibzip2-1.7.0": "#c5b0d5",  # older version, lighter violet
     "indexed_bzip2": "#9467bd", # tab10 violet, our Python library
 }
+# fmt: on
 LANGUAGES = {
     "CPython.bz2": "C",
     "GNU bzip2": "C",
@@ -109,10 +111,32 @@ LANGUAGES = {
 # revision in the JSON. Keep this mapping only for those legacy files.
 LEGACY_SOURCE_REVISIONS = {"lbzip2": "724352c"}
 TEXT_OUTLINE = [path_effects.withStroke(linewidth=3.0, foreground="white")]
-SCALING_TOOLS = ["mibz2", "lbzip2-rs", "fbz", "pbz2", "crabz2", "lbzip2", "ibzip2-1.7.0",
-                 "ibzip2", "rapidgzip", "rapidgzip-gzip", "indexed_bzip2"]
-SCALING_ORDER = ["indexed_bzip2", "ibzip2", "rapidgzip", "rapidgzip-gzip", "mibz2", "lbzip2-rs",
-                 "fbz", "pbz2", "lbzip2", "crabz2", "ibzip2-1.7.0"]
+SCALING_TOOLS = [
+    "mibz2",
+    "lbzip2-rs",
+    "fbz",
+    "pbz2",
+    "crabz2",
+    "lbzip2",
+    "ibzip2-1.7.0",
+    "ibzip2",
+    "rapidgzip",
+    "rapidgzip-gzip",
+    "indexed_bzip2",
+]
+SCALING_ORDER = [
+    "indexed_bzip2",
+    "ibzip2",
+    "rapidgzip",
+    "rapidgzip-gzip",
+    "mibz2",
+    "lbzip2-rs",
+    "fbz",
+    "pbz2",
+    "lbzip2",
+    "crabz2",
+    "ibzip2-1.7.0",
+]
 REFERENCE_STYLES = {
     "GNU bzip2": {"color": COLORS["GNU bzip2"], "linestyle": ":", "alpha": 0.9},
     "GNU gzip": {"color": COLORS["GNU gzip"], "linestyle": ":", "alpha": 0.9},
@@ -140,7 +164,7 @@ def versionKey(version):
 
 
 def baseTool(tool):
-    return tool[:-len("-native")] if tool.endswith("-native") else tool
+    return tool[: -len("-native")] if tool.endswith("-native") else tool
 
 
 def resolvedVersion(tool, version):
@@ -149,7 +173,7 @@ def resolvedVersion(tool, version):
         return LEGACY_SOURCE_REVISIONS.get(base, version)
     if version and version.lower().startswith(base.lower()):
         # Some tools report "<tool> <revision>" and the plot already prefixes the tool name.
-        version = version[len(base):].strip(" :-")
+        version = version[len(base) :].strip(" :-")
     return version
 
 
@@ -227,7 +251,7 @@ def loadSeries(paths, excludedTools=None):
                 continue
             version = shortVersion(versions.get(tool, ""))
             if not version and tool.startswith("ibzip2-"):
-                version = shortVersion(tool[len("ibzip2-"):])
+                version = shortVersion(tool[len("ibzip2-") :])
             key = (tool, version)
             threads = result["threads"]
             # The old 1.7.0 JSON has only one summary runtime; new JSONs also have raw iterations.
@@ -263,11 +287,7 @@ def plotValues(values):
 
 
 def chooseBaseline(series, choice):
-    singleCore = {
-        key: threadData[1]
-        for key, threadData in series.items()
-        if 1 in threadData
-    }
+    singleCore = {key: threadData[1] for key, threadData in series.items() if 1 in threadData}
     if choice == "gnu-bzip2":
         for key in sorted(singleCore, key=lambda key: (baseTool(key[0]) != "GNU bzip2", key)):
             if baseTool(key[0]) == "GNU bzip2":
@@ -277,8 +297,10 @@ def chooseBaseline(series, choice):
             if baseTool(key[0]) == "CPython.bz2":
                 return singleCore[key]["median"], seriesLabel(key)
     if choice == "ibzip2":
-        keys = sorted((key for key in singleCore if baseTool(key[0]) in ("ibzip2", "ibzip2-1.7.0")),
-                      key=lambda key: (baseTool(key[0]) != "ibzip2", key[1]))
+        keys = sorted(
+            (key for key in singleCore if baseTool(key[0]) in ("ibzip2", "ibzip2-1.7.0")),
+            key=lambda key: (baseTool(key[0]) != "ibzip2", key[1]),
+        )
         if keys:
             return singleCore[keys[0]]["median"], seriesLabel(keys[0])
     if singleCore:
@@ -314,7 +336,7 @@ def datasetName(metadata, jsonPath, override):
         name = Path(str(source)).name
         for suffix in (".tar.bz2", ".tbz2", ".bz2", ".tar"):
             if name.lower().endswith(suffix):
-                name = name[:-len(suffix)]
+                name = name[: -len(suffix)]
                 break
         if name:
             return DATASET_LABELS.get(name, name)
@@ -352,12 +374,10 @@ def formatSize(size):
     return f"{size / 1e9:.1f} GB" if size >= 1e9 else f"{size / 1e6:.1f} MB"
 
 
-def addSpeedupAxis(axis, baseline, axisLabelText, logarithmic, dataMinimum, dataMaximum,
-                   includeFractions=True):
+def addSpeedupAxis(axis, baseline, axisLabelText, logarithmic, dataMinimum, dataMaximum, includeFractions=True):
     secondary = axis.secondary_yaxis(
-        "right",
-        functions=(lambda value: value / baseline,
-                   lambda value: value * baseline))
+        "right", functions=(lambda value: value / baseline, lambda value: value * baseline)
+    )
     secondary.set_ylabel(axisLabelText)
     if logarithmic:
         secondary.set_yscale("log", base=2)
@@ -368,13 +388,11 @@ def addSpeedupAxis(axis, baseline, axisLabelText, logarithmic, dataMinimum, data
 
     if logarithmic:
         tickMaximum = dataMaximum / baseline * 2
-        ticks = [2.0 ** exponent for exponent in range(-8, 9)
-                 if tickMinimum <= 2.0 ** exponent <= tickMaximum]
+        ticks = [2.0**exponent for exponent in range(-8, 9) if tickMinimum <= 2.0**exponent <= tickMaximum]
     else:
         # Powers of two are too sparse above 8x. Add the integer speedups used in the reports and
         # extend the axis to the largest tick within 15% of the data so the labels are not clipped.
-        candidates = sorted({2.0 ** exponent for exponent in range(-8, 9)}
-                            | {3.0, 4.0, 6.0, 8.0, 12.0, 20.0, 24.0, 28.0})
+        candidates = sorted({2.0**exponent for exponent in range(-8, 9)} | {3.0, 4.0, 6.0, 8.0, 12.0, 20.0, 24.0, 28.0})
         tickMaximum = dataMaximum / baseline * 1.15
         ticks = [tick for tick in candidates if tickMinimum <= tick <= tickMaximum]
     if ticks:
@@ -393,14 +411,13 @@ def defaultOutputPrefix(paths):
 
     # Reference/project splits and repeated runs differ in the tool-group suffix and in the timestamp.
     # Reduce both to the stable part of the name so that the merged plot keeps a stable path.
-    timestampPattern = re.compile(
-        r"^(?P<prefix>.*?)-(?P<timestamp>\d{4}-\d{2}-\d{2}T\d{2}-\d{2})-(?P<rest>.*)$")
+    timestampPattern = re.compile(r"^(?P<prefix>.*?)-(?P<timestamp>\d{4}-\d{2}-\d{2}T\d{2}-\d{2})-(?P<rest>.*)$")
     normalized = []
     months = []
     for name in names:
         for partSuffix in ("-reference", "-project", ".reference", ".project"):
             if name.endswith(partSuffix):
-                name = name[:-len(partSuffix)]
+                name = name[: -len(partSuffix)]
                 break
         match = timestampPattern.match(name)
         if match:
@@ -423,8 +440,8 @@ def defaultOutputPrefix(paths):
 
     # Drop the differing middle, usually a timestamp, at delimiter boundaries so that the merged
     # basename does not end with half a date component.
-    prefix = prefix[:prefix.rfind("-")] if "-" in prefix else ""
-    suffix = suffix[suffix.find("-"):] if "-" in suffix else ""
+    prefix = prefix[: prefix.rfind("-")] if "-" in prefix else ""
+    suffix = suffix[suffix.find("-") :] if "-" in suffix else ""
     if suffix and not suffix.startswith("-"):
         suffix = "-" + suffix
     merged = prefix + suffix
@@ -476,11 +493,9 @@ def discoverJsonGroups(directory):
         # Staged runs use a per-job temporary path. Group by the original source path instead,
         # and keep different nodes separate even when they have the same CPU model.
         source = data.get("source_file") or data.get("file") or ""
-        key = (str(source), data.get("uncompressed_size"),
-               data.get("compressed_size"), cpu, str(host))
+        key = (str(source), data.get("uncompressed_size"), data.get("compressed_size"), cpu, str(host))
         groups.setdefault(key, []).append(str(path))
-    return [groups[key] for key in
-            sorted(groups, key=lambda key: (str(key[0]), str(key[3]), str(key[4])))]
+    return [groups[key] for key in sorted(groups, key=lambda key: (str(key[0]), str(key[3]), str(key[4])))]
 
 
 def isZipPath(path):
@@ -496,16 +511,19 @@ def expandJsonInputs(paths, exitStack):
             expanded.append(str(path))
             continue
 
-        temporaryDirectory = exitStack.enter_context(
-            tempfile.TemporaryDirectory(prefix=f"{path.stem}-"))
+        temporaryDirectory = exitStack.enter_context(tempfile.TemporaryDirectory(prefix=f"{path.stem}-"))
         try:
             with zipfile.ZipFile(path) as archive:
                 members = sorted(
-                    (member for member in archive.infolist()
-                     if not member.is_dir()
-                     and not member.filename.startswith("__MACOSX/")
-                     and member.filename.lower().endswith(".json")),
-                    key=lambda member: member.filename)
+                    (
+                        member
+                        for member in archive.infolist()
+                        if not member.is_dir()
+                        and not member.filename.startswith("__MACOSX/")
+                        and member.filename.lower().endswith(".json")
+                    ),
+                    key=lambda member: member.filename,
+                )
                 if not members:
                     raise SystemExit(f"error: no JSON files found in {path}")
                 for member in members:
@@ -522,7 +540,7 @@ def expandJsonInputs(paths, exitStack):
     return expanded
 
 
-def plotFiles( args, jsons, show=True ):
+def plotFiles(args, jsons, show=True):
     outputPrefix = args.output_prefix or defaultOutputPrefix(jsons)
 
     series = loadSeries(jsons, PLOT_EXCLUDED_TOOLS | set(getattr(args, "exclude_tools", [])))
@@ -542,12 +560,12 @@ def plotFiles( args, jsons, show=True ):
         mismatches = []
         if current.get("uncompressed_size") != metadata.get("uncompressed_size"):
             mismatches.append(
-                f"uncompressed_size {current.get('uncompressed_size')!r} "
-                f"!= {metadata.get('uncompressed_size')!r}")
+                f"uncompressed_size {current.get('uncompressed_size')!r} " f"!= {metadata.get('uncompressed_size')!r}"
+            )
         if current.get("compressed_size") != metadata.get("compressed_size"):
             mismatches.append(
-                f"compressed_size {current.get('compressed_size')!r} "
-                f"!= {metadata.get('compressed_size')!r}")
+                f"compressed_size {current.get('compressed_size')!r} " f"!= {metadata.get('compressed_size')!r}"
+            )
         if currentCpu != referenceCpu:
             mismatches.append(f"CPU {currentCpu!r} != {referenceCpu!r}")
         if not args.ignore_host and currentHostname != hostname:
@@ -563,8 +581,7 @@ def plotFiles( args, jsons, show=True ):
     if args.date:
         date = args.date
     else:
-        dates = sorted({value for path, data in metadataFiles
-                        if (value := metadataDate(data, path))})
+        dates = sorted({value for path, data in metadataFiles if (value := metadataDate(data, path))})
         date = dates[-1] if dates else None
     size = metadata.get("uncompressed_size")
     ratio = metadata.get("compression_ratio")
@@ -580,8 +597,9 @@ def plotFiles( args, jsons, show=True ):
         suptitle += f" with {sizeLabel} uncompressed"
     if ratio:
         suptitle += f", compression ratio {ratio:.2f}"
-    gzipRatio = next((data.get("gzip_compression_ratio") for _, data in metadataFiles
-                      if data.get("gzip_compression_ratio")), None)
+    gzipRatio = next(
+        (data.get("gzip_compression_ratio") for _, data in metadataFiles if data.get("gzip_compression_ratio")), None
+    )
     if gzipRatio:
         suptitle += f", *gzip ratio: {gzipRatio:.2f}"
 
@@ -592,10 +610,12 @@ def plotFiles( args, jsons, show=True ):
     singleCoreKeys = sorted(
         (key for key, threadData in series.items() if 1 in threadData),
         key=lambda key: (baseTool(key[0]) in myTools, series[key][1]["median"]),
-        reverse=True)
+        reverse=True,
+    )
     myToolCount = sum(1 for key in singleCoreKeys if baseTool(key[0]) in myTools)
     scalingCandidates = [
-        key for key, threadData in series.items()
+        key
+        for key, threadData in series.items()
         if baseTool(key[0]) in SCALING_TOOLS and any(thread > 1 for thread in threadData)
     ]
     # Prefer the native lbzip2 build when both the 2.5 and the development build have scaling data.
@@ -603,8 +623,8 @@ def plotFiles( args, jsons, show=True ):
         scalingCandidates = [key for key in scalingCandidates if key[0] != "lbzip2"]
     scalingKeys = sorted(
         scalingCandidates,
-        key=lambda key: (SCALING_ORDER.index(baseTool(key[0]))
-                         if baseTool(key[0]) in SCALING_ORDER else 99, key[1]))
+        key=lambda key: (SCALING_ORDER.index(baseTool(key[0])) if baseTool(key[0]) in SCALING_ORDER else 99, key[1]),
+    )
     scalingBases = {baseTool(key[0]) for key in scalingKeys}
 
     figure, (ax1, ax2) = plt.subplots(1, 2, figsize=(FIGURE_WIDTH, FIGURE_HEIGHT), layout="constrained")
@@ -618,20 +638,19 @@ def plotFiles( args, jsons, show=True ):
         threadData = series[key][1]
         values = threadData["plot_values"]
         median = threadData["median"]
-        ax1.barh(position, median, height=0.62, color=color(key), alpha=0.6,
-                 edgecolor="none", zorder=1)
+        ax1.barh(position, median, height=0.62, color=color(key), alpha=0.6, edgecolor="none", zorder=1)
         ax1.set_xscale("log", base=10)
         if len(values) > 1:
-            result = ax1.violinplot(values, positions=[position], vert=False, widths=0.62,
-                                    showextrema=False, showmedians=False)
+            result = ax1.violinplot(
+                values, positions=[position], vert=False, widths=0.62, showextrema=False, showmedians=False
+            )
             for body in result["bodies"]:
                 body.set_facecolor(color(key))
                 body.set_edgecolor("none")
                 body.set_alpha(1.0)
                 body.set_zorder(2)
         labelX = min(values) - max(2.0, median * 0.02)
-        ax1.text(labelX, position, f"{median:.1f}", va="center", ha="right",
-                 fontsize=7, path_effects=TEXT_OUTLINE)
+        ax1.text(labelX, position, f"{median:.1f}", va="center", ha="right", fontsize=7, path_effects=TEXT_OUTLINE)
 
     if 0 < myToolCount < len(singleCoreKeys):
         ax1.axhline(myToolCount - 0.5, color="0.5", linestyle="--", linewidth=0.9, zorder=0)
@@ -639,24 +658,38 @@ def plotFiles( args, jsons, show=True ):
     # Single-core speedup arrows. Both are drawn on the row of the slower version.
     speedupColor = COLORS.get("ibzip2", "#d62728")
     oldKey = next((key for key in singleCoreKeys if baseTool(key[0]) == "ibzip2-1.7.0"), None)
-    newKey = max((key for key in singleCoreKeys if baseTool(key[0]) == "ibzip2"),
-                 key=lambda key: versionKey(key[1]), default=None)
+    newKey = max(
+        (key for key in singleCoreKeys if baseTool(key[0]) == "ibzip2"),
+        key=lambda key: versionKey(key[1]),
+        default=None,
+    )
 
-    def drawSpeedupArrow( fromKey, fromPosition, toKey ):
+    def drawSpeedupArrow(fromKey, fromPosition, toKey):
         fromMedian = series[fromKey][1]["median"]
         toMedian = series[toKey][1]["median"]
         if fromMedian >= toMedian:
             return
         annotation = ax1.annotate(
-            "", xy=(toMedian, fromPosition), xytext=(fromMedian, fromPosition),
+            "",
+            xy=(toMedian, fromPosition),
+            xytext=(fromMedian, fromPosition),
             arrowprops={"arrowstyle": "->", "color": speedupColor, "lw": 1.6},
-            zorder=7, annotation_clip=False)
+            zorder=7,
+            annotation_clip=False,
+        )
         if annotation.arrow_patch is not None:
             annotation.arrow_patch.set_path_effects(TEXT_OUTLINE)
-        ax1.text((fromMedian + toMedian) / 2, fromPosition - 0.04,
-                 f"{series[toKey][1]['median'] / series[fromKey][1]['median']:.1f}x",
-                 color=speedupColor, fontsize=8, ha="center", va="bottom", zorder=8,
-                 path_effects=TEXT_OUTLINE)
+        ax1.text(
+            (fromMedian + toMedian) / 2,
+            fromPosition - 0.04,
+            f"{series[toKey][1]['median'] / series[fromKey][1]['median']:.1f}x",
+            color=speedupColor,
+            fontsize=8,
+            ha="center",
+            va="bottom",
+            zorder=8,
+            path_effects=TEXT_OUTLINE,
+        )
 
     if oldKey and newKey and oldKey != newKey:
         drawSpeedupArrow(oldKey, singleCoreKeys.index(oldKey), newKey)
@@ -675,8 +708,16 @@ def plotFiles( args, jsons, show=True ):
     ax1.invert_yaxis()
     if not singleCoreKeys:
         ax1.set_axis_off()
-        ax1.text(0.5, 0.5, "No single-core results\nin this partial run",
-                 ha="center", va="center", transform=ax1.transAxes, fontsize=10, color="0.4")
+        ax1.text(
+            0.5,
+            0.5,
+            "No single-core results\nin this partial run",
+            ha="center",
+            va="center",
+            transform=ax1.transAxes,
+            fontsize=10,
+            color="0.4",
+        )
     ax1.grid(axis="x", alpha=0.3)
 
     # Right panel: violins at each thread count, with the median line connecting the measurements.
@@ -706,29 +747,36 @@ def plotFiles( args, jsons, show=True ):
             median = threadData[thread]["median"]
             medians.append(median)
             if len(values) > 1:
-                result = ax2.violinplot(values, positions=[thread], widths=width,
-                                        showextrema=False, showmedians=False)
+                result = ax2.violinplot(values, positions=[thread], widths=width, showextrema=False, showmedians=False)
                 for body in result["bodies"]:
                     body.set_facecolor(color(key))
                     body.set_edgecolor("none")
                     body.set_alpha(violinAlpha)
                     body.set_zorder(2)
-        ax2.plot(threads, medians, color=color(key), linestyle=lineStyle, alpha=lineAlpha,
-                 linewidth=1.3, label=seriesLabel(key), zorder=lineZorder)
+        ax2.plot(
+            threads,
+            medians,
+            color=color(key),
+            linestyle=lineStyle,
+            alpha=lineAlpha,
+            linewidth=1.3,
+            label=seriesLabel(key),
+            zorder=lineZorder,
+        )
 
     referenceByTool = {}
     for key in singleCoreKeys:
         base = baseTool(key[0])
         if base in REFERENCE_STYLES:
-            if (base not in referenceByTool
-                    or series[key][1]["median"] > series[referenceByTool[base]][1]["median"]):
+            if base not in referenceByTool or series[key][1]["median"] > series[referenceByTool[base]][1]["median"]:
                 referenceByTool[base] = key
-    referenceKeys = sorted((key for key in referenceByTool.values()
-                            if baseTool(key[0]) not in scalingBases),
-                           key=lambda key: series[key][1]["median"], reverse=True)
+    referenceKeys = sorted(
+        (key for key in referenceByTool.values() if baseTool(key[0]) not in scalingBases),
+        key=lambda key: series[key][1]["median"],
+        reverse=True,
+    )
     for key in referenceKeys:
-        ax2.axhline(series[key][1]["median"], label=seriesLabel(key), zorder=1,
-                    **REFERENCE_STYLES[baseTool(key[0])])
+        ax2.axhline(series[key][1]["median"], label=seriesLabel(key), zorder=1, **REFERENCE_STYLES[baseTool(key[0])])
 
     physicalCores = args.physical_cores
     if physicalCores <= 0:
@@ -741,24 +789,39 @@ def plotFiles( args, jsons, show=True ):
 
     if 0 < physicalCores < threadCount:
         ax2.axvline(physicalCores, color="0.5", linestyle=":", linewidth=0.9, zorder=0)
-        ax2.text(physicalCores, 0.98, f"{physicalCores} physical cores",
-                 transform=ax2.get_xaxis_transform(), ha="center", va="top",
-                 color="0.4", fontsize=8, zorder=6, path_effects=TEXT_OUTLINE)
+        ax2.text(
+            physicalCores,
+            0.98,
+            f"{physicalCores} physical cores",
+            transform=ax2.get_xaxis_transform(),
+            ha="center",
+            va="top",
+            color="0.4",
+            fontsize=8,
+            zorder=6,
+            path_effects=TEXT_OUTLINE,
+        )
 
     numa = (metadata.get("hardware") or {}).get("numa") or {}
-    numaThreadCounts = [len(parseCpuList(node.get("cpus")))
-                        for node in (numa.get("nodes") or [])]
+    numaThreadCounts = [len(parseCpuList(node.get("cpus"))) for node in (numa.get("nodes") or [])]
     numaThreadCounts = [count for count in numaThreadCounts if count > 0]
     largestNumaThreads = max(numaThreadCounts) if numaThreadCounts else None
     # The physical-core line already marks the same position when the largest NUMA domain is the
     # physical core count. The rightmost border is not a useful boundary either.
-    if (largestNumaThreads and 0 < largestNumaThreads < threadCount
-            and largestNumaThreads != physicalCores):
+    if largestNumaThreads and 0 < largestNumaThreads < threadCount and largestNumaThreads != physicalCores:
         ax2.axvline(largestNumaThreads, color="0.5", linestyle=":", linewidth=0.9, zorder=0)
-        ax2.text(largestNumaThreads, 0.03,
-                 f"largest NUMA domain ({largestNumaThreads} threads)",
-                 transform=ax2.get_xaxis_transform(), ha="center", va="bottom",
-                 color="0.4", fontsize=8, zorder=6, path_effects=TEXT_OUTLINE)
+        ax2.text(
+            largestNumaThreads,
+            0.03,
+            f"largest NUMA domain ({largestNumaThreads} threads)",
+            transform=ax2.get_xaxis_transform(),
+            ha="center",
+            va="bottom",
+            color="0.4",
+            fontsize=8,
+            zorder=6,
+            path_effects=TEXT_OUTLINE,
+        )
 
     oldKey = next((key for key in series if baseTool(key[0]) == "ibzip2-1.7.0"), None)
     newKeys = [key for key in series if baseTool(key[0]) in ("ibzip2", "indexed_bzip2")]
@@ -792,15 +855,26 @@ def plotFiles( args, jsons, show=True ):
         # A linear offset is invisible on a logarithmic axis, so use a multiplicative offset there.
         startX = targetThread * 0.94 if logThreads else targetThread + startOffset
         annotation = ax2.annotate(
-            "", xy=(startX, newMedian), xytext=(startX, oldMedian),
-            arrowprops={"arrowstyle": "->", "color": color, "lw": 1.6}, zorder=6)
+            "",
+            xy=(startX, newMedian),
+            xytext=(startX, oldMedian),
+            arrowprops={"arrowstyle": "->", "color": color, "lw": 1.6},
+            zorder=6,
+        )
         if annotation.arrow_patch is not None:
             annotation.arrow_patch.set_path_effects(TEXT_OUTLINE)
         textX = startX * 0.97 if logThreads else startX - 0.05
-        ax2.text(textX, (oldMedian + newMedian) / 2,
-                 f"{newMedian / oldMedian:.1f}x", color=color,
-                 fontsize=8, ha="right", va="center", zorder=7,
-                 path_effects=TEXT_OUTLINE)
+        ax2.text(
+            textX,
+            (oldMedian + newMedian) / 2,
+            f"{newMedian / oldMedian:.1f}x",
+            color=color,
+            fontsize=8,
+            ha="right",
+            va="center",
+            zorder=7,
+            path_effects=TEXT_OUTLINE,
+        )
 
     def drawBaselineArrow(targetThread):
         if not (newKeys and gnuBaseline and gnuBaseline > 0 and targetThread > 1):
@@ -814,15 +888,26 @@ def plotFiles( args, jsons, show=True ):
         color = speedupColor
         startX = targetThread
         annotation = ax2.annotate(
-            "", xy=(startX, newMedian), xytext=(startX, gnuBaseline),
-            arrowprops={"arrowstyle": "->", "color": color, "lw": 1.6}, zorder=6)
+            "",
+            xy=(startX, newMedian),
+            xytext=(startX, gnuBaseline),
+            arrowprops={"arrowstyle": "->", "color": color, "lw": 1.6},
+            zorder=6,
+        )
         if annotation.arrow_patch is not None:
             annotation.arrow_patch.set_path_effects(TEXT_OUTLINE)
         textX = startX * 1.03 if logThreads else startX - 0.07
-        ax2.text(textX, (gnuBaseline + newMedian) / 2,
-                 f"{newMedian / gnuBaseline:.1f}x", color=color,
-                 fontsize=8, ha="right" if not logThreads else "left", va="center", zorder=7,
-                 path_effects=TEXT_OUTLINE)
+        ax2.text(
+            textX,
+            (gnuBaseline + newMedian) / 2,
+            f"{newMedian / gnuBaseline:.1f}x",
+            color=color,
+            fontsize=8,
+            ha="right" if not logThreads else "left",
+            va="center",
+            zorder=7,
+            path_effects=TEXT_OUTLINE,
+        )
 
     drawVersionArrow(threadCount, -0.45)
     drawBaselineArrow(threadCount)
@@ -851,6 +936,7 @@ def plotFiles( args, jsons, show=True ):
         ax2.set_xlim(0.5, max(threadCounts) + 0.5)
     if args.log_bandwidth:
         ax2.set_yscale("log")
+
         # Label a sparse 1-2-3-5 sequence instead of only the powers of ten, which would leave
         # the bandwidth axis with just 10^3 and 10^4. Label every minor tick would collide.
         def bandwidthTickLabel(value, _):
@@ -864,8 +950,7 @@ def plotFiles( args, jsons, show=True ):
         ax2.set_ylim(bottom=0)
     ax2.set_title("Parallel Scaling")
     ax2.grid(True, alpha=0.3)
-    legend = ax2.legend(loc="center left", bbox_to_anchor=(1.11, 0.5), borderaxespad=0,
-                        framealpha=0.9)
+    legend = ax2.legend(loc="center left", bbox_to_anchor=(1.11, 0.5), borderaxespad=0, framealpha=0.9)
     legend.set_zorder(8)
 
     medians = [threadData["median"] for keyData in series.values() for threadData in keyData.values()]
@@ -874,9 +959,15 @@ def plotFiles( args, jsons, show=True ):
         baseline = min(medians) if medians else 1.0
         baselineLabel = "minimum"
     speedupAxisLabel = f"Speedup over {baselineLabel}"
-    addSpeedupAxis(ax2, baseline, speedupAxisLabel, args.log_speedup or args.log_bandwidth,
-                   min(medians), max(medians),
-                   includeFractions=args.log_speedup or args.log_bandwidth)
+    addSpeedupAxis(
+        ax2,
+        baseline,
+        speedupAxisLabel,
+        args.log_speedup or args.log_bandwidth,
+        min(medians),
+        max(medians),
+        includeFractions=args.log_speedup or args.log_bandwidth,
+    )
 
     # Center the title over the actual axes instead of the full figure. Otherwise a long title
     # extends past the legend and bbox_inches="tight" keeps a large empty area to its right.
@@ -888,8 +979,7 @@ def plotFiles( args, jsons, show=True ):
     outputPath = Path(outputPrefix)
     outputPath.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(f"{outputPrefix}.png", dpi=200, bbox_inches="tight")
-    figure.savefig(f"{outputPrefix}.pdf", bbox_inches="tight",
-                   metadata={"CreationDate": None, "ModDate": None})
+    figure.savefig(f"{outputPrefix}.pdf", bbox_inches="tight", metadata={"CreationDate": None, "ModDate": None})
     print(f"Wrote {outputPrefix}.png and {outputPrefix}.pdf")
     if show:
         plt.show()
@@ -899,45 +989,65 @@ def plotFiles( args, jsons, show=True ):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("jsons", nargs="*",
-                        help="JSON files or .zip archives containing JSON files written by "
-                             "benchmarkIndexedBzip2.py")
-    parser.add_argument("--directory", default=None,
-                        help="plot every benchmark JSON below this directory, grouping repeated runs "
-                             "of the same input on the same machine")
-    parser.add_argument("--output-prefix", default=None,
-                        help="output file prefix (default: next to the input JSON with the common prefix "
-                             "and suffix of all inputs; one input uses its full path without .json)")
-    parser.add_argument("--speedup-baseline",
-                        choices=("gnu-bzip2", "cpython-bz2", "ibzip2", "best"),
-                        default="gnu-bzip2",
-                        help="reference for the right speedup axis")
-    parser.add_argument("--log-speedup", action="store_true",
-                        help="use a base-2 logarithmic speedup axis")
-    parser.add_argument("--log-threads", action="store_true",
-                        help="use a base-2 logarithmic thread axis")
-    parser.add_argument("--log-bandwidth", action="store_true",
-                        help="use a logarithmic bandwidth axis for the scaling panel")
-    parser.add_argument("--log-log", action="store_true",
-                        help="shortcut for logarithmic thread, bandwidth, and speedup axes")
-    parser.add_argument("--machine", default="",
-                        help="override the CPU name recorded in the JSON metadata")
-    parser.add_argument("--ignore-host", action="store_true",
-                        help="merge JSONs recorded on different nodes, for example old reference runs")
-    parser.add_argument("--dataset", default="",
-                        help="override the dataset name derived from the JSON metadata")
-    parser.add_argument("--date", default="",
-                        help="override the measurement date recorded in the JSON metadata")
-    parser.add_argument("--physical-cores", type=int, default=0,
-                        help="draw the physical-core boundary and speedup arrows at this thread count "
-                             "(default: physical_cores recorded by the benchmark, otherwise max threads / 2)")
-    parser.add_argument("--exclude-tools", nargs="+", metavar="TOOL", default=[],
-                        help="additional tools to omit from both panels, on top of the built-in exclusions "
-                             + ", ".join(sorted(PLOT_EXCLUDED_TOOLS)) + ".")
-    parser.add_argument("--no-show", action="store_true",
-                        help="do not open an interactive window; only write PNG and PDF files")
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument(
+        "jsons",
+        nargs="*",
+        help="JSON files or .zip archives containing JSON files written by " "benchmarkIndexedBzip2.py",
+    )
+    parser.add_argument(
+        "--directory",
+        default=None,
+        help="plot every benchmark JSON below this directory, grouping repeated runs "
+        "of the same input on the same machine",
+    )
+    parser.add_argument(
+        "--output-prefix",
+        default=None,
+        help="output file prefix (default: next to the input JSON with the common prefix "
+        "and suffix of all inputs; one input uses its full path without .json)",
+    )
+    parser.add_argument(
+        "--speedup-baseline",
+        choices=("gnu-bzip2", "cpython-bz2", "ibzip2", "best"),
+        default="gnu-bzip2",
+        help="reference for the right speedup axis",
+    )
+    parser.add_argument("--log-speedup", action="store_true", help="use a base-2 logarithmic speedup axis")
+    parser.add_argument("--log-threads", action="store_true", help="use a base-2 logarithmic thread axis")
+    parser.add_argument(
+        "--log-bandwidth", action="store_true", help="use a logarithmic bandwidth axis for the scaling panel"
+    )
+    parser.add_argument(
+        "--log-log", action="store_true", help="shortcut for logarithmic thread, bandwidth, and speedup axes"
+    )
+    parser.add_argument("--machine", default="", help="override the CPU name recorded in the JSON metadata")
+    parser.add_argument(
+        "--ignore-host",
+        action="store_true",
+        help="merge JSONs recorded on different nodes, for example old reference runs",
+    )
+    parser.add_argument("--dataset", default="", help="override the dataset name derived from the JSON metadata")
+    parser.add_argument("--date", default="", help="override the measurement date recorded in the JSON metadata")
+    parser.add_argument(
+        "--physical-cores",
+        type=int,
+        default=0,
+        help="draw the physical-core boundary and speedup arrows at this thread count "
+        "(default: physical_cores recorded by the benchmark, otherwise max threads / 2)",
+    )
+    parser.add_argument(
+        "--exclude-tools",
+        nargs="+",
+        metavar="TOOL",
+        default=[],
+        help="additional tools to omit from both panels, on top of the built-in exclusions "
+        + ", ".join(sorted(PLOT_EXCLUDED_TOOLS))
+        + ".",
+    )
+    parser.add_argument(
+        "--no-show", action="store_true", help="do not open an interactive window; only write PNG and PDF files"
+    )
     args = parser.parse_args()
     if args.log_log:
         args.log_threads = True

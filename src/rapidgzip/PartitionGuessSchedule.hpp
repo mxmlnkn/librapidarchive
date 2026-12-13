@@ -67,7 +67,7 @@ public:
     {
         const auto spacing = std::max( uint64_t( 1 ), spacingInBits );
 
-        /* Reject offsets smaller than te last confirmed because this class is only responsible for the guesses.
+        /* Reject offsets smaller than the last confirmed because this class is only responsible for the guesses.
          * We can also filter bogus offsets because all we return are expected to be divisible by spacingInBits.
          * This is in contrast to @ref partitionContaining, which allows inexact offsets.
          * Alternatively, we could also correct encodedBlockOffsetInBits with partitionContaining. */

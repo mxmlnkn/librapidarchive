@@ -28,9 +28,9 @@ def collectColors(image):
             if frameColors is None:
                 raise SystemExit("error: a GIF frame uses more than 256 colors")
             colors.update(
-                tuple(palette[index * 3:index * 3 + 3])
+                tuple(palette[index * 3 : index * 3 + 3])
                 for _, index in frameColors
-                if len(palette[index * 3:index * 3 + 3]) == 3
+                if len(palette[index * 3 : index * 3 + 3]) == 3
             )
         else:
             frameColors = frame.getcolors(maxcolors=1 << 20)
@@ -45,7 +45,9 @@ def main():
     parser.add_argument("input", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument(
-        "--radius", type=int, default=10,
+        "--radius",
+        type=int,
+        default=10,
         help="corner radius in pixels (default: 10)",
     )
     args = parser.parse_args()
@@ -62,16 +64,14 @@ def main():
     if useExactPalette:
         palette = [0] * (256 * 3)
         for index, color in enumerate(colors):
-            palette[index * 3:index * 3 + 3] = color
+            palette[index * 3 : index * 3 + 3] = color
         paletteImage = Image.new("P", (1, 1))
         paletteImage.putpalette(palette)
     else:
         print(f"Quantizing {len(colors)} colors to {TRANSPARENT_INDEX}")
 
     mask = Image.new("L", (width, height), 0)
-    ImageDraw.Draw(mask).rounded_rectangle(
-        (0, 0, width - 1, height - 1), radius=args.radius, fill=255
-    )
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, width - 1, height - 1), radius=args.radius, fill=255)
     transparent = mask.point(lambda alpha: 255 if alpha == 0 else 0)
 
     frames = []
@@ -79,13 +79,9 @@ def main():
     for frame in ImageSequence.Iterator(image):
         durations.append(frame.info.get("duration", 100))
         if useExactPalette:
-            quantized = frame.convert("RGB").quantize(
-                palette=paletteImage, dither=Image.Dither.NONE
-            )
+            quantized = frame.convert("RGB").quantize(palette=paletteImage, dither=Image.Dither.NONE)
         else:
-            quantized = frame.convert("RGB").convert(
-                "P", palette=Image.ADAPTIVE, colors=TRANSPARENT_INDEX
-            )
+            quantized = frame.convert("RGB").convert("P", palette=Image.ADAPTIVE, colors=TRANSPARENT_INDEX)
         quantized.paste(TRANSPARENT_INDEX, mask=transparent)
         quantized.info["transparency"] = TRANSPARENT_INDEX
         frames.append(quantized)
