@@ -472,6 +472,47 @@ testTestOutput( const std::string&       compressedFilePath,
 
 
 void
+testTestVerifiesImportedIndex( const std::filesystem::path& dataFolder )
+{
+    const auto compressedPath = ( dataFolder / "base64-256KiB.gz" ).string();
+    const auto tmpFolder = createTemporaryDirectory( "rapidgzip.testCLI.test-index" );
+    const auto corruptedPath = ( tmpFolder.path() / "corrupted.gz" ).string();
+    const auto indexPath = corruptedPath + ".index";
+
+    std::filesystem::copy_file( compressedPath, corruptedPath,
+                                std::filesystem::copy_options::overwrite_existing );
+    callCLI( "./rapidgzip", rapidgzipCLI, { "--export-index", indexPath, corruptedPath } );
+
+    /* Corrupt the CRC32 field in the gzip footer but keep the file size and the ISIZE field intact.
+     * cee5b3ed rejects an imported index whose compressed size exceeds the file before decoding, so a
+     * truncated file no longer reaches the verifier. A corrupted CRC only fails checksum verification. */
+    auto fileContents = readFile<std::vector<char> >( corruptedPath );
+    REQUIRE( fileContents.size() > 8 );
+    fileContents[fileContents.size() - 8] ^= 0x01;
+    {
+        std::ofstream file( corruptedPath, std::ios_base::out | std::ios_base::binary | std::ios_base::trunc );
+        REQUIRE( file.good() );
+        file.write( fileContents.data(), fileContents.size() );
+    }
+    REQUIRE_EQUAL( std::filesystem::file_size( corruptedPath ), fileContents.size() );
+
+    /* --test must decode even when an imported index finalizes the block map, so that the checksum is
+     * verified. An empty functor would only seek to the end and report success. Decoding without
+     * --test succeeds when verification is explicitly disabled, proving the data is still decodable. */
+    const auto testResult = callCLI( "./rapidgzip", rapidgzipCLI,
+                                     { "-t", "--import-index", indexPath, corruptedPath },
+                                     /* expectSuccess */ false );
+    REQUIRE( testResult.exitCode != 0 );
+
+    const auto outputPath = ( tmpFolder.path() / "decoded" ).string();
+    callCLI( "./rapidgzip", rapidgzipCLI,
+             { "-d", "--no-verify", "--import-index", indexPath, "-o", outputPath, corruptedPath } );
+    REQUIRE( readFile<std::vector<char> >( outputPath )
+             == readFile<std::vector<char> >( dataFolder / "base64-256KiB" ) );
+}
+
+
+void
 testDashMeansStdinAndStdout( const std::string&       compressedFilePath,
                              const std::vector<char>& decompressed )
 {
@@ -769,6 +810,7 @@ main( int    argc,
 
     testLineRanges( rootFolder, /* with imported index */ true );
     testLineRanges( rootFolder, /* with imported index */ false );
+    testTestVerifiesImportedIndex( rootFolder );
     testAnalyzeFeatureSelection( rootFolder );
     testOutputPathDeduction( rootFolder );
     testVmspliceOptions( rootFolder );

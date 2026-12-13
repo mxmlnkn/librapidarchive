@@ -544,6 +544,10 @@ rapidgzipCLI( int                  argc,
         args.decoderParallelism = availableCores();
     }
     args.decompress = args.requestsDecodedOutput();
+    if ( args.test ) {
+        /* --test is documented to force checksum verification, even when --no-verify was also given. */
+        args.crc32Enabled = true;
+    }
 
     const auto vmspliceRequested = parsedArgs.count( "vmsplice" ) > 0;
     const auto vmspliceDisabled = parsedArgs.count( "no-vmsplice" ) > 0;
@@ -846,9 +850,13 @@ rapidgzipCLI( int                  argc,
             ( const auto&  reader,
               const size_t size )
             {
-                /* An empty functor will lead to decompression to be skipped if the index is finalized! */
                 if ( hasOutputFiles || args.countLines ) {
                     reader->read( writeAndCount, size );
+                } else if ( args.test ) {
+                    /* --test must decode the data so that checksums and truncation are verified. An empty
+                     * functor would seek instead of decoding when the block map is already finalized. */
+                    const auto discardWriteFunctor = [] ( const auto&, size_t, size_t ) {};
+                    totalBytesRead += reader->read( discardWriteFunctor, size );
                 } else {
                     totalBytesRead += reader->read( /* do nothing */ nullptr, size );
                 }

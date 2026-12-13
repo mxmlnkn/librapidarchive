@@ -566,6 +566,8 @@ public:
     read( const WriteFunctor& writeFunctor,
           const size_t        nBytesToRead = std::numeric_limits<size_t>::max() )
     {
+        /* Beware, this also effectively disables checksum verification for imported indexes.
+         * Specify a dummy functor if that is not desired. */
         if ( !writeFunctor && m_blockMap->finalized() ) {
             const auto oldOffset = tell();
             const auto newOffset = seek( nBytesToRead > static_cast<size_t>( std::numeric_limits<long long int>::max() )
