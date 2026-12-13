@@ -170,7 +170,7 @@ public:
     }
 
     [[nodiscard]] std::shared_ptr<const Container>
-    compressedData() const noexcept
+    compressedData() const
     {
         return m_data ? m_data : std::make_shared<Container>();
     }
