@@ -398,7 +398,11 @@ public:
     [[nodiscard]] Statistics
     statistics() const
     {
-        auto result = m_statistics;
+        Statistics result;
+        {
+            const std::scoped_lock lock( m_analyticsMutex );
+            result = m_statistics;
+        }
         if ( m_blockFinder ) {
             result.blockCountFinalized = m_blockFinder->finalized();
             result.blockCount = m_blockFinder->size();
