@@ -150,8 +150,8 @@ jobs:
     - name: Install System Dependencies
       if: "startsWith(matrix.os , 'macos')"
       run: |
-        brew install -q ninja pigz zlib isa-l wget nasm
-        wget 'https://github.com/samtools/htslib/releases/download/1.20/htslib-1.20.tar.bz2'
+        brew install -q ninja pigz zlib isa-l nasm
+        curl -fsSL -o htslib-1.20.tar.bz2 'https://github.com/samtools/htslib/releases/download/1.20/htslib-1.20.tar.bz2'
         tar -xf htslib-1.20.tar.bz2
         cd htslib* && ./configure --prefix="$PWD/installed" && make install
         echo PATH="$PWD/installed/bin:$PATH" >> "${GITHUB_ENV}"
@@ -255,8 +255,8 @@ jobs:
     - name: Install System Dependencies
       if: "startsWith(matrix.os , 'macos')"
       run: |
-        brew install -q ninja pigz zlib isa-l wget nasm
-        wget 'https://github.com/samtools/htslib/releases/download/1.20/htslib-1.20.tar.bz2'
+        brew install -q ninja pigz zlib isa-l nasm
+        curl -fsSL -o htslib-1.20.tar.bz2 'https://github.com/samtools/htslib/releases/download/1.20/htslib-1.20.tar.bz2'
         tar -xf htslib-1.20.tar.bz2
         cd htslib* && ./configure --prefix="$PWD/installed" && make install
         echo PATH="$PWD/installed/bin:$PATH" >> "${GITHUB_ENV}"
@@ -436,8 +436,8 @@ jobs:
     - name: Install System Dependencies
       if: "startsWith(matrix.os , 'macos')"
       run: |
-        brew install -q ninja pigz zlib isa-l wget nasm
-        wget 'https://github.com/samtools/htslib/releases/download/1.20/htslib-1.20.tar.bz2'
+        brew install -q ninja pigz zlib isa-l nasm
+        curl -fsSL -o htslib-1.20.tar.bz2 'https://github.com/samtools/htslib/releases/download/1.20/htslib-1.20.tar.bz2'
         tar -xf htslib-1.20.tar.bz2
         cd htslib* && ./configure --prefix="$PWD/installed" && make install
         echo PATH="$PWD/installed/bin:$PATH" >> "${GITHUB_ENV}"
@@ -512,8 +512,11 @@ jobs:
     - name: Install System Dependencies
       if: "startsWith(matrix.os , 'macos')"
       run: |
-        brew install -q ninja pigz zlib isa-l wget nasm gcc
-        wget 'https://github.com/samtools/htslib/releases/download/1.20/htslib-1.20.tar.bz2'
+        # gcc/g++ are AppleClang shims on macOS. Homebrew's gcc only installs versioned binaries such as
+        # gcc-16 and g++-16, so installing it does not change the compiler used below but would build GCC
+        # from source on Intel runners, which no longer receive bottles.
+        brew install -q ninja pigz zlib isa-l nasm
+        curl -fsSL -o htslib-1.20.tar.bz2 'https://github.com/samtools/htslib/releases/download/1.20/htslib-1.20.tar.bz2'
         tar -xf htslib-1.20.tar.bz2
         cd htslib* && ./configure --prefix="$PWD/installed" && make install
         echo PATH="$PWD/installed/bin:$PATH" >> "${GITHUB_ENV}"
