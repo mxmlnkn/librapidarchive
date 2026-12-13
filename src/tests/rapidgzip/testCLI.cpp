@@ -4,6 +4,10 @@
 #include <stdexcept>
 #include <string>
 
+#if !defined( _WIN32 )
+    #include <unistd.h>
+#endif
+
 
 namespace rapidgzip
 {
@@ -716,6 +720,42 @@ testOutputPathDeduction( const std::filesystem::path& dataFolder )
 
 
 void
+testWriteOnlyOutputIsNotOverwritten( const std::filesystem::path& dataFolder )
+{
+#if !defined( _WIN32 )
+    if ( ::geteuid() == 0 ) {
+        /* Root can read a write-only file, so the permission setup would not exercise the check. */
+        return;
+    }
+
+    const auto compressedPath = ( dataFolder / "base64-256KiB.gz" ).string();
+    const auto tmpFolder = createTemporaryDirectory( "rapidgzip.testCLI.write-only" );
+    const auto outputPath = ( tmpFolder.path() / "write-only.out" ).string();
+
+    static constexpr std::string_view originalContents{ "must not be overwritten" };
+    {
+        std::ofstream file( outputPath, std::ios_base::out | std::ios_base::binary );
+        file.write( originalContents.data(), originalContents.size() );
+    }
+    std::filesystem::permissions( outputPath,
+                                  std::filesystem::perms::owner_write,
+                                  std::filesystem::perm_options::replace );
+
+    const auto result = callCLI( "./rapidgzip", rapidgzipCLI, { "-d", "-o", outputPath, compressedPath },
+                                 /* expectSuccess */ false );
+    REQUIRE( result.exitCode != 0 );
+    REQUIRE( result.err.find( "already exists" ) != std::string::npos );
+
+    std::filesystem::permissions( outputPath,
+                                  std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
+                                  std::filesystem::perm_options::add );
+    const auto contents = readFile<std::vector<char> >( outputPath );
+    REQUIRE( std::string( contents.begin(), contents.end() ) == originalContents );
+#endif
+}
+
+
+void
 testDistinctOutputPaths( const std::filesystem::path& dataFolder )
 {
     const auto compressedPath = ( dataFolder / "base64-256KiB.gz" ).string();
@@ -885,6 +925,7 @@ main( int    argc,
     testTestVerifiesImportedIndex( rootFolder );
     testAnalyzeFeatureSelection( rootFolder );
     testOutputPathDeduction( rootFolder );
+    testWriteOnlyOutputIsNotOverwritten( rootFolder );
     testDistinctOutputPaths( rootFolder );
     testInputOutputAliasing( rootFolder );
     testVmspliceOptions( rootFolder );

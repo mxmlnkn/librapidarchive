@@ -177,7 +177,9 @@ originToString( int origin )
 inline bool
 fileExists( const std::string& filePath )
 {
-    return std::ifstream( filePath, std::ios_base::in | std::ios_base::binary ).good();
+    std::error_code error;
+    const auto exists = std::filesystem::exists( filePath, error );
+    return exists && !error;
 }
 
 
