@@ -129,19 +129,97 @@ private:
 };
 
 
-std::string
-fillFile( const std::string& fileName )
-{
-    std::stringstream result;
+int gnCountingFileReaderDestructions = 0;
 
-    std::ofstream outFile( fileName, std::ios_base::out | std::ios_base::binary );
-    for ( int i = 0; i < 100; ++i ) {
-        outFile << i;
-        result << i;
+
+class CountingFileReader final :
+    public FileReader
+{
+public:
+    explicit
+    CountingFileReader( bool seekable,
+                        bool throwOnSize = false ) :
+        m_seekable( seekable ),
+        m_throwOnSize( throwOnSize )
+    {}
+
+    ~CountingFileReader() override
+    {
+        ++gnCountingFileReaderDestructions;
     }
 
-    return result.str();
-}
+    void
+    close() override
+    {
+        m_closed = true;
+    }
+
+    [[nodiscard]] bool
+    closed() const override
+    {
+        return m_closed;
+    }
+
+    [[nodiscard]] bool
+    eof() const override
+    {
+        return true;
+    }
+
+    [[nodiscard]] bool
+    fail() const override
+    {
+        return false;
+    }
+
+    [[nodiscard]] int
+    fileno() const override
+    {
+        return -1;
+    }
+
+    [[nodiscard]] bool
+    seekable() const override
+    {
+        return m_seekable;
+    }
+
+    [[nodiscard]] size_t
+    read( char*, size_t ) override
+    {
+        return 0;
+    }
+
+    uintmax_t
+    seek( long long int, int ) override
+    {
+        return 0;
+    }
+
+    [[nodiscard]] std::optional<uintmax_t>
+    size() const override
+    {
+        if ( m_throwOnSize ) {
+            throw std::runtime_error( "Simulated size failure" );
+        }
+        return m_seekable ? std::make_optional<uintmax_t>( 0 ) : std::nullopt;
+    }
+
+    [[nodiscard]] uintmax_t
+    tell() const override
+    {
+        return 0;
+    }
+
+    void
+    clearerr() override
+    {}
+
+private:
+    const bool m_seekable;
+    const bool m_throwOnSize;
+    bool m_closed{ false };
+};
 
 
 std::string
@@ -892,6 +970,62 @@ testSinglePassReaderCloseWakesBlockedRead()
 
 
 void
+testSharedFileReaderTakesOwnership()
+{
+    /* Constructing from another SharedFileReader must delete the wrapper that it was given. */
+    {
+        gnCountingFileReaderDestructions = 0;
+        {
+            auto first = std::make_unique<SharedFileReader>(
+                std::make_unique<CountingFileReader>( /* seekable */ true ) );
+            auto second = std::make_unique<SharedFileReader>( std::move( first ) );
+            REQUIRE( first == nullptr );
+            REQUIRE( second != nullptr );
+            REQUIRE_EQUAL( gnCountingFileReaderDestructions, 0 );
+        }
+        /* A leaked wrapper would keep its reference on the underlying reader and prevent its destruction. */
+        REQUIRE_EQUAL( gnCountingFileReaderDestructions, 1 );
+    }
+
+    /* A non-seekable reader that is rejected must still be released because ownership was transferred. */
+    {
+        gnCountingFileReaderDestructions = 0;
+        auto nonSeekable = std::make_unique<CountingFileReader>( /* seekable */ false );
+        bool threw = false;
+        try {
+            const SharedFileReader reader( std::move( nonSeekable ) );
+            (void)reader;
+        } catch ( const std::invalid_argument& ) {
+            threw = true;
+        }
+        REQUIRE( threw );
+        REQUIRE( nonSeekable == nullptr );
+        REQUIRE_EQUAL( gnCountingFileReaderDestructions, 1 );
+    }
+}
+
+
+void
+testSharedFileReaderReleasesOnThrowingMemberInit()
+{
+    /* A throwing size() is evaluated in the member initializer list. The transferred reader must already be owned
+     * by the constructor parameter so that it is released when the initializer throws. */
+    gnCountingFileReaderDestructions = 0;
+    auto file = std::make_unique<CountingFileReader>( /* seekable */ true, /* throwOnSize */ true );
+    bool threw = false;
+    try {
+        const SharedFileReader reader( std::move( file ) );
+        (void)reader;
+    } catch ( const std::runtime_error& ) {
+        threw = true;
+    }
+    REQUIRE( threw );
+    REQUIRE( file == nullptr );
+    REQUIRE_EQUAL( gnCountingFileReaderDestructions, 1 );
+}
+
+
+void
 testSharedFileReaderCloneAndClose( const std::string& fileName )
 {
     auto reader = std::make_unique<SharedFileReader>( std::make_unique<StandardFileReader>( fileName ) );
@@ -1008,6 +1142,8 @@ main()
     testSinglePassReaderReadAtOrPastEnd();
     testSinglePassReaderRejectsReadAndSeekAfterClose();
     testSinglePassReaderCloseWakesBlockedRead();
+    testSharedFileReaderTakesOwnership();
+    testSharedFileReaderReleasesOnThrowingMemberInit();
     testSharedFileReaderCloneAndClose( tmpFileName );
     testBufferViewFileReaderNullBuffer();
     testBufferViewFileReaderRejectsSeeksOutsideRange();
