@@ -48,9 +48,9 @@ public:
 
     ~BlockFinder() override
     {
-        const std::scoped_lock lock( m_mutex );
-        m_cancelThread = true;
-        m_changed.notify_all();
+        /* Runs on the close()/__dealloc__ path, which holds the GIL in the Python bindings. stopThreads()
+         * joins without the GIL and also stops the raw finder's workers. */
+        stopThreads();
     }
 
 public:
