@@ -201,6 +201,65 @@ testAnalyzeDetectsZlibChecksumMismatch()
 }
 
 
+void
+testAnalyzeAcceptsTrailingZeroPadding()
+{
+    const auto gzip = makeStoredGzip( { 'A', 'B' } );
+    const auto secondGzip = makeStoredGzip( { 'C', 'D' } );
+    const auto zlib = makeStoredZlib( { 'A', 'B' } );
+    const auto secondZlib = makeStoredZlib( { 'C', 'D' } );
+
+    for ( size_t n = 1; n <= 8; ++n ) {
+        auto paddedGzip = gzip;
+        paddedGzip.insert( paddedGzip.end(), n, 0 );
+        REQUIRE( analyzeBytes( paddedGzip ) == Error::NONE );
+
+        auto paddedZlib = zlib;
+        paddedZlib.insert( paddedZlib.end(), n, 0 );
+        REQUIRE( analyzeBytes( paddedZlib ) == Error::NONE );
+    }
+
+    auto withNonZeroTrailingByteGzip = gzip;
+    withNonZeroTrailingByteGzip.push_back( 0x01 );
+    REQUIRE( analyzeBytes( withNonZeroTrailingByteGzip ) != Error::NONE );
+
+    auto withNonZeroTrailingByteZlib = zlib;
+    withNonZeroTrailingByteZlib.push_back( 0x01 );
+    REQUIRE( analyzeBytes( withNonZeroTrailingByteZlib ) != Error::NONE );
+
+    /* Leading zeros are rejected by the initial format detection before the member loop. */
+    auto withLeadingZeros = gzip;
+    withLeadingZeros.insert( withLeadingZeros.begin(), 2, 0 );
+    bool leadingZerosThrew{ false };
+    try {
+        (void)analyzeBytes( withLeadingZeros );
+    } catch ( const std::invalid_argument& ) {
+        leadingZerosThrew = true;
+    }
+    REQUIRE( leadingZerosThrew );
+
+    /* Concatenated members without padding are valid. */
+    auto concatenatedGzip = gzip;
+    concatenatedGzip.insert( concatenatedGzip.end(), secondGzip.begin(), secondGzip.end() );
+    REQUIRE( analyzeBytes( concatenatedGzip ) == Error::NONE );
+
+    auto concatenatedZlib = zlib;
+    concatenatedZlib.insert( concatenatedZlib.end(), secondZlib.begin(), secondZlib.end() );
+    REQUIRE( analyzeBytes( concatenatedZlib ) == Error::NONE );
+
+    /* Zeros before another member are trailing garbage, not padding. */
+    auto withZeroGapGzip = gzip;
+    withZeroGapGzip.insert( withZeroGapGzip.end(), 2, 0 );
+    withZeroGapGzip.insert( withZeroGapGzip.end(), secondGzip.begin(), secondGzip.end() );
+    REQUIRE( analyzeBytes( withZeroGapGzip ) != Error::NONE );
+
+    auto withZeroGapZlib = zlib;
+    withZeroGapZlib.insert( withZeroGapZlib.end(), 2, 0 );
+    withZeroGapZlib.insert( withZeroGapZlib.end(), secondZlib.begin(), secondZlib.end() );
+    REQUIRE( analyzeBytes( withZeroGapZlib ) != Error::NONE );
+}
+
+
 [[nodiscard]] std::vector<uint8_t>
 makeTwoBlockFlushedGzip( const std::vector<uint8_t>& blockData )
 {
@@ -256,6 +315,14 @@ makeTwoBlockGzip()
 
 
 void
+testAnalyzeAcceptsMultiBlockGzip()
+{
+    const auto gzip = makeTwoBlockGzip();
+    REQUIRE( analyzeBytes( gzip ) == Error::NONE );
+}
+
+
+void
 testAnalyzeKeepsBackreferenceTrackingAfterReset()
 {
     const auto gzip = makeTwoBlockGzip();
@@ -283,6 +350,8 @@ main()
     testAnalyzeBgzfExtra();
     testAnalyzeDetectsCRC32Mismatch();
     testAnalyzeDetectsZlibChecksumMismatch();
+    testAnalyzeAcceptsTrailingZeroPadding();
+    testAnalyzeAcceptsMultiBlockGzip();
     testAnalyzeKeepsBackreferenceTrackingAfterReset();
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";

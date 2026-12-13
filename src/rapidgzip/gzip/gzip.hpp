@@ -1,6 +1,8 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -373,6 +375,51 @@ readFooter( gzip::BitReader& bitReader )
     footer.crc32 = static_cast<uint32_t>( bitReader.read<32>() );
     footer.uncompressedSize = static_cast<uint32_t>( bitReader.read<32>() );
     return footer;
+}
+
+
+enum class ZeroPaddingResult
+{
+    NO_PADDING,
+    TRAILING_ZERO_PADDING,
+    NONZERO_AFTER_ZERO_PADDING,
+};
+
+
+/**
+ * Checks for GNU-gzip-style trailing zero padding after a complete stream at the current reader position.
+ * Only an all-zero tail that reaches EOF is accepted as padding. If zero bytes are followed by a nonzero byte,
+ * the consumed zeros are reported as NONZERO_AFTER_ZERO_PADDING so that callers do not parse a new member after
+ * a zero gap. When no zero byte is consumed and the next byte is nonzero, NO_PADDING is returned.
+ * @param paddingEnd If not null, receives the end offset of the all-zero tail when padding is accepted.
+ */
+[[nodiscard]] inline ZeroPaddingResult
+skipZeroPadding( gzip::BitReader& bitReader,
+                 uintmax_t* const paddingEnd = nullptr )
+{
+    if ( bitReader.tell() % BYTE_SIZE != 0 ) {
+        return ZeroPaddingResult::NO_PADDING;
+    }
+
+    bool consumedZero{ false };
+    while ( true ) {
+        uint64_t byte{ 0 };
+        try {
+            byte = bitReader.peek<BYTE_SIZE>();
+        } catch ( const EndOfFileReached& ) {
+            if ( paddingEnd != nullptr ) {
+                *paddingEnd = bitReader.tell();
+            }
+            return ZeroPaddingResult::TRAILING_ZERO_PADDING;
+        }
+
+        if ( byte != 0 ) {
+            return consumedZero ? ZeroPaddingResult::NONZERO_AFTER_ZERO_PADDING : ZeroPaddingResult::NO_PADDING;
+        }
+
+        bitReader.read<BYTE_SIZE>();
+        consumedZero = true;
+    }
 }
 }  // namespace gzip
 }  // namespace rapidgzip

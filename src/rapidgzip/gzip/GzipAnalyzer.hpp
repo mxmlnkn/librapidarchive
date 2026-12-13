@@ -417,6 +417,34 @@ analyze( UniqueFileReader        inputFile,
     gzip::BitReader bitReader{ std::move( inputFile ) };
 
     while ( true ) {
+        /* Only padding after a member is valid. Leading zeros are not a valid stream start, matching GNU gzip
+         * and the decoder. Zeros followed by another member are trailing garbage, also like the decoder. Do not
+         * skip zeros inside a member because the next deflate block may legitimately start with a zero byte. */
+        const auto atMemberBoundary =
+            [&] ()
+            {
+                switch ( fileType )
+                {
+                case FileType::NONE:
+                    throw std::invalid_argument( "Failed to detect a valid file format." );
+                case FileType::BZIP2:
+                    throw std::invalid_argument( "Detected bzip2 format, for which analyzing is not yet supported." );
+                case FileType::GZIP:
+                case FileType::BGZF:
+                    return !gzipHeader;
+                case FileType::ZLIB:
+                    return !zlibHeader;
+                case FileType::DEFLATE:
+                    return false;
+                }
+                return false;
+            } ();
+        if ( atMemberBoundary && ( streamCount > 0 ) && !bitReader.eof() ) {
+            if ( gzip::skipZeroPadding( bitReader ) == gzip::ZeroPaddingResult::NONZERO_AFTER_ZERO_PADDING ) {
+                std::cerr << "Encountered non-zero data after trailing zero padding!\n";
+                return Error::INVALID_GZIP_HEADER;
+            }
+        }
         if ( bitReader.eof() ) {
             if ( features.contains( AnalyzeFeature::STREAM_INFO ) ) {
                 std::cout << "Bit reader EOF reached at " << formatBits( bitReader.tell() ) << "\n";
