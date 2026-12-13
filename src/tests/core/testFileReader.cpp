@@ -682,6 +682,29 @@ testSharedFileReaderCloneAndClose( const std::string& fileName )
 }
 
 
+void
+testEmbeddedNullPathIsRejected()
+{
+    const std::string pathWithNull = std::string( "prefix" ) + '\0' + "suffix";
+
+    bool readerThrew{ false };
+    try {
+        StandardFileReader reader( pathWithNull );
+    } catch ( const std::invalid_argument& ) {
+        readerThrew = true;
+    }
+    REQUIRE( readerThrew );
+
+    bool writerThrew{ false };
+    try {
+        OutputFile file( pathWithNull );
+    } catch ( const std::invalid_argument& ) {
+        writerThrew = true;
+    }
+    REQUIRE( writerThrew );
+}
+
+
 int
 main()
 {
@@ -744,6 +767,7 @@ main()
     testBufferViewFileReaderNullBuffer();
     testBufferViewFileReaderRejectsSeeksOutsideRange();
     testEmptyInMemoryBufferedFileReaderIsNotClosed();
+    testEmbeddedNullPathIsRejected();
 
     const auto bufferedNullFileName = std::string( tmpFileName ) + "-buffered-null.tmp";
     testBufferedFileReaderNullBuffer( bufferedNullFileName );
