@@ -22,6 +22,7 @@
 #include <vector>
 
 #include <core/common.hpp>
+#include <core/BitManipulation.hpp>
 #include <core/Error.hpp>
 #include <rapidgzip/DecodedDataView.hpp>
 #include <rapidgzip/MarkerReplacement.hpp>
@@ -571,6 +572,30 @@ highestSetBit( const uint64_t value ) noexcept
 
 
 /**
+ * @return Index of the last marker within the up-to-four 16-bit lanes packed into @p word, counted from the
+ *         lowest-address symbol, or std::numeric_limits<size_t>::max() if there is no marker.
+ *
+ * @p word is a host-order copy of the lanes. A little-endian word stores the lowest-address lane in the lowest
+ * bits and a big-endian word in the highest bits, so the last symbol is the highest numeric lane on
+ * little-endian and the lowest numeric lane on big-endian.
+ */
+[[nodiscard]] forceinline size_t
+lastMarkerIndexInWord( const uint64_t word ) noexcept
+{
+    /* The mask selects the high byte of each 16-bit lane, which is non-zero exactly for marker symbols. */
+    constexpr auto HIGH_BYTE_MASK = 0xFF00FF00FF00FF00ULL;
+    const auto markerBits = word & HIGH_BYTE_MASK;
+    if ( markerBits == 0U ) {
+        return std::numeric_limits<size_t>::max();
+    }
+    if constexpr ( ENDIAN == Endian::BIG ) {
+        return 3U - lowestSetBit( markerBits ) / 16U;
+    }
+    return ( highestSetBit( markerBits ) - 8U ) / 16U;
+}
+
+
+/**
  * Update @p distanceToLastMarkerByte after copying @p copied marker symbols.
  *
  * @param copied Freshly copied marker symbols. Must not be zero-length.
@@ -589,19 +614,16 @@ updateDistanceToLastMarker( const VectorView<uint16_t> copied,
     }
 
     /* Only the distance to the last marker is needed. Scan 64-bit words from the end and locate the highest
-     * marker lane with a bit scan instead of checking the remaining individual symbols one by one. The mask
-     * checks the high byte of each 16-bit lane. Do not use loadUnaligned here because it interprets the bytes
-     * as a little-endian stream, while the window is a host-order uint16_t array. On big-endian, the mask
-     * would select the low bytes. */
-    constexpr auto HIGH_BYTE_MASK = 0xFF00FF00FF00FF00ULL;
+     * marker lane with a bit scan instead of checking the remaining individual symbols one by one. Do not use
+     * loadUnaligned here because it interprets the bytes as a little-endian stream, while the window is a
+     * host-order uint16_t array. */
     size_t remaining = copied.size();
     for ( ; remaining >= 4; remaining -= 4 ) {
         uint64_t word;
         std::memcpy( &word, copied.data() + remaining - 4, sizeof( word ) );
-        const auto markerBits = word & HIGH_BYTE_MASK;
-        if ( markerBits != 0U ) {
-            const auto lane = ( highestSetBit( markerBits ) - 8U ) / 16U;
-            distanceToLastMarkerByte = copied.size() - remaining + ( 3U - lane );
+        const auto markerIndex = lastMarkerIndexInWord( word );
+        if ( markerIndex < 4 ) {
+            distanceToLastMarkerByte = copied.size() - remaining + ( 3U - markerIndex );
             return;
         }
     }
@@ -610,10 +632,9 @@ updateDistanceToLastMarker( const VectorView<uint16_t> copied,
     if ( remaining > 0 ) {
         uint64_t word{ 0 };
         std::memcpy( &word, copied.data(), remaining * sizeof( uint16_t ) );
-        const auto markerBits = word & HIGH_BYTE_MASK;
-        if ( markerBits != 0U ) {
-            const auto lane = ( highestSetBit( markerBits ) - 8U ) / 16U;
-            distanceToLastMarkerByte = copied.size() - 1 - lane;
+        const auto markerIndex = lastMarkerIndexInWord( word );
+        if ( markerIndex < 4 ) {
+            distanceToLastMarkerByte = copied.size() - 1 - markerIndex;
             return;
         }
     }

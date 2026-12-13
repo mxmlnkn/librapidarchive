@@ -29,6 +29,17 @@ testTrailingZeroCount()
 }
 
 
+void
+testLowestSetBit()
+{
+    for ( unsigned int i = 0; i < 64; ++i ) {
+        REQUIRE_EQUAL( lowestSetBit( uint64_t( 1 ) << i ), i );
+    }
+    REQUIRE_EQUAL( lowestSetBit( 0x8000'0000'0000'0000ULL ), 63U );
+    REQUIRE_EQUAL( lowestSetBit( 0xFFFF'FFFF'FFFF'FFFFULL ), 0U );
+}
+
+
 template<uint8_t bitsSet>
 uint8_t
 nLowestBitsSet8()
@@ -278,6 +289,7 @@ main()
     REQUIRE( isLittleEndian() );
     testByteSwap();
     testTrailingZeroCount();
+    testLowestSetBit();
     testBitReversing();
     testLowestBitsSet();
     testHighestBitsSet();
