@@ -203,10 +203,11 @@ testStopAndRestart()
         std::cerr << "[SKIP] testStopAndRestart: Cannot query the current CPU affinity.\n";
         return;
     }
-    Finally freeAffinityMasks( [&] () {
-        CPU_FREE( originalAffinity );
-        CPU_FREE( testAffinity );
-    } );
+    Finally freeAffinityMasks(
+        [&] () {
+            CPU_FREE( originalAffinity );
+            CPU_FREE( testAffinity );
+        } );
 
     CPU_ZERO_S( cpuSetSize, testAffinity );
     size_t selectedCpus = 0;
@@ -248,6 +249,14 @@ testStopAndRestart()
 }
 
 
+void
+testZeroParallelizationThrows()
+{
+    const std::vector<char> buffer( 4096, '\0' );
+    REQUIRE_THROWS( ParallelBitStringFinder<48>( buffer.data(), buffer.size(), 0x314159265359ULL, 0 ) );
+}
+
+
 int
 main()
 {
@@ -262,6 +271,7 @@ main()
     //testSingleBitAtChunkBoundary();
 
     testStopAndRestart();
+    testZeroParallelizationThrows();
 
     /* 0-size bit strings to find arguably makes no sense to test for. */
     //testBitStringFinder<0>( 0b0, {}, {} );

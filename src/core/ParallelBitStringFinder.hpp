@@ -11,6 +11,7 @@
 #include <mutex>
 #include <optional>
 #include <queue>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <type_traits>
@@ -49,7 +50,7 @@ public:
         BaseType( std::move( fileReader ),
                   bitStringToFind,
                   chunkSize( fileBufferSizeBytes, requestedBytes, parallelization ) ),
-        m_threadPool( parallelization )
+        m_threadPool( checkedParallelization( parallelization ) )
     {}
 
     /** @note This overload is used for the tests but can also be useful for other things. */
@@ -58,7 +59,7 @@ public:
                              uint64_t    bitStringToFind,
                              size_t      parallelization ) :
         BaseType( UniqueFileReader(), bitStringToFind ),
-        m_threadPool( parallelization )
+        m_threadPool( checkedParallelization( parallelization ) )
     {
         this->m_buffer.assign( buffer, buffer + size );
     }
@@ -102,6 +103,16 @@ private:
     };
 
 private:
+    /* A zero-thread pool cannot run the submitted subchunk scans and would make ceilDiv divide by zero. */
+    [[nodiscard]] static size_t
+    checkedParallelization( const size_t parallelization )
+    {
+        if ( parallelization == 0 ) {
+            throw std::invalid_argument( "Parallelization must be at least 1!" );
+        }
+        return parallelization;
+    }
+
     [[nodiscard]] static constexpr size_t
     chunkSize( size_t const fileBufferSizeBytes,
                size_t const requestedBytes,
