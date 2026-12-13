@@ -69,7 +69,7 @@ isSupported( const SimdKernel kernel ) noexcept
     case SimdKernel::AVX512:
         break;
     #endif
-    #if LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS
+    #if LIBRAPIDARCHIVE_COMPILE_NEON_LITTLE_ENDIAN_KERNELS
     case SimdKernel::NEON:
         return true;
     #else
@@ -502,7 +502,7 @@ alignas( 64 ) static constexpr std::array<uint8_t, 64> SYMBOL_KERNEL_FRONT_SHIFT
 
 #endif  // LIBRAPIDARCHIVE_COMPILE_X86_64_SIMD_KERNELS
 
-#if LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS
+#if LIBRAPIDARCHIVE_COMPILE_NEON_LITTLE_ENDIAN_KERNELS
 
 /* Two 16-byte table lookup controls per symbol: how to permute the 32 front list entries. */
 alignas( 16 ) static constexpr std::array<uint8_t, ( SIMD_KERNEL_FRONT_SIZE + 1 ) * 32>
@@ -532,7 +532,7 @@ alignas( 16 ) static constexpr std::array<uint8_t, 256> SYMBOL_KERNEL_POSITIONS_
         return result;
     }();
 
-#endif  // LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS
+#endif  // LIBRAPIDARCHIVE_COMPILE_NEON_LITTLE_ENDIAN_KERNELS
 
 
 #define LIBRAPIDARCHIVE_BZIP2_KERNEL_VARIANT 0
@@ -571,7 +571,7 @@ alignas( 16 ) static constexpr std::array<uint8_t, 256> SYMBOL_KERNEL_POSITIONS_
 
 #endif  // LIBRAPIDARCHIVE_COMPILE_X86_64_SIMD_KERNELS
 
-#if LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS
+#if LIBRAPIDARCHIVE_COMPILE_NEON_LITTLE_ENDIAN_KERNELS
 
 #define LIBRAPIDARCHIVE_BZIP2_KERNEL_VARIANT 3
 #define LIBRAPIDARCHIVE_BZIP2_KERNEL_NAME decodeSymbolsNEON
@@ -581,7 +581,7 @@ alignas( 16 ) static constexpr std::array<uint8_t, 256> SYMBOL_KERNEL_POSITIONS_
 #undef LIBRAPIDARCHIVE_BZIP2_KERNEL_NAME
 #undef LIBRAPIDARCHIVE_BZIP2_KERNEL_TARGET
 
-#endif  // LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS
+#endif  // LIBRAPIDARCHIVE_COMPILE_NEON_LITTLE_ENDIAN_KERNELS
 
 using SymbolKernel = rapidgzip::simd::SimdKernel;
 
@@ -648,7 +648,7 @@ decodeSymbols( SymbolDecoderState&  state,
                uintmax_t&           bitOffset,
                const SymbolKernel   kernel ) noexcept
 {
-#if LIBRAPIDARCHIVE_COMPILE_X86_64_SIMD_KERNELS || LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS
+#if LIBRAPIDARCHIVE_COMPILE_X86_64_SIMD_KERNELS || LIBRAPIDARCHIVE_COMPILE_NEON_LITTLE_ENDIAN_KERNELS
     switch ( kernel )
     {
 #if LIBRAPIDARCHIVE_COMPILE_X86_64_SIMD_KERNELS
@@ -659,7 +659,7 @@ decodeSymbols( SymbolDecoderState&  state,
     case SymbolKernel::SSE41:
         return decodeSymbolsSSE41( state, buffer, bufferSize, bitOffset );
 #endif
-#if LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS
+#if LIBRAPIDARCHIVE_COMPILE_NEON_LITTLE_ENDIAN_KERNELS
     case SymbolKernel::NEON:
         return decodeSymbolsNEON( state, buffer, bufferSize, bitOffset );
 #endif
@@ -907,7 +907,7 @@ createLastToFirstMappingAVX512( const uint8_t* LIBRAPIDARCHIVE_RESTRICT  records
 
 #endif  // LIBRAPIDARCHIVE_COMPILE_X86_64_SIMD_KERNELS
 
-#if LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS
+#if LIBRAPIDARCHIVE_COMPILE_NEON_LITTLE_ENDIAN_KERNELS
 
 [[nodiscard]] inline uint32_t
 createLastToFirstMappingNEON( const uint8_t* LIBRAPIDARCHIVE_RESTRICT  records,
@@ -969,7 +969,7 @@ createLastToFirstMappingNEON( const uint8_t* LIBRAPIDARCHIVE_RESTRICT  records,
     return static_cast<uint32_t>( target - lastToFirstMapping );
 }
 
-#endif  // LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS
+#endif  // LIBRAPIDARCHIVE_COMPILE_NEON_LITTLE_ENDIAN_KERNELS
 
 
 /**
@@ -984,7 +984,7 @@ createLastToFirstMapping( const uint8_t* LIBRAPIDARCHIVE_RESTRICT  records,
                           uint32_t* LIBRAPIDARCHIVE_RESTRICT const lastToFirstMapping,
                           std::array<uint32_t, 256>&               byteCounts ) noexcept
 {
-#if LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS
+#if LIBRAPIDARCHIVE_COMPILE_NEON_LITTLE_ENDIAN_KERNELS
     return createLastToFirstMappingNEON( records, recordCount, lastToFirstMapping, byteCounts );
 #elif LIBRAPIDARCHIVE_COMPILE_X86_64_SIMD_KERNELS
     using Function = uint32_t ( * )( const uint8_t*, size_t, uint32_t*, std::array<uint32_t, 256>& ) noexcept;

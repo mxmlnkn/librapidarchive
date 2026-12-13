@@ -32,12 +32,21 @@
     #define LIBRAPIDARCHIVE_HAS_NEON 0
 #endif
 
-/* The bzip2 symbol and newline kernels need the AArch64 byte/table instructions.
- * ARMv7 keeps the portable kernels but can still use the NEON Move-to-Front helper. */
+/* The bzip2 symbol and newline kernels need the AArch64 byte/table instructions. ARMv7 keeps the portable
+ * kernels but can still use the NEON Move-to-Front helper, which has its own endian guard. */
 #if LIBRAPIDARCHIVE_HAS_NEON && defined( __aarch64__ )
     #define LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS 1
 #else
     #define LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS 0
+#endif
+
+/* Kernels that reinterpret packed uint64_t data as bytes only match the little-endian layout. Keep this
+ * separate so the endian-independent NEON kernels remain available on big-endian targets. */
+#if LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS \
+    && defined( __BYTE_ORDER__ ) && ( __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__ )
+    #define LIBRAPIDARCHIVE_COMPILE_NEON_LITTLE_ENDIAN_KERNELS 1
+#else
+    #define LIBRAPIDARCHIVE_COMPILE_NEON_LITTLE_ENDIAN_KERNELS 0
 #endif
 
 /* SSE2 is baseline on x86_64 and on 32-bit MSVC with /arch:SSE2. On 32-bit GCC/Clang it requires -msse2.
