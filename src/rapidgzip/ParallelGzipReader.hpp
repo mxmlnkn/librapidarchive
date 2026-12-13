@@ -282,7 +282,7 @@ public:
                         uint64_t         chunkSizeInBytes = 4_Mi ) :
         m_chunkSizeInBytes( std::max( 8_Ki, chunkSizeInBytes ) ),
         m_sharedFileReader( ensureSharedFileReader( std::move( fileReader ) ) ),
-        m_fetcherParallelization( parallelization == 0 ? availableCores() : parallelization ),
+        m_fetcherParallelization( std::max<size_t>( 1U, parallelization == 0 ? availableCores() : parallelization ) ),
         m_startBlockFinder(
             [this] () {
                 return std::make_unique<BlockFinder>(
@@ -319,7 +319,8 @@ public:
         if ( singlePassFileReader != nullptr ) {
             singlePassFileReader->setMaxReusableChunkCount(
                 static_cast<size_t>(
-                    std::ceil( static_cast<double>( parallelization ) * static_cast<double>( m_chunkSizeInBytes )
+                    std::ceil( static_cast<double>( m_fetcherParallelization )
+                               * static_cast<double>( m_chunkSizeInBytes )
                                / static_cast<double>( SinglePassFileReader::CHUNK_SIZE ) ) ) );
             setKeepIndex( false );
         }
