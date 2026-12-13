@@ -656,6 +656,10 @@ ZlibInflateWrapper::readHeader()
             refillBuffer();
         }
 
+        if ( gzipHeader.done == 0 ) {
+            throw EndOfFileReached();
+        }
+
         if ( m_stream.next_out != oldNextOut ) {
             throw std::logic_error( "Zlib wrote some output even though we only wanted to read the gzip header!" );
         }

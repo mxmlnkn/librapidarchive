@@ -960,6 +960,49 @@ testCompressIncompressibleWithIsal()
 #endif
 
 
+/**
+ * A gzip header that is cut after any of its fields must not be reported as a complete header. Otherwise,
+ * the header bytes are parsed as raw deflate and produce a misleading error, or even wrong data.
+ */
+template<typename InflateWrapper>
+void
+testIncompleteHeader()
+{
+    /* FNAME is set, the name is one byte, followed by a minimal deflate block start. */
+    const std::vector<uint8_t> full = {
+        0x1F, 0x8B, 0x08, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 'a', 0x00, 0x03, 0x00,
+    };
+    constexpr size_t HEADER_SIZE = 12;
+
+    for ( size_t size = 0; size <= HEADER_SIZE; ++size ) {
+        const std::vector<uint8_t> truncated( full.begin(), full.begin() + static_cast<std::ptrdiff_t>( size ) );
+        gzip::BitReader bitReader( std::make_unique<BufferViewFileReader>( truncated ) );
+        InflateWrapper inflateWrapper( std::move( bitReader ), truncated.size() * BYTE_SIZE );
+        inflateWrapper.setFileType( FileType::GZIP );
+        inflateWrapper.setStartWithHeader( true );
+
+        std::vector<uint8_t> output( 64 );
+        bool threwEndOfFile{ false };
+        size_t decompressedSize{ 0 };
+        try {
+            std::tie( decompressedSize, std::ignore ) =
+                inflateWrapper.readStream( output.data(), output.size() );
+        } catch ( const EndOfFileReached& ) {
+            threwEndOfFile = true;
+        }
+
+        if ( size == 0 ) {
+            REQUIRE( !threwEndOfFile );
+            REQUIRE_EQUAL( decompressedSize, 0U );
+        } else {
+            if ( !threwEndOfFile ) {
+                std::cerr << "Header cut to " << size << " B was not reported as incomplete!\n";
+            }
+            REQUIRE( threwEndOfFile );
+        }
+    }
+}
+
 
 /**
  * Truncating a gzip file in the middle of the deflate stream must not be reported as a successful decode.
@@ -1021,10 +1064,10 @@ testRejectsMidStreamTruncation( const std::filesystem::path& rootFolder )
 }
 
 
+#ifdef LIBRAPIDARCHIVE_WITH_ISAL
 void
 testStoppingPoints()
 {
-#ifdef LIBRAPIDARCHIVE_WITH_ISAL
     /* As there are 4 symbols, 2 bits per symbol should suffice and as the data is random, almost no backreferences
      * should be viable. This leads to a compression ratio of ~4, which is large enough for splitting and benign
      * enough to have multiple chunks with fairly little uncompressed data. */
@@ -1129,8 +1172,8 @@ testStoppingPoints()
 
     REQUIRE_EQUAL( offsetsWithGzipReader.size(), offsetsWithIsalWrapper.size() );
     REQUIRE( offsetsWithGzipReader == offsetsWithIsalWrapper );
-#endif
 }
+#endif
 
 
 template<typename InflateWrapper>
@@ -1181,6 +1224,57 @@ testInflateWrapper( const std::filesystem::path& rootFolder )
 }
 
 
+/**
+ * A gzip header with a field longer than the wrapper's refill buffer must be parsed across multiple refills.
+ */
+template<typename InflateWrapper>
+void
+testLongGzipHeader()
+{
+    const std::vector<uint8_t> expected{ 'A', 'B', 'C', 'D' };
+    const auto deflate = compressWithZlib( expected, CompressionStrategy::DEFAULT, {}, ContainerFormat::DEFLATE );
+    constexpr size_t NAME_SIZE = 300000U;
+
+    std::vector<uint8_t> gzip{ 0x1F, 0x8B, 0x08, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03 };
+    gzip.insert( gzip.end(), NAME_SIZE, 'a' );
+    gzip.push_back( 0 );
+    gzip.insert( gzip.end(), deflate.begin(), deflate.end() );
+    const auto checksum = rapidgzip::crc32( expected.data(), expected.size() );
+    for ( size_t i = 0; i < 4; ++i ) {
+        gzip.push_back( static_cast<uint8_t>( checksum >> ( 8 * i ) ) );
+    }
+    for ( size_t i = 0; i < 4; ++i ) {
+        gzip.push_back( static_cast<uint8_t>( expected.size() >> ( 8 * i ) ) );
+    }
+
+    auto fileReader = std::make_unique<SharedFileReader>(
+        std::make_unique<BufferViewFileReader>( gzip ) );
+    gzip::BitReader bitReader( std::move( fileReader ) );
+    InflateWrapper inflateWrapper( std::move( bitReader ), gzip.size() * BYTE_SIZE );
+    inflateWrapper.setFileType( FileType::GZIP );
+    inflateWrapper.setStartWithHeader( true );
+
+    std::vector<uint8_t> decoded;
+    std::array<uint8_t, 64> buffer{};
+    std::optional<Footer> footer;
+    for ( size_t i = 0; i < 100; ++i ) {
+        const auto [nBytesRead, readFooter] = inflateWrapper.readStream( buffer.data(), buffer.size() );
+        decoded.insert( decoded.end(), buffer.begin(),
+                        buffer.begin() + static_cast<std::ptrdiff_t>( nBytesRead ) );
+        if ( readFooter ) {
+            footer = readFooter;
+            break;
+        }
+        if ( nBytesRead == 0 ) {
+            break;
+        }
+    }
+    REQUIRE( footer.has_value() );
+    REQUIRE_EQUAL( decoded, expected );
+    REQUIRE_EQUAL( inflateWrapper.tellCompressed(), gzip.size() * BYTE_SIZE );
+}
+
+
 int
 main( int    argc,
       char** argv )
@@ -1201,18 +1295,23 @@ main( int    argc,
             findParentFolderContaining( binaryFolder, "src/tests/data/base64-256KiB.bgz" )
         ) / "src" / "tests" / "data";
 
-    testStoppingPoints();
-
 #ifdef LIBRAPIDARCHIVE_WITH_ISAL
+    testStoppingPoints();
     testSmallBuffers<IsalInflateWrapper>();
     testCompressIncompressibleWithIsal();
+    testIncompleteHeader<IsalInflateWrapper>();
     testRejectsMidStreamTruncation<IsalInflateWrapper>( rootFolder );
 #endif
     testSmallBuffers<ZlibInflateWrapper>();
+    testIncompleteHeader<ZlibInflateWrapper>();
     testRejectsMidStreamTruncation<ZlibInflateWrapper>( rootFolder );
 
     testGzipHeaderSkip();
     testCompressionRejectsOversizedInput();
+    testLongGzipHeader<ZlibInflateWrapper>();
+#ifdef LIBRAPIDARCHIVE_WITH_ISAL
+    testLongGzipHeader<IsalInflateWrapper>();
+#endif
 
 #ifdef LIBRAPIDARCHIVE_WITH_ISAL
     std::cerr << "\n== Testing IsalInflateWrapper ==\n";

@@ -591,7 +591,14 @@ IsalInflateWrapper::readIsalHeader( Header* const    header,
             throw std::domain_error( std::move( message ).str() );
         }
 
+        /* getHeader() consumes all buffered input before returning ISAL_END_INPUT. Compare the unused bits
+         * before and after refilling so a header spanning multiple buffers continues, while no new input
+         * means the header was truncated. */
+        const auto unusedBitsBeforeRefill = getUnusedBits();
         refillBuffer();
+        if ( getUnusedBits() == unusedBitsBeforeRefill ) {
+            throw EndOfFileReached();
+        }
     }
 
     if ( m_stream.next_out != oldNextOut ) {
