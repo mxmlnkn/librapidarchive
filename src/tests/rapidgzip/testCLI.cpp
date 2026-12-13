@@ -746,6 +746,37 @@ testDistinctOutputPaths( const std::filesystem::path& dataFolder )
 
 
 void
+testInputOutputAliasing( const std::filesystem::path& dataFolder )
+{
+    const auto tmpFolder = createTemporaryDirectory( "rapidgzip.testCLI.input-alias" );
+
+    const auto compressedPath = ( tmpFolder.path() / "input.gz" ).string();
+    std::filesystem::copy_file( dataFolder / "base64-256KiB.gz", compressedPath,
+                                std::filesystem::copy_options::overwrite_existing );
+    const auto compressed = readFile<std::vector<char> >( compressedPath );
+
+    const auto rawPath = ( tmpFolder.path() / "input.raw" ).string();
+    std::filesystem::copy_file( dataFolder / "base64-256KiB", rawPath,
+                                std::filesystem::copy_options::overwrite_existing );
+    const auto raw = readFile<std::vector<char> >( rawPath );
+
+    const std::vector<std::vector<std::string> > argumentLists = {
+        { "-d", "-f", "-o", compressedPath, compressedPath },
+        { "-z", "-f", "-o", rawPath, rawPath },
+        { "-f", "--export-index", compressedPath, compressedPath },
+    };
+    for ( const auto& arguments : argumentLists ) {
+        const auto result = callCLI( "./rapidgzip", rapidgzipCLI, arguments, /* expectSuccess */ false );
+        REQUIRE( result.exitCode != 0 );
+        REQUIRE( result.err.find( "Refusing to overwrite the input" ) != std::string::npos );
+    }
+
+    REQUIRE( readFile<std::vector<char> >( compressedPath ) == compressed );
+    REQUIRE( readFile<std::vector<char> >( rawPath ) == raw );
+}
+
+
+void
 testCompression( const std::filesystem::path& rootFolder )
 {
     const auto inputPath = rootFolder / "base64-256KiB";
@@ -855,6 +886,7 @@ main( int    argc,
     testAnalyzeFeatureSelection( rootFolder );
     testOutputPathDeduction( rootFolder );
     testDistinctOutputPaths( rootFolder );
+    testInputOutputAliasing( rootFolder );
     testVmspliceOptions( rootFolder );
     testCompression( rootFolder );
 

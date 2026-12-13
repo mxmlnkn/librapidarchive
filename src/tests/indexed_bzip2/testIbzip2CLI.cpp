@@ -161,6 +161,29 @@ testRangeOffsetOverflow( const std::filesystem::path& dataFolder )
 
 
 void
+testInputOutputAliasing( const std::filesystem::path& dataFolder )
+{
+    const auto tmpFolder = createTemporaryDirectory( "indexed_bzip2.testIbzip2CLI" );
+    const auto compressedPath = ( tmpFolder.path() / "input.bz2" ).string();
+    std::filesystem::copy_file( dataFolder / "base64-256KiB.bz2", compressedPath,
+                                std::filesystem::copy_options::overwrite_existing );
+    const auto compressed = readFile<std::vector<char> >( compressedPath );
+
+    const std::vector<std::vector<std::string> > argumentLists = {
+        { "-d", "-f", "-o", compressedPath, compressedPath },
+        { "-f", "--export-index", compressedPath, compressedPath },
+    };
+    for ( const auto& arguments : argumentLists ) {
+        const auto result = callCLI( "./ibzip2", ibzip2CLI, arguments, /* expectSuccess */ false );
+        REQUIRE( result.exitCode != 0 );
+        REQUIRE( result.err.find( "Refusing to overwrite the input" ) != std::string::npos );
+    }
+
+    REQUIRE( readFile<std::vector<char> >( compressedPath ) == compressed );
+}
+
+
+void
 testDistinctOutputPaths( const std::filesystem::path& dataFolder )
 {
     const auto compressedPath = ( dataFolder / "base64-256KiB.bz2" ).string();
@@ -508,6 +531,7 @@ main( int    argc,
     testRanges( dataFolder );
     testRangeOffsetOverflow( dataFolder );
     testDistinctOutputPaths( dataFolder );
+    testInputOutputAliasing( dataFolder );
     testIndex( dataFolder );
     testStreamingOffsets( dataFolder );
 #ifdef LIBRAPIDARCHIVE_WITH_BZIP2_COMPRESSION

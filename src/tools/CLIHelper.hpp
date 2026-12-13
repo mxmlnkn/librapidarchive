@@ -530,6 +530,16 @@ openOutputFiles( Arguments&                  args,
         }
     }
 
+    if ( !args.inputFilePath.empty() ) {
+        for ( const auto& outputPath : outputPaths ) {
+            if ( pathsReferToSameFile( args.inputFilePath, outputPath ) ) {
+                std::cerr << "The output path '" << outputPath << "' refers to the input file '"
+                          << args.inputFilePath << "'. Refusing to overwrite the input.\n";
+                return false;
+            }
+        }
+    }
+
     if ( args.verbose ) {
         printFilePathArguments( parsedArgs, { "input", "output", "import-index", "export-index" } );
         printFilePathArguments( parsedArgs, options.additionalPathOptions );
