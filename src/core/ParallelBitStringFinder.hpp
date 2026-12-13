@@ -68,6 +68,15 @@ public:
     void
     stopThreads() override
     {
+        /* ThreadPool::stop() stops its workers without running queued tasks. A subchunk task submitted by
+         * find() but not picked up yet would then leave its future permanently pending, and a later find()
+         * would wait on it forever. Wait for all submitted scans while the pool is still running, but keep
+         * their results so that the next find() can still return the offsets found in those subchunks. */
+        for ( auto& result : m_threadResults ) {
+            if ( result.future.valid() ) {
+                result.future.wait();
+            }
+        }
         m_threadPool.stop();
     }
 

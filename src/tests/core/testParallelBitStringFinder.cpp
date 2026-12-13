@@ -1,6 +1,8 @@
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <iostream>
 #include <limits>
 #include <memory>
@@ -173,6 +175,79 @@ testSingleByteAtFileBufferBoundary()
 }
 
 
+/**
+ * A restarted finder must not wait on a future whose queued task was dropped by ThreadPool::stop().
+ * Use a magic string at every large subchunk start so that find() returns after the first subchunk while
+ * the other subchunk scans are still queued or running. On Linux, pinning the test thread to two CPUs makes
+ * this deterministic because the spawned workers inherit the affinity mask, so they cannot drain the queue
+ * before stopThreads() is called.
+ */
+void
+testStopAndRestart()
+{
+    constexpr uint8_t BIT_STRING_SIZE = 48;
+    constexpr uint64_t MAGIC = 0x314159265359ULL;
+    constexpr size_t SUB_CHUNK_SIZE = 4_Mi;
+    constexpr size_t PARALLELIZATION = 16;
+    constexpr std::array<unsigned char, 6> MAGIC_BYTES = { 0x31, 0x41, 0x59, 0x26, 0x53, 0x59 };
+
+#ifdef __linux__
+    const auto maskSize = getRequiredBitMaskSize();
+    const auto cpuSetSize = CPU_ALLOC_SIZE( maskSize );
+    auto* const originalAffinity = CPU_ALLOC( maskSize );
+    auto* const testAffinity = CPU_ALLOC( maskSize );
+    if ( ( originalAffinity == nullptr ) || ( testAffinity == nullptr )
+         || ( sched_getaffinity( 0, cpuSetSize, originalAffinity ) != 0 ) ) {
+        CPU_FREE( originalAffinity );
+        CPU_FREE( testAffinity );
+        std::cerr << "[SKIP] testStopAndRestart: Cannot query the current CPU affinity.\n";
+        return;
+    }
+    Finally freeAffinityMasks( [&] () {
+        CPU_FREE( originalAffinity );
+        CPU_FREE( testAffinity );
+    } );
+
+    CPU_ZERO_S( cpuSetSize, testAffinity );
+    size_t selectedCpus = 0;
+    for ( int cpu = 0; ( cpu < static_cast<int>( maskSize ) ) && ( selectedCpus < 2 ); ++cpu ) {
+        if ( CPU_ISSET_S( cpu, cpuSetSize, originalAffinity ) ) {
+            CPU_SET_S( cpu, cpuSetSize, testAffinity );
+            ++selectedCpus;
+        }
+    }
+    const bool pinned = ( selectedCpus >= 2 ) && ( sched_setaffinity( 0, cpuSetSize, testAffinity ) == 0 );
+    if ( !pinned ) {
+        std::cerr << "[SKIP] testStopAndRestart: Pinning to two CPUs is not available.\n";
+        return;
+    }
+    Finally restoreAffinity( [&] () { sched_setaffinity( 0, cpuSetSize, originalAffinity ); } );
+#else
+    std::cerr << "[SKIP] testStopAndRestart: CPU affinity pinning is only implemented on Linux.\n";
+    return;
+#endif
+
+    std::vector<char> buffer( PARALLELIZATION * SUB_CHUNK_SIZE, '\0' );
+    for ( size_t i = 0; i < PARALLELIZATION; ++i ) {
+        std::memcpy( buffer.data() + i * SUB_CHUNK_SIZE, MAGIC_BYTES.data(), MAGIC_BYTES.size() );
+    }
+
+    for ( size_t iteration = 0; iteration < 5; ++iteration ) {
+        ParallelBitStringFinder<BIT_STRING_SIZE> finder( buffer.data(), buffer.size(), MAGIC, PARALLELIZATION );
+        const auto first = finder.find();
+        REQUIRE( first.has_value() );
+        finder.stopThreads();
+
+        /* Before the fix this waited forever on a future whose subchunk task was never run. */
+        size_t matchCount = first.has_value() ? 1 : 0;
+        while ( finder.find() ) {
+            ++matchCount;
+        }
+        REQUIRE_EQUAL( matchCount, PARALLELIZATION );
+    }
+}
+
+
 int
 main()
 {
@@ -185,6 +260,8 @@ main()
 #endif
 
     //testSingleBitAtChunkBoundary();
+
+    testStopAndRestart();
 
     /* 0-size bit strings to find arguably makes no sense to test for. */
     //testBitStringFinder<0>( 0b0, {}, {} );
