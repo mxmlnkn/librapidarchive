@@ -5,7 +5,11 @@ import os
 import platform
 import sys
 import tempfile
-from distutils.errors import CompileError
+
+try:
+    from setuptools.errors import CompileError
+except ImportError:
+    from distutils.errors import CompileError
 
 from setuptools import setup
 from setuptools.extension import Extension

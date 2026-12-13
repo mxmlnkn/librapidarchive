@@ -7,7 +7,11 @@ import platform
 import shutil
 import sys
 import tempfile
-from distutils.errors import CompileError
+
+try:
+    from setuptools.errors import CompileError
+except ImportError:
+    from distutils.errors import CompileError
 
 from setuptools import setup
 from setuptools.extension import Extension
@@ -36,6 +40,7 @@ except ImportError:
 #   system
 # Not specifying and option, implies 'enable', which will use the packaged source code for each dependency.
 # cxxopts can not be disabled!
+# The zlib backend can not be disabled because the gzip reader requires it.
 optionsPrefix = 'RAPIDGZIP_BUILD_'
 buildConfig = {key: value for key, value in os.environ.items() if key.startswith(optionsPrefix)}
 print("\nRapidgzip build options:")
@@ -69,6 +74,12 @@ withLibsais = getDependencyOption('LIBSAIS')
 withRpmalloc = getDependencyOption('RPMALLOC')
 withRpmallocStatistics = getDependencyOption('RPMALLOC_STATISTICS', default='disable')
 withZlibng = getDependencyOption('ZLIB')
+
+if withZlibng == 'disable':
+    sys.exit(
+        "RAPIDGZIP_BUILD_ZLIB=disable is not supported because the gzip reader requires a zlib backend. "
+        "Use 'enable' for the bundled zlib-ng or 'system' for the system zlib."
+    )
 
 # rpmalloc 2.0.2 does not support 32-bit builds.
 if withRpmalloc != 'disable' and sys.maxsize <= 2**32:

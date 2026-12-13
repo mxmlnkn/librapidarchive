@@ -681,6 +681,21 @@ def testEmbeddedNullInPathIsRejected():
                     raise AssertionError(f"Embedded null byte in {badPath!r} was accepted")
 
 
+def testZlibCannotBeDisabled():
+    rapidgzipDirectory = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'python', 'rapidgzip')
+    environment = dict(os.environ, RAPIDGZIP_BUILD_ZLIB='disable')
+    result = subprocess.run(
+        [sys.executable, os.path.join(rapidgzipDirectory, 'setup.py'), '--help'],
+        cwd=rapidgzipDirectory,
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert result.returncode != 0, result.stdout + result.stderr
+    assert 'RAPIDGZIP_BUILD_ZLIB' in result.stderr, result.stderr
+
+
 class OversizedReadFile:
     """File-like object violating the read(size) contract by returning more data than requested."""
 
@@ -998,6 +1013,7 @@ if __name__ == '__main__':
     testPathLikeOnlyObjects()
     testNonUtf8StringPath()
     testEmbeddedNullInPathIsRejected()
+    testZlibCannotBeDisabled()
     testUnclosedFileAtInterpreterShutdown()
     testReadReturnsMoreThanRequested()
     testIndexImportExport()
