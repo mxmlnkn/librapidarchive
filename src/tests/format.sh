@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Format C/C++ sources with uncrustify.
+# Format C/C++ sources with uncrustify, Python sources with black, and check
+# spelling with codespell when it is installed.
 #
 # Usage:
 #   src/tests/format.sh [changed|all]
 #
-# "changed" formats all C/C++ files that differ from HEAD, or, if the working
-# tree is clean, the files touched by the current commit. "all" formats all
-# tracked C/C++ sources.
+# "changed" formats all C/C++ and Python files that differ from HEAD, or, if
+# the working tree is clean, the files touched by the current commit. "all"
+# formats all tracked sources.
 
 set -euo pipefail
 
@@ -17,8 +18,38 @@ config="${repo_root}/src/uncrustify.cfg"
 uncrustify=${UNCRUSTIFY:-uncrustify}
 mode=${1:-changed}
 
+check_commit_message() {
+    if ! "$git_cmd" -C "$repo_root" rev-parse --verify HEAD >/dev/null 2>&1; then
+        return 0
+    fi
+
+    local message
+    message=$("$git_cmd" -C "$repo_root" log -1 --format=%B)
+
+    local status=0
+    local line_number=0
+    local line
+    while IFS= read -r line || [ -n "$line" ]; do
+        line_number=$((line_number + 1))
+        if [[ "$line" =~ [[:space:]]$ ]]; then
+            echo "error: commit message line ${line_number} has trailing whitespace" >&2
+            status=1
+        fi
+        if [[ "$line" == *".  "* ]]; then
+            echo "error: commit message line ${line_number} has two spaces after a dot" >&2
+            status=1
+        fi
+        if [ "$line_number" -gt 1 ] && [ "${#line}" -gt 72 ]; then
+            echo "error: commit message line ${line_number} is ${#line} columns." \
+                 "Wrap the extended message at 72 columns" >&2
+            status=1
+        fi
+    done <<< "$message"
+    return "$status"
+}
+
 if ! command -v "$uncrustify" >/dev/null 2>&1; then
-    echo "error: uncrustify not found; install version 0.78.1 or newer" >&2
+    echo "error: uncrustify not found" >&2
     exit 1
 fi
 
@@ -59,27 +90,67 @@ else
 fi
 
 files=()
+py_files=()
+spell_files=()
 for file in "${candidates[@]}"; do
     case "$file" in
-        src/external/*) continue ;;
-    esac
-    case "$file" in
-        *.c|*.cc|*.cpp|*.cxx|*.h|*.hh|*.hpp|*.hxx) ;;
-        *) continue ;;
+        src/external/*|build*/*) continue ;;
     esac
     [ -f "${repo_root}/${file}" ] || continue
-    files+=("$file")
+    case "$file" in
+        *.c|*.cc|*.cpp|*.cxx|*.h|*.hh|*.hpp|*.hxx) files+=("$file") ;;
+        *.py) py_files+=("$file") ;;
+    esac
+    case "$file" in
+        *.py|*.md|*.txt|*.sh|*.yml|*.cpp|*.c|*.hpp|*.h|*.cc|*.cxx|*.hh|*.hxx)
+            spell_files+=("$file")
+            ;;
+        *) ;;
+    esac
 done
 
-if [ ${#files[@]} -eq 0 ]; then
-    echo "No C/C++ files to format."
+if command -v codespell >/dev/null 2>&1; then
+    "$git_cmd" -C "$repo_root" log -1 --format=%B > "${tmp_dir}/commit-message.txt"
+    spell_targets=("${tmp_dir}/commit-message.txt")
+    for file in "${spell_files[@]}"; do
+        spell_targets+=("${repo_root}/${file}")
+    done
+    if ! codespell --ignore-words-list thirdparty,Ned,fave "${spell_targets[@]}"; then
+        echo "error: codespell found issues" >&2
+        exit 1
+    fi
+fi
+
+if [ ${#files[@]} -eq 0 ] && [ ${#py_files[@]} -eq 0 ]; then
+    echo "No source files to format."
     exit 0
 fi
 
-echo "Formatting ${#files[@]} file(s) with uncrustify:"
-printf '  %s\n' "${files[@]}"
-if ! "$uncrustify" -c "$config" --no-backup -q "${files[@]/#/${repo_root}/}"; then
-    echo "error: uncrustify failed; rerunning without -q for diagnostics" >&2
-    "$uncrustify" -c "$config" --no-backup "${files[@]/#/${repo_root}/}"
-    exit 1
+if [ ${#files[@]} -gt 0 ]; then
+    echo "Formatting ${#files[@]} C/C++ file(s) with uncrustify:"
+    printf '  %s\n' "${files[@]}"
+    if ! "$uncrustify" -c "$config" --no-backup -q "${files[@]/#/${repo_root}/}"; then
+        echo "error: uncrustify failed; rerunning without -q for diagnostics" >&2
+        "$uncrustify" -c "$config" --no-backup "${files[@]/#/${repo_root}/}"
+        exit 1
+    fi
+fi
+
+
+# Format Python with black.
+
+black_cmd=()
+if command -v black >/dev/null 2>&1; then
+    black_cmd=(black)
+elif python3 -m black --version >/dev/null 2>&1; then
+    black_cmd=(python3 -m black)
+else
+    echo "warning: black not found" >&2
+fi
+
+if [[ ${#py_files[@]} -gt 0 && ${#black_cmd[@]} -gt 0 ]]; then
+    echo "Formatting ${#py_files[@]} Python file(s) with black:"
+    printf '  %s\n' "${py_files[@]}"
+    "${black_cmd[@]}" --line-length 120 --skip-string-normalization --target-version py312 \
+        "${py_files[@]/#/${repo_root}/}"
 fi
