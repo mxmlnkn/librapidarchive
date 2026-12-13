@@ -267,6 +267,21 @@ testStatisticsFormatting()
 }
 
 
+void
+testCaseInsensitiveStringComparison()
+{
+    /* A high-bit byte is negative when char is signed, so passing it directly to std::tolower is undefined. */
+    const std::string withHighBit = "abc\xFF";
+    REQUIRE( startsWith( withHighBit, std::string( "abc\xFF" ), /* caseSensitive */ false ) );
+    REQUIRE( endsWith( withHighBit, std::string( "c\xFF" ), /* caseSensitive */ false ) );
+
+    REQUIRE( startsWith( std::string( "HeLLo" ), std::string( "hello" ), false ) );
+    REQUIRE( endsWith( std::string( "HeLLo" ), std::string( "LLO" ), false ) );
+    REQUIRE( !startsWith( std::string( "HeLLo" ), std::string( "help" ), false ) );
+    REQUIRE( !endsWith( std::string( "HeLLo" ), std::string( "LOp" ), false ) );
+}
+
+
 int
 main()
 {
@@ -279,6 +294,7 @@ main()
     testCountNewlines();
     testFindNthNewline();
     testStatisticsFormatting();
+    testCaseInsensitiveStringComparison();
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";
 

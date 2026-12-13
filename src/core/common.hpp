@@ -255,7 +255,11 @@ startsWith( const S& fullString,
     }
 
     return std::equal( prefix.begin(), prefix.end(), fullString.begin(),
-                       [] ( auto a, auto b ) { return std::tolower( a ) == std::tolower( b ); } );
+                       [] ( auto a, auto b )
+                       {
+                           return std::tolower( static_cast<unsigned char>( a ) )
+                                  == std::tolower( static_cast<unsigned char>( b ) );
+                       } );
 }
 
 
@@ -274,7 +278,11 @@ endsWith( const S& fullString,
     }
 
     return std::equal( suffix.rbegin(), suffix.rend(), fullString.rbegin(),
-                       [] ( auto a, auto b ) { return std::tolower( a ) == std::tolower( b ); } );
+                       [] ( auto a, auto b )
+                       {
+                           return std::tolower( static_cast<unsigned char>( a ) )
+                                  == std::tolower( static_cast<unsigned char>( b ) );
+                       } );
 }
 
 
