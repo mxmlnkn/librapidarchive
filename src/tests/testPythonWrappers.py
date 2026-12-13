@@ -606,6 +606,34 @@ def testIndexedBzip2BytesPath():
         os.remove(path)
 
 
+class PathLikeOnly:
+    """Path-like object with only __fspath__, as supported by the os.PathLike protocol."""
+
+    def __init__(self, path):
+        self.path = path
+
+    def __fspath__(self):
+        return self.path
+
+
+def testPathLikeOnlyObjects():
+    contents = b'path-like test\n' * 1000
+    compressedFiles = [
+        ('test.gz', gzip.compress(contents), lambda path: RapidgzipFile(path, parallelization=1)),
+        ('test.bz2', bz2.compress(contents), lambda path: IndexedBzip2File(path, parallelization=1)),
+        ('test-parallel.bz2', bz2.compress(contents), lambda path: IndexedBzip2File(path, parallelization=2)),
+    ]
+    with tempfile.TemporaryDirectory() as temporaryDirectory:
+        for fileName, compressed, openReader in compressedFiles:
+            path = os.path.join(temporaryDirectory, fileName)
+            with open(path, 'wb') as file:
+                file.write(compressed)
+
+            for pathObject in (PathLikeOnly(path), PathLikeOnly(os.fsencode(path))):
+                with openReader(pathObject) as reader:
+                    assert reader.read() == contents
+
+
 class OversizedReadFile:
     """File-like object violating the read(size) contract by returning more data than requested."""
 
@@ -922,6 +950,7 @@ if __name__ == '__main__':
     testCloseAfterUnderlyingFileIsClosed()
     testJoinThreadsDoesNotDeadlock()
     testIndexedBzip2BytesPath()
+    testPathLikeOnlyObjects()
     testUnclosedFileAtInterpreterShutdown()
     testReadReturnsMoreThanRequested()
     testIndexImportExport()

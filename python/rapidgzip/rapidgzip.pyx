@@ -59,6 +59,10 @@ def _hasValidFileno(file: Any) -> bool:
         return False
 
 
+def _fsencodePath(file: FileOrPath) -> bytes:
+    return os.fsencode(os.fspath(file))
+
+
 cdef extern from "tools/ibzip2.cpp":
     int ibzip2CLI(int, char**) except +
 
@@ -134,7 +138,7 @@ cdef class _IndexedBzip2File():
             # Note that BytesIO also is an instance of str but fortunately has no encode method!
             self.bz2reader = new BZ2Reader(<string>file.encode())
         elif isinstance(file, os.PathLike):
-            self.bz2reader = new BZ2Reader(<string>bytes(file))
+            self.bz2reader = new BZ2Reader(<string>_fsencodePath(file))
         else:
             raise ValueError("Expected file name string, file descriptor integer, or file-like object!")
 
@@ -258,7 +262,7 @@ cdef class _IndexedBzip2FileParallel():
             # Note that BytesIO also is an instance of str but fortunately has no encode method!
             self.bz2reader = new ParallelBZ2Reader(<string>file.encode(), <int>parallelization)
         elif isinstance(file, os.PathLike):
-            self.bz2reader = new ParallelBZ2Reader(<string>bytes(file), <int>parallelization)
+            self.bz2reader = new ParallelBZ2Reader(<string>_fsencodePath(file), <int>parallelization)
         else:
             raise ValueError("Expected file name string, file descriptor integer, or file-like object!")
 
@@ -523,7 +527,7 @@ cdef class _RapidgzipFile():
             )
         elif isinstance(file, os.PathLike):
             self.gzipReader = new ParallelGzipReader[RapidgzipChunkData](
-                <string>bytes(file), <size_t>parallelization, <uint64_t>chunk_size, <IOReadMethod>io_read_method
+                <string>_fsencodePath(file), <size_t>parallelization, <uint64_t>chunk_size, <IOReadMethod>io_read_method
             )
 
         if self.gzipReader == NULL:
