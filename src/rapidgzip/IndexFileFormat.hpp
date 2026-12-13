@@ -360,6 +360,11 @@ readGzipIndex( UniqueFileReader         indexFile,
         auto& firstCheckPoint = index.checkpoints.emplace_back();
         firstCheckPoint.compressedOffsetInBits = *firstBlockOffset;
         firstCheckPoint.uncompressedOffsetInBytes = 0;
+
+        /* The first checkpoint is a member start and needs no window. Store an explicit empty window, like the
+         * other formats do, so that seeking to it does not fall back to the marker decoder. */
+        index.windows = std::make_shared<WindowMap>();
+        index.windows->emplace( firstCheckPoint.compressedOffsetInBits, {}, CompressionType::NONE );
     } catch ( const std::invalid_argument& exception ) {
         std::stringstream message;
         message << "Trying to load a BGZF index for a non-BGZF file!";
@@ -369,8 +374,6 @@ readGzipIndex( UniqueFileReader         indexFile,
         }
         throw std::invalid_argument( std::move( message ).str() );
     }
-
-    index.windows = std::make_shared<WindowMap>();
 
     for ( uint64_t i = 1; i < numberOfEntries; ++i ) {
         auto& checkpoint = index.checkpoints.emplace_back();

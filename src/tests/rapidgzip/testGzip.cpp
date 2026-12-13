@@ -390,6 +390,55 @@ testSeekingWithIndex( const std::filesystem::path& encodedFilePath,
 }
 
 void
+testSeekingWithBgzfIndex( const std::vector<uint8_t>& compressed,
+                          const std::vector<uint8_t>& indexData,
+                          const std::vector<char>&    expected )
+{
+    /* Seeking to a checkpoint inside the first BGZF block must decode the whole block. Without a window in the
+     * imported index, the sequential reader falls back to marker mode and drops the decoded data. */
+    for ( const auto target : { uintmax_t( 0 ), uintmax_t( 100 ), uintmax_t( 433 ) } ) {
+        REQUIRE( static_cast<size_t>( target ) < expected.size() );
+
+        GzipReader reader( std::make_unique<BufferViewFileReader>( compressed ) );
+        reader.importIndex( std::make_unique<BufferViewFileReader>( indexData ) );
+        REQUIRE( reader.seekable() );
+
+        std::vector<char> decoded;
+        try {
+            if ( target == 0 ) {
+                /* Avoid the early-return path when the position already matches. */
+                std::array<char, 1> firstByte{};
+                REQUIRE_EQUAL( reader.read( firstByte.data(), firstByte.size() ), size_t( 1 ) );
+                REQUIRE_EQUAL( firstByte.front(), expected.front() );
+            }
+
+            REQUIRE_EQUAL( reader.seek( static_cast<long long int>( target ) ), target );
+
+            std::array<char, 4_Ki> buffer{};
+            while ( true ) {
+                const auto nBytesRead = reader.read( buffer.data(), buffer.size() );
+                if ( nBytesRead == 0 ) {
+                    break;
+                }
+                decoded.insert( decoded.end(), buffer.begin(),
+                                buffer.begin() + static_cast<std::ptrdiff_t>( nBytesRead ) );
+            }
+        } catch ( const std::exception& exception ) {
+            std::cerr << "Seeking to BGZF offset " << target << " threw: " << exception.what() << "\n";
+            REQUIRE( false );
+            continue;
+        }
+
+        const auto expectedSize = expected.size() - static_cast<size_t>( target );
+        REQUIRE_EQUAL( decoded.size(), expectedSize );
+        REQUIRE( ( decoded.size() == expectedSize )
+                 && std::equal( decoded.begin(), decoded.end(),
+                                expected.begin() + static_cast<std::ptrdiff_t>( target ) ) );
+    }
+}
+
+
+void
 testSeekingToStartVerifiesChecksum( const std::filesystem::path& encodedFilePath,
                                     const std::filesystem::path& gzipIndexPath )
 {
@@ -843,6 +892,40 @@ main( int    argc,
                               testsFolder / "base64-256KiB" );
     testSeekingToStartVerifiesChecksum( testsFolder / "base64-256KiB.gz",
                                         testsFolder / "base64-256KiB.gz.index" );
+    testSeekingWithBgzfIndex(
+        readFile<std::vector<uint8_t> >( testsFolder / "base64-256KiB.bgz" ),
+        readFile<std::vector<uint8_t> >( testsFolder / "base64-256KiB.bgz.gzi" ),
+        readFile<std::vector<char> >( testsFolder / "base64-256KiB" ) );
+
+    /* A first BGZF member smaller than 32 KiB never leaves marker mode, which makes the dropped output visible.
+     * Duplicate one member so that the .gzi has one record for the second member and is not mistaken for a
+     * gztool index whose magic bytes are eight zero bytes. */
+    {
+        const auto singleMember = readFile<std::vector<uint8_t> >( testsFolder / "dolorem-ipsum.txt.bgz" );
+        REQUIRE_EQUAL( singleMember.size(), size_t( 497 ) );
+        const std::vector<uint8_t> member( singleMember.begin(), singleMember.begin() + 469 );
+        std::vector<uint8_t> compressed;
+        compressed.insert( compressed.end(), member.begin(), member.end() );
+        compressed.insert( compressed.end(), member.begin(), member.end() );
+        compressed.insert( compressed.end(), singleMember.end() - 28, singleMember.end() );
+
+        const auto decodedSingle = readFile<std::vector<char> >( testsFolder / "dolorem-ipsum.txt" );
+        std::vector<char> expected( decodedSingle );
+        expected.insert( expected.end(), decodedSingle.begin(), decodedSingle.end() );
+
+        std::vector<uint8_t> indexData;
+        const auto appendLittleEndian =
+            [&indexData] ( uint64_t value ) {
+                for ( size_t i = 0; i < sizeof( value ); ++i ) {
+                    indexData.push_back( static_cast<uint8_t>( ( value >> ( 8 * i ) ) & 0xFFU ) );
+                }
+            };
+        appendLittleEndian( 1 );            /* one record for the second member */
+        appendLittleEndian( 469 );          /* compressed offset */
+        appendLittleEndian( decodedSingle.size() );  /* uncompressed offset */
+
+        testSeekingWithBgzfIndex( compressed, indexData, expected );
+    }
 
     for ( auto const& entry : std::filesystem::directory_iterator( testsFolder ) ) {
         if ( !entry.is_regular_file() || !entry.path().has_extension() ) {
