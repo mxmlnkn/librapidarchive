@@ -194,6 +194,13 @@ public:
 
         bufferUpTo( saturatingAddition( m_currentPosition, static_cast<uintmax_t>( nMaxBytesToRead ) ) );
         const std::lock_guard lock( m_bufferMutex );
+
+        /* A read at or past the end of the buffered data is a clean EOF, like StandardFileReader, not an
+         * internal invariant violation. This can happen when seeking past the end of an unknown-size stream. */
+        if ( m_currentPosition >= m_numberOfBytesRead ) {
+            return 0;
+        }
+
         const auto startChunk = getChunkIndexUnsafe( m_currentPosition );
 
         size_t nBytesRead{ 0 };

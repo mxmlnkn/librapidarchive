@@ -671,6 +671,37 @@ testSinglePassReaderFailureIsNotEof()
 
 
 void
+testSinglePassReaderReadAtOrPastEnd()
+{
+    const std::vector<char> fileContents( 100, 'x' );
+
+    /* A read starting past the end of a stream with unknown size must return 0 like StandardFileReader
+     * instead of throwing an internal error. */
+    {
+        SinglePassFileReader reader( std::make_unique<NonSeekableFileReader>( fileContents ) );
+        const auto pastEnd = 2 * fileContents.size();
+        REQUIRE_EQUAL( reader.seek( static_cast<long long int>( pastEnd ), SEEK_SET ), pastEnd );
+        char byte{ 'y' };
+        REQUIRE_EQUAL( reader.read( &byte, 1 ), size_t( 0 ) );
+        REQUIRE_EQUAL( byte, 'y' );
+        REQUIRE_EQUAL( reader.tell(), pastEnd );
+        REQUIRE( reader.eof() );
+    }
+
+    /* A read starting at EOF returns 0 and must not touch the caller buffer. */
+    {
+        SinglePassFileReader reader( std::make_unique<NonSeekableFileReader>( fileContents ) );
+        char byte{ 'y' };
+        REQUIRE_EQUAL( reader.read( nullptr, fileContents.size() ), fileContents.size() );
+        REQUIRE( reader.eof() );
+        REQUIRE_EQUAL( reader.read( &byte, 1 ), size_t( 0 ) );
+        REQUIRE_EQUAL( byte, 'y' );
+        REQUIRE_EQUAL( reader.tell(), fileContents.size() );
+    }
+}
+
+
+void
 testSharedFileReaderCloneAndClose( const std::string& fileName )
 {
     auto reader = std::make_unique<SharedFileReader>( std::make_unique<StandardFileReader>( fileName ) );
@@ -784,6 +815,7 @@ main()
 
     testSinglePassReaderPropagatesReadFailure();
     testSinglePassReaderFailureIsNotEof();
+    testSinglePassReaderReadAtOrPastEnd();
     testSharedFileReaderCloneAndClose( tmpFileName );
     testBufferViewFileReaderNullBuffer();
     testBufferViewFileReaderRejectsSeeksOutsideRange();
