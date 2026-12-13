@@ -175,6 +175,7 @@ parseFileRanges( const std::string_view expression )
             }
 
             range.size = 0;
+            range.sizeIsLine = false;
             if ( startsWith( std::string_view( current,
                                                static_cast<size_t>( std::distance( current, expressionEnd ) ) ),
                              INFINITY_STRING ) )

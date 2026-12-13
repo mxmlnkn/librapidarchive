@@ -1,4 +1,5 @@
 #include <iostream>
+#include <limits>
 
 #include <core/FileRanges.hpp>
 #include <core/TestHelpers.hpp>
@@ -27,6 +28,10 @@ testFileRanges()
     REQUIRE_EQUAL( parseFileRanges( " ,, 1  @  4  , 2@3 " ), ( FileRanges{ FileRange{ 4, 1 }, FileRange{ 3, 2 } } ) );
     REQUIRE_EQUAL( parseFileRanges( "1L@2" ), ( FileRanges{ FileRange{ 2, 1, false, true } } ) );
     REQUIRE_EQUAL( parseFileRanges( "1@2KiL" ), ( FileRanges{ FileRange{ 2048, 1, true, false } } ) );
+    /* The infinity branch must not inherit the line flag from the previous tuple. */
+    REQUIRE_EQUAL( parseFileRanges( "1L@0,inf@2" ),
+                   ( FileRanges{ FileRange{ 0, 1, false, true },
+                                 FileRange{ 2, std::numeric_limits<uint64_t>::max(), false, false } } ) );
     REQUIRE_THROWS( parseFileRanges( "a" ) );
     /* The unit factor may not wrap the parsed value. */
     REQUIRE_THROWS( parseFileRanges( "1000000000EiB@0" ) );
