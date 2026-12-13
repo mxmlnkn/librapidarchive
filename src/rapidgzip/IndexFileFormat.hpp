@@ -497,7 +497,7 @@ readGzipIndex( UniqueFileReader            indexFile,
     }
     const auto checkpointCount = readValue<uint32_t>( indexFile.get() );
 
-    std::vector<std::tuple</* encoded offset */ size_t, /* window size */ size_t,
+    std::vector<std::tuple</* encoded offset */ WindowMap::Windows::key_type, /* window size */ size_t,
                            /* compression ratio */ double> > windowInfos;
 
     /* Do not resize based on the untrusted count. Reading stops with an exception at EOF, so the number of
@@ -565,7 +565,8 @@ readGzipIndex( UniqueFileReader            indexFile,
 
     const auto backgroundThreadCount = parallelization == 1 ? 0 : parallelization;
     ThreadPool threadPool{ backgroundThreadCount };
-    std::deque<std::future<std::pair<size_t, std::shared_ptr<WindowMap::Window> > > > futures;
+    std::deque<std::future<std::pair<WindowMap::Windows::key_type,
+                                     std::shared_ptr<WindowMap::Window> > > > futures;
 
     /* Waits for at least one future and inserts it into the window map. */
     const auto processFuture =
