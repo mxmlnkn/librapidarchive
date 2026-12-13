@@ -367,6 +367,7 @@ analyze( UniqueFileReader        inputFile,
     using Block = rapidgzip::deflate::Block</* Statistics */ true>;
 
     Error gzipHeaderError = Error::NONE;
+    std::optional<Error> checksumError;
     const auto detectedFormat = determineFileTypeAndOffset( inputFile, &gzipHeaderError );
     if ( !detectedFormat ) {
         throw std::invalid_argument( formatFileTypeDetectionError( gzipHeaderError ) );
@@ -812,6 +813,7 @@ analyze( UniqueFileReader        inputFile,
                 }
             } catch ( const std::domain_error& exception ) {
                 std::cerr << "CRC32 validation for gzip stream failed with: " << exception.what() << "\n";
+                checksumError = Error::LENGTH_CHECKSUM_MISMATCH;
             }
 
             gzipHeader = {};
@@ -1024,6 +1026,6 @@ analyze( UniqueFileReader        inputFile,
 
     std::cout << std::endl;
 
-    return Error::NONE;
+    return checksumError.value_or( Error::NONE );
 }
 }  // namespace rapidgzip::deflate

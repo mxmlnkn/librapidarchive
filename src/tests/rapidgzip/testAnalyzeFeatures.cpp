@@ -1,13 +1,48 @@
+#include <cstdint>
 #include <iostream>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include <core/TestHelpers.hpp>
+#include <filereader/BufferView.hpp>
 #include <rapidgzip/gzip/AnalyzeFeatures.hpp>
+#include <rapidgzip/gzip/GzipAnalyzer.hpp>
 
 
 using namespace rapidgzip;
 using namespace rapidgzip::deflate;
+
+
+[[nodiscard]] std::vector<uint8_t>
+makeStoredGzip( const std::vector<char>& payload )
+{
+    std::vector<uint8_t> result{ 0x1F, 0x8B, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03 };
+    result.push_back( 0x01 );  /* BFINAL = 1, BTYPE = stored block. */
+    const auto size = static_cast<uint16_t>( payload.size() );
+    const auto invertedSize = static_cast<uint16_t>( ~size );
+    result.push_back( static_cast<uint8_t>( size & 0xFF ) );
+    result.push_back( static_cast<uint8_t>( size >> 8 ) );
+    result.push_back( static_cast<uint8_t>( invertedSize & 0xFF ) );
+    result.push_back( static_cast<uint8_t>( invertedSize >> 8 ) );
+    result.insert( result.end(), payload.begin(), payload.end() );
+
+    const auto checksum = rapidgzip::crc32( payload.data(), payload.size() );
+    for ( size_t i = 0; i < 4; ++i ) {
+        result.push_back( static_cast<uint8_t>( checksum >> ( 8 * i ) ) );
+    }
+    for ( size_t i = 0; i < 4; ++i ) {
+        result.push_back( static_cast<uint8_t>( size >> ( 8 * i ) ) );
+    }
+    return result;
+}
+
+
+[[nodiscard]] Error
+analyzeBytes( const std::vector<uint8_t>& bytes )
+{
+    return analyze( std::make_unique<BufferViewFileReader>( bytes.data(), bytes.size() ) );
+}
 
 
 void
@@ -94,6 +129,20 @@ testInvalidSpecificationsThrow()
 }
 
 
+void
+testAnalyzeDetectsCRC32Mismatch()
+{
+    const auto gzip = makeStoredGzip( { 'A', 'B' } );
+    REQUIRE( analyzeBytes( gzip ) == Error::NONE );
+
+    /* Mutate the stored payload but keep the footer ISIZE so that only the CRC32 can catch the corruption. */
+    auto mutated = gzip;
+    REQUIRE( mutated.size() > 15 );
+    mutated[15] = 'C';
+    REQUIRE( analyzeBytes( mutated ) == Error::LENGTH_CHECKSUM_MISMATCH );
+}
+
+
 int
 main()
 {
@@ -102,6 +151,7 @@ main()
     testPrefixesModifyDefault();
     testWhitespaceAndAlias();
     testInvalidSpecificationsThrow();
+    testAnalyzeDetectsCRC32Mismatch();
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";
 
