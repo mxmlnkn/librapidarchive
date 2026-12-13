@@ -565,8 +565,10 @@ private:
         queuePrefetchedChunkPostProcessing();
         m_statistics.queuePostProcessingDuration += duration( t0 );
 
-        auto futureToGet = std::move( markerReplaceFuture->second.future );
-        m_markersBeingReplaced.erase( markerReplaceFuture );
+        /* queuePrefetchedChunkPostProcessing() may insert into the map and thereby rehash it, which invalidates
+         * markerReplaceFuture. Look the entry up again by its key. */
+        auto futureToGet = std::move( m_markersBeingReplaced.at( chunkData.get() ).future );
+        m_markersBeingReplaced.erase( chunkData.get() );
         futureToGet.get();
     }
 
