@@ -149,6 +149,20 @@ saturatingMultiply( const U a,
 
 
 template<typename U,
+         typename V,
+         std::enable_if_t<std::is_unsigned_v<U> && std::is_unsigned_v<V> >* = nullptr>
+[[nodiscard]] constexpr std::common_type_t<U, V>
+saturatingSubtraction( const U a,
+                       const V b )
+{
+    using W = std::common_type_t<U, V>;
+    const auto ua = static_cast<W>( a );
+    const auto ub = static_cast<W>( b );
+    return ua < ub ? W( 0 ) : ua - ub;
+}
+
+
+template<typename U,
          std::enable_if_t<std::is_unsigned_v<U> >* = nullptr>
 [[nodiscard]] constexpr std::optional<U>
 checkedAddition( const U a,

@@ -417,7 +417,7 @@ SYMBOL_KERNEL_FRONT_SHUFFLES =
         static_assert( SIMD_KERNEL_FRONT_SIZE == 32, "The controls are laid out for two 16-byte halves." );
         std::array<uint8_t, ( SIMD_KERNEL_FRONT_SIZE + 1 ) * 64> result{};
         for ( size_t symbol = 0; symbol <= SIMD_KERNEL_FRONT_SIZE; ++symbol ) {
-            const size_t position = symbol < 2 ? 0 : symbol - 1;
+            const size_t position = rapidgzip::saturatingSubtraction( symbol, 1U );
             const size_t offset = position & 15U;
             auto* const firstHalf = result.data() + symbol * 64;
             auto* const secondHalf = firstHalf + 16;
@@ -467,7 +467,7 @@ SYMBOL_KERNEL_FRONT_SHUFFLES_AVX512 =
     {
         std::array<uint8_t, 65 * 64> result{};
         for ( size_t symbol = 0; symbol <= 64; ++symbol ) {
-            const size_t position = symbol < 2 ? 0 : symbol - 1;
+            const size_t position = rapidgzip::saturatingSubtraction( symbol, 1U );
             auto* const control = result.data() + symbol * 64;
             for ( size_t i = 0; i < 64; ++i ) {
                 control[i] = static_cast<uint8_t>( i == 0 ? position : ( i <= position ? i - 1 : i ) );
@@ -512,7 +512,7 @@ SYMBOL_KERNEL_FRONT_SHUFFLES_NEON =
         static_assert( SIMD_KERNEL_FRONT_SIZE == 32, "The controls are laid out for two 16-byte halves." );
         std::array<uint8_t, ( SIMD_KERNEL_FRONT_SIZE + 1 ) * 32> result{};
         for ( size_t symbol = 0; symbol <= SIMD_KERNEL_FRONT_SIZE; ++symbol ) {
-            const size_t position = symbol < 2 ? 0 : symbol - 1;
+            const size_t position = rapidgzip::saturatingSubtraction( symbol, 1U );
             for ( size_t i = 0; i < 32; ++i ) {
                 result[symbol * 32 + i] = static_cast<uint8_t>(
                     i == 0 ? position : ( i <= position ? i - 1 : i ) );

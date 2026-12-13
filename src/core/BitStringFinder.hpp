@@ -539,7 +539,7 @@ public:
                      uint64_t         bitStringToFind,
                      size_t           fileBufferSizeBytes = 1_Mi ) :
         m_bitStringToFind( bitStringToFind & nLowestBitsSet<uint64_t>( bitStringSize ) ),
-        m_movingBitsToKeep( bitStringSize > 0 ? bitStringSize - 1U : 0U ),
+        m_movingBitsToKeep( saturatingSubtraction( bitStringSize, 1U ) ),
         m_movingBytesToKeep( ceilDiv( m_movingBitsToKeep, CHAR_BIT ) ),
         m_fileReader( std::move( fileReader ) ),
         m_fileChunksInBytes( std::max( fileBufferSizeBytes,

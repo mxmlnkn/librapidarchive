@@ -19,6 +19,7 @@
 
 #include <bzlib.h>
 
+#include <core/common.hpp>
 #include <core/FileUtils.hpp>
 #include <core/ThreadPool.hpp>
 #include <filereader/FileReader.hpp>
@@ -117,7 +118,7 @@ findBzip2EndOfStreamBitOffset( const std::vector<uint8_t>& compressed )
     }
 
     const auto latest = bitCount - TRAILER_BITS;
-    const auto earliest = latest >= 7U ? latest - 7U : 0U;
+    const auto earliest = rapidgzip::saturatingSubtraction( latest, 7U );
     for ( auto bit = latest + 1U; bit > earliest; ) {
         --bit;
         if ( readBzip2Bits( compressed, bit, bzip2::MAGIC_BITS_SIZE ) != bzip2::MAGIC_BITS_EOS ) {

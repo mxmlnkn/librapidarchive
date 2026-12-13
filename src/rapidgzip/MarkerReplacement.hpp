@@ -6,6 +6,7 @@
 #include <limits>
 #include <stdexcept>
 
+#include <core/common.hpp>
 #include <core/VectorView.hpp>
 #include <core/simd.hpp>
 #include <rapidgzip/gzip/definitions.hpp>         // MAX_WINDOW_SIZE
@@ -196,7 +197,7 @@ struct MapMarkers
 {
     MapMarkers( VectorView<uint8_t> const& window ) :
         m_window( window ),
-        m_windowOffset( m_window.size() > MAX_WINDOW_SIZE ? m_window.size() - MAX_WINDOW_SIZE : 0 )
+        m_windowOffset( saturatingSubtraction( m_window.size(), MAX_WINDOW_SIZE ) )
     {
         assert( ( m_window.size() >= MAX_WINDOW_SIZE ) == FULL_WINDOW );
     }

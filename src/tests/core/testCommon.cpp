@@ -102,6 +102,30 @@ testUnsignedSaturatingMultiplication()
 
 
 void
+testUnsignedSaturatingSubtraction()
+{
+    REQUIRE_EQUAL( saturatingSubtraction( 0U, 0U ), 0U );
+    REQUIRE_EQUAL( saturatingSubtraction( 1U, 0U ), 1U );
+    REQUIRE_EQUAL( saturatingSubtraction( 1U, 1U ), 0U );
+    REQUIRE_EQUAL( saturatingSubtraction( 2U, 1U ), 1U );
+    REQUIRE_EQUAL( saturatingSubtraction( 0U, 1U ), 0U );
+    REQUIRE_EQUAL( saturatingSubtraction( 0U, 2U ), 0U );
+
+    constexpr auto MAX = std::numeric_limits<uint64_t>::max();
+    REQUIRE_EQUAL( saturatingSubtraction( MAX, uint64_t( 0 ) ), MAX );
+    REQUIRE_EQUAL( saturatingSubtraction( MAX, uint64_t( 1 ) ), MAX - 1U );
+    REQUIRE_EQUAL( saturatingSubtraction( MAX, MAX ), uint64_t( 0 ) );
+    REQUIRE_EQUAL( saturatingSubtraction( uint64_t( 0 ), MAX ), uint64_t( 0 ) );
+    REQUIRE_EQUAL( saturatingSubtraction( MAX - 1U, MAX ), uint64_t( 0 ) );
+    REQUIRE_EQUAL( saturatingSubtraction( MAX, MAX - 1U ), uint64_t( 1 ) );
+
+    /* Mixed unsigned types use their common type instead of requiring a call-site cast. */
+    REQUIRE_EQUAL( saturatingSubtraction( uint64_t( 3 ), uint32_t( 2 ) ), uint64_t( 1 ) );
+    REQUIRE_EQUAL( saturatingSubtraction( uint64_t( 2 ), size_t( 3 ) ), uint64_t( 0 ) );
+}
+
+
+void
 testUnsignedCheckedArithmetic()
 {
     constexpr auto MAX = std::numeric_limits<uint64_t>::max();
@@ -226,6 +250,7 @@ main()
     testIsBase64();
     testUnsignedSaturatingAddition();
     testUnsignedSaturatingMultiplication();
+    testUnsignedSaturatingSubtraction();
     testUnsignedCheckedArithmetic();
     testSignedSaturatingAddition();
     testCountNewlines();
