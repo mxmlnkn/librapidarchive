@@ -221,4 +221,4 @@ private:
      */
     Windows m_windows;
 };
-}  // namespace rapdigzip
+}  // namespace rapidgzip

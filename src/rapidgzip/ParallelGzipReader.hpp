@@ -1051,9 +1051,6 @@ public:
             throw std::invalid_argument( "The first index checkpoint must start at uncompressed offset 0!" );
         }
 
-        m_indexIsImported = true;
-        m_keepIndex = true;
-
         std::optional<char> newlineCharacter;
         switch ( index.newlineFormat )
         {
@@ -1065,10 +1062,10 @@ public:
             break;
         }
 
+        std::vector<NewlineOffset> newNewlineOffsets;
         if ( index.hasLineOffsets && newlineCharacter ) {
-            m_newlineCharacter = newlineCharacter;
-            m_newlineOffsets.resize( index.checkpoints.size() );
-            std::transform( index.checkpoints.begin(), index.checkpoints.end(), m_newlineOffsets.begin(),
+            newNewlineOffsets.resize( index.checkpoints.size() );
+            std::transform( index.checkpoints.begin(), index.checkpoints.end(), newNewlineOffsets.begin(),
                             [] ( const auto& checkpoint ) {
                                 NewlineOffset newlineOffset;
                                 newlineOffset.lineOffset = checkpoint.lineOffset;
@@ -1080,13 +1077,14 @@ public:
              * We are not sorting here because it may be impossible to sort by line offsets and uncompressed offsets
              * for inconsistent index data! */
             const auto lessLineOffset = [] ( const auto& a, const auto& b ) { return a.lineOffset < b.lineOffset; };
-            if ( !std::is_sorted( m_newlineOffsets.begin(), m_newlineOffsets.end(), lessLineOffset ) ) {
+            if ( !std::is_sorted( newNewlineOffsets.begin(), newNewlineOffsets.end(), lessLineOffset ) ) {
                 throw std::invalid_argument( "Index checkpoints must be sorted by line offsets!" );
             }
         }
 
         /* Generate simple compressed to uncompressed offset map from index. */
         std::map<uint64_t, uint64_t> newBlockOffsets;
+        WindowMap::Windows newWindows;
         for ( size_t i = 0; i < index.checkpoints.size(); ++i ) {
             const auto& checkpoint = index.checkpoints[i];
 
@@ -1134,7 +1132,7 @@ public:
             if ( const auto window = windows.find( checkpoint.compressedOffsetInBits );
                  window != windows.end() )
             {
-                m_windowMap->emplaceShared( checkpoint.compressedOffsetInBits, window->second );
+                newWindows.emplace( checkpoint.compressedOffsetInBits, window->second );
             }
         }
 
@@ -1143,12 +1141,29 @@ public:
              fileEndOffset == newBlockOffsets.end() )
         {
             newBlockOffsets.emplace( index.compressedSizeInBytes * 8, index.uncompressedSizeInBytes );
-            m_windowMap->emplace( index.compressedSizeInBytes * 8, {}, CompressionType::NONE );
+            newWindows.emplace( index.compressedSizeInBytes * 8,
+                                std::make_shared<WindowMap::Window>( WindowMap::WindowView{},
+                                                                     CompressionType::NONE ) );
         } else if ( fileEndOffset->second != index.uncompressedSizeInBytes ) {
             throw std::invalid_argument( "Index has contradicting information for the file end information!" );
         }
 
+        if ( newBlockOffsets.size() < 2 ) {
+            throw std::invalid_argument( "Block offset map must contain at least one valid block and one EOS block!" );
+        }
+
+        /* Commit the new state only after all validations so that a rejected import leaves the reader unchanged. */
+        m_indexIsImported = true;
+        m_keepIndex = true;
+        if ( index.hasLineOffsets && newlineCharacter ) {
+            m_newlineCharacter = newlineCharacter;
+            m_newlineOffsets = std::move( newNewlineOffsets );
+        }
+
         setBlockOffsets( newBlockOffsets );
+        for ( const auto& [encodedOffsetInBits, window] : newWindows ) {
+            m_windowMap->emplaceShared( encodedOffsetInBits, window );
+        }
 
         /* Ensure the fetcher exists and start from an empty cache after replacing the block map. */
         chunkFetcher().clearCache();

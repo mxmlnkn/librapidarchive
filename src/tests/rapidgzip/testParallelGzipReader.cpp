@@ -2070,6 +2070,60 @@ testEmptyGzipIndexReimport( const std::filesystem::path& rootFolder )
 
 
 void
+testRejectedIndexImportLeavesReaderUnchanged( const std::filesystem::path& rootFolder )
+{
+    const auto compressed = readFile<std::vector<uint8_t> >( rootFolder / "base64-256KiB.gz" );
+    const auto expected = readFile<std::vector<char> >( rootFolder / "base64-256KiB" );
+
+    ParallelGzipReader reader( std::make_unique<BufferViewFileReader>( compressed ), 2, 16_Ki );
+    std::vector<char> output( expected.size() );
+    REQUIRE_EQUAL( reader.read( output.data(), output.size() ), expected.size() );
+    REQUIRE( output == expected );
+
+    const auto before = reader.gzipIndex().clone();
+    REQUIRE( reader.newlineOffsets().empty() );
+
+    /* Decreasing line offsets are rejected only after the new newline offsets and windows have been built. */
+    auto badLineOffsets = before.clone();
+    REQUIRE( badLineOffsets.checkpoints.size() >= 2 );
+    badLineOffsets.hasLineOffsets = true;
+    badLineOffsets.newlineFormat = NewlineFormat::LINE_FEED;
+    badLineOffsets.checkpoints.front().lineOffset = 10;
+    badLineOffsets.checkpoints.back().lineOffset = 5;
+    REQUIRE_THROWS( reader.setBlockOffsets( badLineOffsets ) );
+    REQUIRE( reader.newlineOffsets().empty() );
+    REQUIRE( !reader.newlineCharacter().has_value() );
+
+    /* A checkpoint at the file end whose decoded offset contradicts uncompressedSizeInBytes used to be
+     * rejected only after its window had been installed into the reader. */
+    const auto compressedOneByte = readFile<std::vector<uint8_t> >( rootFolder / "1B.gz" );
+    ParallelGzipReader oneByteReader( std::make_unique<BufferViewFileReader>( compressedOneByte ) );
+    oneByteReader.read( -1, nullptr );
+    auto contradictingEnd = oneByteReader.gzipIndex().clone();
+    REQUIRE( contradictingEnd.checkpoints.size() >= 2 );
+    REQUIRE_EQUAL( contradictingEnd.checkpoints.back().compressedOffsetInBits,
+                   contradictingEnd.compressedSizeInBytes * 8 );
+    contradictingEnd.checkpoints.back().uncompressedOffsetInBytes = 0;
+    std::array<uint8_t, 4> fakeWindow{ 0xDE, 0xAD, 0xBE, 0xEF };
+    contradictingEnd.windows = std::make_shared<WindowMap>();
+    contradictingEnd.windows->emplace( contradictingEnd.checkpoints.front().compressedOffsetInBits,
+                                       WindowMap::WindowView{ fakeWindow.data(), fakeWindow.size() },
+                                       CompressionType::NONE );
+    REQUIRE_THROWS( reader.setBlockOffsets( contradictingEnd ) );
+
+    REQUIRE( reader.seek( 0 ) == 0 );
+    std::fill( output.begin(), output.end(), char( 0 ) );
+    REQUIRE_EQUAL( reader.read( output.data(), output.size() ), expected.size() );
+    REQUIRE( output == expected );
+
+    const auto after = reader.gzipIndex().clone();
+    REQUIRE( after.checkpoints == before.checkpoints );
+    REQUIRE_EQUAL( after.compressedSizeInBytes, before.compressedSizeInBytes );
+    REQUIRE( *after.windows == *before.windows );
+}
+
+
+void
 testOperationsAfterCloseThrow( const std::filesystem::path& rootFolder )
 {
     const auto compressed = readFile<std::vector<uint8_t> >( rootFolder / "base64-256KiB.gz" );
@@ -2181,6 +2235,7 @@ main( int    argc,
     testEmptyGzipIndexReimport( rootFolder );
     testImportedIndexRequiresFirstCheckpoint( rootFolder );
     testOperationsAfterCloseThrow( rootFolder );
+    testRejectedIndexImportLeavesReaderUnchanged( rootFolder );
 
     for ( const auto* const indexSuffix : { ".index", ".gztool.index", ".gztool.with-lines.index" } ) {
         testParallelDecoder( rootFolder / "base64-256KiB.gz",

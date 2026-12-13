@@ -590,11 +590,6 @@ private:
             return;
         }
 
-        const auto lockedWindows = index.windows->data();
-        if ( lockedWindows.second == nullptr ) {
-            throw std::invalid_argument( "Index window map must be a valid pointer!" );
-        }
-
         const auto lessOffset =
             [] ( const auto& a, const auto& b ) {
                 return a.uncompressedOffsetInBytes < b.uncompressedOffsetInBytes;
@@ -610,6 +605,8 @@ private:
         if ( index.hasLineOffsets ) {
             throw std::invalid_argument( "Index with line offsets is not supported!" );
         }
+
+        const auto lockedWindows = index.windows->data();
 
         /* Generate simple compressed to uncompressed offset map from index. */
         std::map<uint64_t, uint64_t> newBlockOffsets;
@@ -637,9 +634,9 @@ private:
         } else if ( fileEndOffset->second != index.uncompressedSizeInBytes ) {
             throw std::invalid_argument( "Index has contradicting information for the file end information!" );
         }
-        m_windowMap = std::move( windowMap );
 
         setBlockOffsets( newBlockOffsets );
+        m_windowMap = std::move( windowMap );
     }
 
     void
