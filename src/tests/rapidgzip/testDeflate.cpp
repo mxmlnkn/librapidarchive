@@ -252,6 +252,36 @@ testTruncatedStoredBlock()
 
 
 void
+testStoredBlockPadding()
+{
+    /* BFINAL=0, BTYPE=stored, five non-zero alignment bits (0b101), LEN=0, NLEN=0xFFFF. RFC 1951 only
+     * requires skipping these bits, so the real decoder must accept them. */
+    const std::vector<uint8_t> nonZeroPadding{ 0x28, 0x00, 0x00, 0xFF, 0xFF };
+    {
+        gzip::BitReader bitReader( std::make_unique<BufferViewFileReader>( nonZeroPadding ) );
+        deflate::Block<false> block;
+        REQUIRE( block.readHeader</* treatLastBlockAsError */ false>( bitReader ) == Error::NONE );
+        REQUIRE_EQUAL( block.padding(), 5U );
+        REQUIRE( block.compressionType() == deflate::CompressionType::UNCOMPRESSED );
+        REQUIRE( !block.isLastBlock() );
+    }
+    {
+        gzip::BitReader bitReader( std::make_unique<BufferViewFileReader>( nonZeroPadding ) );
+        deflate::Block<false> block;
+        REQUIRE( block.readHeader</* treatLastBlockAsError */ true>( bitReader ) == Error::NON_ZERO_PADDING );
+    }
+
+    /* A final stored block with non-zero padding is accepted by the decoder as well. */
+    const std::vector<uint8_t> finalNonZeroPadding{ 0x29, 0x00, 0x00, 0xFF, 0xFF };
+    gzip::BitReader bitReader( std::make_unique<BufferViewFileReader>( finalNonZeroPadding ) );
+    deflate::Block<false> block;
+    REQUIRE( block.readHeader( bitReader ) == Error::NONE );
+    REQUIRE( block.isLastBlock() );
+    REQUIRE_EQUAL( block.padding(), 5U );
+}
+
+
+void
 testAnalyzeTruncatedGzip()
 {
     const auto analyzeBytes =
@@ -854,6 +884,7 @@ main()
     testCalculateLength();
     testFixedHuffmanCoding();
     testTruncatedStoredBlock();
+    testStoredBlockPadding();
     testAnalyzeTruncatedGzip();
     testInvalidFixedHuffmanLengthSymbols();
     testInvalidDynamicHuffmanCodeCount();

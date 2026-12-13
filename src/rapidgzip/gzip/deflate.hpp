@@ -1149,13 +1149,15 @@ try
     {
     case CompressionType::UNCOMPRESSED:
     {
-        /* @todo There is no mention what the padding is. But there is mention for the flags, that the reserved ones
-         *       ones should be zero. Could I also check for the padding to be zero? I just don't want to believe,
-         *       that anyone would store random data here ... Although it might be good for stenography :D */
+        /* RFC 1951 section 3.2.4 only requires skipping the alignment bits before a stored block; their value
+         * is ignored by the real decoder. The header finder keeps rejecting non-zero padding to filter
+         * candidates. */
         if ( bitReader.tell() % BYTE_SIZE != 0 ) {
             m_padding = static_cast<uint8_t>( bitReader.read( BYTE_SIZE - ( bitReader.tell() % BYTE_SIZE ) ) );
-            if ( m_padding != 0 ) {
-                return Error::NON_ZERO_PADDING;
+            if constexpr ( treatLastBlockAsError ) {
+                if ( m_padding != 0 ) {
+                    return Error::NON_ZERO_PADDING;
+                }
             }
         }
 
