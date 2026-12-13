@@ -1,5 +1,6 @@
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <iostream>
 #include <memory>
 #include <vector>
@@ -12,6 +13,111 @@
 
 
 using namespace rapidgzip;
+
+
+/** A seekable in-memory reader that reports an unknown size and only sets EOF when a read probes past the end. */
+class UnknownSizeSeekableFileReader final :
+    public FileReader
+{
+public:
+    explicit
+    UnknownSizeSeekableFileReader( std::vector<char> data ) :
+        m_data( std::move( data ) )
+    {}
+
+    void
+    close() override
+    {
+        m_closed = true;
+    }
+
+    [[nodiscard]] bool
+    closed() const override
+    {
+        return m_closed;
+    }
+
+    [[nodiscard]] bool
+    eof() const override
+    {
+        return m_eof;
+    }
+
+    [[nodiscard]] bool
+    fail() const override
+    {
+        return false;
+    }
+
+    [[nodiscard]] int
+    fileno() const override
+    {
+        return -1;
+    }
+
+    [[nodiscard]] bool
+    seekable() const override
+    {
+        return true;
+    }
+
+    [[nodiscard]] size_t
+    read( char*  buffer,
+          size_t nMaxBytesToRead ) override
+    {
+        if ( m_position >= m_data.size() ) {
+            m_eof = true;
+            return 0;
+        }
+        const auto nBytesRead = std::min( nMaxBytesToRead, m_data.size() - m_position );
+        if ( buffer != nullptr ) {
+            std::memcpy( buffer, m_data.data() + m_position, nBytesRead );
+        }
+        m_position += nBytesRead;
+        return nBytesRead;
+    }
+
+    uintmax_t
+    seek( long long int offset,
+          int           origin = SEEK_SET ) override
+    {
+        long long int base = 0;
+        if ( origin == SEEK_CUR ) {
+            base = static_cast<long long int>( m_position );
+        } else if ( origin == SEEK_END ) {
+            base = static_cast<long long int>( m_data.size() );
+        } else if ( origin != SEEK_SET ) {
+            throw std::invalid_argument( "Unknown seek origin!" );
+        }
+        m_position = static_cast<size_t>( std::max( saturatingAddition( base, offset ), 0LL ) );
+        m_eof = false;
+        return m_position;
+    }
+
+    [[nodiscard]] std::optional<uintmax_t>
+    size() const override
+    {
+        return std::nullopt;
+    }
+
+    [[nodiscard]] uintmax_t
+    tell() const override
+    {
+        return m_position;
+    }
+
+    void
+    clearerr() override
+    {
+        m_eof = false;
+    }
+
+private:
+    std::vector<char> m_data;
+    size_t m_position{ 0 };
+    bool m_eof{ false };
+    bool m_closed{ false };
+};
 
 
 void
@@ -497,6 +603,35 @@ testBitReader()
 
 
 void
+testSeekFromEndWithUnknownSize()
+{
+    const std::vector<char> fileContents( 100, 'x' );
+    const auto sizeBits = static_cast<uintmax_t>( fileContents.size() ) * CHAR_BIT;
+
+    {
+        BitReader<true, uint64_t> bitReader( std::make_unique<UnknownSizeSeekableFileReader>( fileContents ) );
+        REQUIRE_EQUAL( bitReader.seek( 0, SEEK_END ), sizeBits );
+        REQUIRE_EQUAL( bitReader.tell(), sizeBits );
+    }
+
+    {
+        BitReader<true, uint64_t> bitReader( std::make_unique<UnknownSizeSeekableFileReader>( fileContents ) );
+        REQUIRE_EQUAL( bitReader.seek( -8, SEEK_END ), sizeBits - 8 );
+        REQUIRE_EQUAL( bitReader.tell(), sizeBits - 8 );
+        REQUIRE_EQUAL( bitReader.read<8>(), static_cast<uint8_t>( 'x' ) );
+    }
+
+    /* A positive offset past the end must be applied instead of being silently clamped to the end. */
+    {
+        BitReader<true, uint64_t> bitReader( std::make_unique<UnknownSizeSeekableFileReader>( fileContents ) );
+        constexpr long long int EXTRA_BITS = 3 * CHAR_BIT;
+        REQUIRE_EQUAL( bitReader.seek( EXTRA_BITS, SEEK_END ), sizeBits + EXTRA_BITS );
+        REQUIRE_EQUAL( bitReader.tell(), sizeBits + EXTRA_BITS );
+    }
+}
+
+
+void
 testDirectFileReadingBitReaderBug( const std::filesystem::path& path )
 {
     /* This test is intended to work with random-128KiB.gz, but it should work with any file that is
@@ -598,6 +733,8 @@ main( int    argc,
 
     testBitReader<true>();
     testBitReader<false>();
+
+    testSeekFromEndWithUnknownSize();
 
     const std::string binaryFilePath( argv[0] );
     std::string binaryFolder = ".";
