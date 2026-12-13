@@ -136,7 +136,7 @@ cdef class _IndexedBzip2File():
             self.bz2reader = new BZ2Reader(<string>file)
         elif isinstance(file, str) and hasattr(file, 'encode'):
             # Note that BytesIO also is an instance of str but fortunately has no encode method!
-            self.bz2reader = new BZ2Reader(<string>file.encode())
+            self.bz2reader = new BZ2Reader(<string>_fsencodePath(file))
         elif isinstance(file, os.PathLike):
             self.bz2reader = new BZ2Reader(<string>_fsencodePath(file))
         else:
@@ -260,7 +260,7 @@ cdef class _IndexedBzip2FileParallel():
             self.bz2reader = new ParallelBZ2Reader(<string>file, <int>parallelization)
         elif isinstance(file, str) and hasattr(file, 'encode'):
             # Note that BytesIO also is an instance of str but fortunately has no encode method!
-            self.bz2reader = new ParallelBZ2Reader(<string>file.encode(), <int>parallelization)
+            self.bz2reader = new ParallelBZ2Reader(<string>_fsencodePath(file), <int>parallelization)
         elif isinstance(file, os.PathLike):
             self.bz2reader = new ParallelBZ2Reader(<string>_fsencodePath(file), <int>parallelization)
         else:
@@ -523,7 +523,7 @@ cdef class _RapidgzipFile():
         elif isinstance(file, str) and hasattr(file, 'encode'):
             # Note that BytesIO also is an instance of str but fortunately has no encode method!
             self.gzipReader = new ParallelGzipReader[RapidgzipChunkData](
-                <string>file.encode(), <size_t>parallelization, <uint64_t>chunk_size, <IOReadMethod>io_read_method
+                <string>_fsencodePath(file), <size_t>parallelization, <uint64_t>chunk_size, <IOReadMethod>io_read_method
             )
         elif isinstance(file, os.PathLike):
             self.gzipReader = new ParallelGzipReader[RapidgzipChunkData](

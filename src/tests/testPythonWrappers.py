@@ -634,6 +634,33 @@ def testPathLikeOnlyObjects():
                     assert reader.read() == contents
 
 
+def testNonUtf8StringPath():
+    # Windows uses UTF-16 paths and cannot represent arbitrary byte names. Even building a bytes path with
+    # ntpath.join() decodes its components, so skip before constructing it.
+    if sys.platform == 'win32':
+        return
+
+    # File systems may reject arbitrary byte names. Skip the test rather than failing on such a platform.
+    contents = b'non-UTF-8 path test\n' * 1000
+    with tempfile.TemporaryDirectory() as temporaryDirectory:
+        for extension, compressed, openReader in [
+            ('.gz', gzip.compress(contents), lambda path: RapidgzipFile(path, parallelization=1)),
+            ('.bz2', bz2.compress(contents), lambda path: IndexedBzip2File(path, parallelization=1)),
+        ]:
+            encodedPath = os.path.join(os.fsencode(temporaryDirectory), b'non-utf8-\xff' + extension.encode())
+            try:
+                with open(encodedPath, 'wb') as file:
+                    file.write(compressed)
+            except (OSError, UnicodeError):
+                # Windows cannot represent arbitrary byte paths and raises UnicodeDecodeError instead of OSError.
+                return
+
+            path = os.fsdecode(encodedPath)
+            assert os.fsencode(path) == encodedPath
+            with openReader(path) as reader:
+                assert reader.read() == contents
+
+
 class OversizedReadFile:
     """File-like object violating the read(size) contract by returning more data than requested."""
 
@@ -951,6 +978,7 @@ if __name__ == '__main__':
     testJoinThreadsDoesNotDeadlock()
     testIndexedBzip2BytesPath()
     testPathLikeOnlyObjects()
+    testNonUtf8StringPath()
     testUnclosedFileAtInterpreterShutdown()
     testReadReturnsMoreThanRequested()
     testIndexImportExport()

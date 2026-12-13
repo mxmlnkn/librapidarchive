@@ -181,3 +181,5 @@ latex.out/
 
 *.cast
 *.asciinema.jsonl
+
+python/**/*.asm
