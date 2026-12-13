@@ -221,7 +221,8 @@ fileSeek( std::FILE*    file,
     /* On Windows, std::fseek STILL (2025!) cannot handle files > 4 GiB because 'long int' is 32-bit! */
     const auto returnCode = _fseeki64( file, offset, origin );
 #else
-    if ( offset > static_cast<long long int>( std::numeric_limits<long int>::max() ) ) {
+    if ( ( offset > static_cast<long long int>( std::numeric_limits<long int>::max() ) )
+         || ( offset < static_cast<long long int>( std::numeric_limits<long int>::lowest() ) ) ) {
         throw std::out_of_range( "std::fseek only takes long int, try compiling for 64 bit." );
     }
 
