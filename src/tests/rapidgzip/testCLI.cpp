@@ -701,6 +701,17 @@ testOutputPathDeduction( const std::filesystem::path& dataFolder )
         REQUIRE( readFile<std::vector<char> >( outputPath ) == expected );
         std::filesystem::remove( outputPath );
     }
+
+    /* An input named exactly like its suffix must not deduce an empty output path. */
+    const auto suffixOnlyInputPath = tmpFolder.path() / ".gz";
+    std::filesystem::copy_file( dataFolder / "base64-256KiB.gz", suffixOnlyInputPath,
+                                std::filesystem::copy_options::overwrite_existing );
+    callCLI( "./rapidgzip", rapidgzipCLI, { "-d", "-f", suffixOnlyInputPath.string() } );
+    const auto fallbackOutputPath = tmpFolder.path() / ".gz.out";
+    REQUIRE( std::filesystem::is_regular_file( fallbackOutputPath ) );
+    if ( std::filesystem::is_regular_file( fallbackOutputPath ) ) {
+        REQUIRE( readFile<std::vector<char> >( fallbackOutputPath ) == expected );
+    }
 }
 
 

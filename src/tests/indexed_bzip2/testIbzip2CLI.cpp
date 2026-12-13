@@ -357,6 +357,25 @@ testDirectoryInput( const std::filesystem::path& dataFolder )
 
 
 void
+testSuffixOnlyInputName( const std::filesystem::path& dataFolder )
+{
+    const auto expected = readFile<std::vector<char> >( dataFolder / "base64-256KiB" );
+    const auto tmpFolder = createTemporaryDirectory( "indexed_bzip2.testIbzip2CLI" );
+    const auto inputPath = ( tmpFolder.path() / ".bz2" ).string();
+
+    std::filesystem::copy_file( dataFolder / "base64-256KiB.bz2", inputPath,
+                                std::filesystem::copy_options::overwrite_existing );
+    callCLI( "./ibzip2", ibzip2CLI, { "-d", "-f", inputPath } );
+
+    const auto outputPath = ( tmpFolder.path() / ".bz2.out" ).string();
+    REQUIRE( std::filesystem::is_regular_file( outputPath ) );
+    if ( std::filesystem::is_regular_file( outputPath ) ) {
+        REQUIRE( readFile<std::vector<char> >( outputPath ) == expected );
+    }
+}
+
+
+void
 testTestOption( const std::filesystem::path& dataFolder )
 {
     const auto compressedPath = ( dataFolder / "base64-256KiB.bz2" ).string();
@@ -477,6 +496,7 @@ main( int    argc,
     testCompressionOutputPath();
 #endif
     testTestOption( dataFolder );
+    testSuffixOnlyInputName( dataFolder );
     testDirectoryInput( dataFolder );
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";

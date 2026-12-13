@@ -80,8 +80,14 @@ deduceOutputPath( const std::string&                   inputFilePath,
 {
     for ( const auto suffix : suffixes ) {
         if ( endsWith( inputFilePath, suffix, /* case sensitive */ false ) ) {
-            return std::string( inputFilePath.begin(),
-                                inputFilePath.end() - static_cast<std::string::difference_type>( suffix.size() ) );
+            const auto deducedPath =
+                std::string( inputFilePath.begin(),
+                             inputFilePath.end() - static_cast<std::string::difference_type>( suffix.size() ) );
+            /* An input named exactly like the suffix would otherwise deduce an empty path or the containing
+             * directory and silently discard the output. Fall back to the naming used for an unknown suffix. */
+            if ( !deducedPath.empty() && !std::filesystem::path( deducedPath ).filename().empty() ) {
+                return deducedPath;
+            }
         }
     }
 
