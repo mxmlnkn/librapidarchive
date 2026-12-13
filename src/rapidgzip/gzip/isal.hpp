@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <limits>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
@@ -601,6 +602,11 @@ compressWithIsal( const VectorView<uint8_t> toCompress,
                   const uint16_t            gzipFlag = IGZIP_GZIP,
                   const int                 compressionLevel = 1 )
 {
+    if ( ( toCompress.size() > static_cast<size_t>( std::numeric_limits<uint32_t>::max() ) - 1000 )
+         || ( dictionary.size() > std::numeric_limits<uint32_t>::max() ) ) {
+        throw std::length_error( "ISA-L input or dictionary does not fit into its uint32_t size fields!" );
+    }
+
     /* > Parameter avail_out must be large enough to fit the entire compressed output.
      * > Max expansion is limited to the input size plus the header size of a stored/raw block.
      * The computation in igzip/igzip_rand_test.c is not much more sophisticated, it basically is
@@ -676,15 +682,20 @@ inflateWithIsal( const Container& toDecompress,
                  const size_t     decompressedSize,
                  const FileType   fileType = FileType::GZIP )
 {
+    if ( ( toDecompress.size() > std::numeric_limits<uint32_t>::max() )
+         || ( decompressedSize > std::numeric_limits<uint32_t>::max() ) ) {
+        throw std::length_error( "ISA-L input or output does not fit into its uint32_t size fields!" );
+    }
+
     Container decompressed( decompressedSize );
 
     inflate_state stream{};
     isal_inflate_init( &stream );
 
     stream.next_in = const_cast<uint8_t*>( reinterpret_cast<const uint8_t*>( toDecompress.data() ) );
-    stream.avail_in = toDecompress.size();
+    stream.avail_in = static_cast<uint32_t>( toDecompress.size() );
     stream.next_out = const_cast<uint8_t*>( reinterpret_cast<const uint8_t*>( decompressed.data() ) );
-    stream.avail_out = decompressed.size();
+    stream.avail_out = static_cast<uint32_t>( decompressed.size() );
 
     switch ( fileType )
     {

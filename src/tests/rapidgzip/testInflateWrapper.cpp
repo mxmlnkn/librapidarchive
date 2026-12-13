@@ -1,5 +1,6 @@
 #include <iostream>
 #include <filesystem>
+#include <limits>
 #include <stdexcept>
 #include <memory>
 #include <random>
@@ -619,6 +620,41 @@ testReadingPastEnd( const ContainerFormat containerFormat )
 }
 
 
+/**
+ * The compression helpers silently cast their sizes to 32-bit fields, which truncates inputs of 4 GiB or more.
+ * They must reject such sizes instead of returning a valid stream for the wrong data.
+ */
+void
+testCompressionRejectsOversizedInput()
+{
+    if ( std::numeric_limits<size_t>::max() <= std::numeric_limits<uint32_t>::max() ) {
+        return;
+    }
+
+    std::array<uint8_t, 1> dummy{};
+    const VectorView<uint8_t> oversized(
+        dummy.data(), static_cast<size_t>( std::numeric_limits<uint32_t>::max() ) + 1U );
+
+    bool threwLengthError{ false };
+    try {
+        (void)compressWithZlib( oversized );
+    } catch ( const std::length_error& ) {
+        threwLengthError = true;
+    }
+    REQUIRE( threwLengthError );
+
+#ifdef LIBRAPIDARCHIVE_WITH_ISAL
+    threwLengthError = false;
+    try {
+        (void)compressWithIsal( oversized );
+    } catch ( const std::length_error& ) {
+        threwLengthError = true;
+    }
+    REQUIRE( threwLengthError );
+#endif
+}
+
+
 template<typename InflateWrapper>
 void
 testSmallReads( const std::filesystem::path& compressedFilePath,
@@ -1090,6 +1126,7 @@ main( int    argc,
     testSmallBuffers<ZlibInflateWrapper>();
 
     testGzipHeaderSkip();
+    testCompressionRejectsOversizedInput();
 
 #ifdef LIBRAPIDARCHIVE_WITH_ISAL
     std::cerr << "\n== Testing IsalInflateWrapper ==\n";

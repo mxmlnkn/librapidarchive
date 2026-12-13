@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <limits>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
@@ -61,6 +62,11 @@ compressWithZlib( const VectorView<uint8_t> toCompress,
                   const ContainerFormat     containerFormat = ContainerFormat::GZIP,
                   const int                 compressionLevel = Z_DEFAULT_COMPRESSION )
 {
+    if ( ( toCompress.size() > std::numeric_limits<uInt>::max() )
+         || ( dictionary.size() > std::numeric_limits<uInt>::max() ) ) {
+        throw std::length_error( "zlib input does not fit into its uInt size fields!" );
+    }
+
     z_stream stream{};
     stream.zalloc = Z_NULL;
     stream.zfree = Z_NULL;
@@ -104,6 +110,10 @@ compressWithZlib( const VectorView<uint8_t> toCompress,
     }
 
     const auto bound = ::deflateBound( &stream, static_cast<uLong>( toCompress.size() ) );
+    if ( bound > std::numeric_limits<uInt>::max() ) {
+        ::deflateEnd( &stream );
+        throw std::length_error( "zlib output does not fit into its uInt size fields!" );
+    }
     ResultContainer output;
     output.resize( bound );
     stream.next_out = reinterpret_cast<Bytef*>( output.data() );
