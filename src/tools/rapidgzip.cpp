@@ -756,10 +756,14 @@ rapidgzipCLI( int                  argc,
     const auto isRelative = ( maxDecompressedChunkSize.size() > 1 )
                             && ( ( maxDecompressedChunkSize.back() == 'x' )
                                  || ( maxDecompressedChunkSize.back() == 'X' ) );
-    const auto multiplier = parseByteSize( maxDecompressedChunkSize.substr( 0, maxDecompressedChunkSize.size() - 1 ) );
-    args.maxDecompressedChunkSize = isRelative
-                                    ? saturatingMultiply( multiplier, args.chunkSize )
-                                    : parseByteSize( maxDecompressedChunkSize );
+    /* Only strip the trailing 'x' when it is actually present. Otherwise single-character absolute
+     * sizes such as '8' would be parsed as an empty number. */
+    args.maxDecompressedChunkSize =
+        isRelative
+        ? saturatingMultiply(
+            parseByteSize( maxDecompressedChunkSize.substr( 0, maxDecompressedChunkSize.size() - 1 ) ),
+            args.chunkSize )
+        : parseByteSize( maxDecompressedChunkSize );
 
     const auto backendName = parsedArgs["inflate-backend"].as<std::string>();
     if ( backendName == "automatic" ) {

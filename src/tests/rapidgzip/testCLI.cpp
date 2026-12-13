@@ -786,6 +786,22 @@ testDistinctOutputPaths( const std::filesystem::path& dataFolder )
 
 
 void
+testSingleCharacterMaxChunkSize( const std::filesystem::path& dataFolder )
+{
+    const auto compressedPath = ( dataFolder / "base64-256KiB.gz" ).string();
+    const auto expected = readFile<std::vector<char> >( dataFolder / "base64-256KiB" );
+    const auto tmpFolder = createTemporaryDirectory( "rapidgzip.testCLI.max-chunk-size" );
+
+    for ( const auto* const value : { "8", "8B" } ) {
+        const auto outputPath = ( tmpFolder.path() / ( std::string( "output-" ) + value ) ).string();
+        callCLI( "./rapidgzip", rapidgzipCLI,
+                 { "-d", "-f", "-o", outputPath, "--max-decompressed-chunk-size", value, compressedPath } );
+        REQUIRE( readFile<std::vector<char> >( outputPath ) == expected );
+    }
+}
+
+
+void
 testInputOutputAliasing( const std::filesystem::path& dataFolder )
 {
     const auto tmpFolder = createTemporaryDirectory( "rapidgzip.testCLI.input-alias" );
@@ -927,6 +943,7 @@ main( int    argc,
     testOutputPathDeduction( rootFolder );
     testWriteOnlyOutputIsNotOverwritten( rootFolder );
     testDistinctOutputPaths( rootFolder );
+    testSingleCharacterMaxChunkSize( rootFolder );
     testInputOutputAliasing( rootFolder );
     testVmspliceOptions( rootFolder );
     testCompression( rootFolder );
