@@ -1019,6 +1019,10 @@ public:
     void
     setBlockOffsets( const GzipIndex& index )
     {
+        if ( closed() ) {
+            throw std::invalid_argument( "You may not call setBlockOffsets on closed ParallelGzipReader!" );
+        }
+
         if ( index.checkpoints.empty() || !index.windows ) {
             return;
         }
@@ -1153,6 +1157,10 @@ public:
     void
     importIndex( UniqueFileReader indexFile )
     {
+        if ( closed() ) {
+            throw std::invalid_argument( "You may not call importIndex on closed ParallelGzipReader!" );
+        }
+
         const auto t0 = now();
         setBlockOffsets( readGzipIndex( std::move( indexFile ), m_sharedFileReader->clone(),
                                         m_fetcherParallelization ) );
@@ -1431,6 +1439,10 @@ private:
     BlockFinder&
     blockFinder()  // NOLINT(misc-no-recursion)
     {
+        if ( closed() ) {
+            throw std::invalid_argument( "You may not use a closed ParallelGzipReader!" );
+        }
+
         /* This guard makes the warned-about recursion via setBlockFinderOffsets safe. */
         if ( m_blockFinder ) {
             return *m_blockFinder;

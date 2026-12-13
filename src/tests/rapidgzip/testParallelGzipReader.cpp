@@ -2069,6 +2069,24 @@ testEmptyGzipIndexReimport( const std::filesystem::path& rootFolder )
 }
 
 
+void
+testOperationsAfterCloseThrow( const std::filesystem::path& rootFolder )
+{
+    const auto compressed = readFile<std::vector<uint8_t> >( rootFolder / "base64-256KiB.gz" );
+    const auto index = readGzipIndex(
+        std::make_unique<StandardFileReader>( ( rootFolder / "base64-256KiB.gz.index" ).string() ),
+        std::make_unique<StandardFileReader>( ( rootFolder / "base64-256KiB.gz" ).string() ) );
+
+    ParallelGzipReader reader( std::make_unique<BufferViewFileReader>( compressed ), /* parallelization */ 1 );
+    reader.close();
+
+    REQUIRE_THROWS( reader.fileTypeAsString() );
+    REQUIRE_THROWS( reader.importIndex( std::make_unique<BufferViewFileReader>( compressed ) ) );
+    REQUIRE_THROWS( reader.setBlockOffsets( index ) );
+    REQUIRE_THROWS( reader.setBlockOffsets( GzipIndex{} ) );
+}
+
+
 int
 main( int    argc,
       char** argv )
@@ -2162,6 +2180,7 @@ main( int    argc,
     testImportedFirstCheckpointDecodedSizeIsValidated( rootFolder );
     testEmptyGzipIndexReimport( rootFolder );
     testImportedIndexRequiresFirstCheckpoint( rootFolder );
+    testOperationsAfterCloseThrow( rootFolder );
 
     for ( const auto* const indexSuffix : { ".index", ".gztool.index", ".gztool.with-lines.index" } ) {
         testParallelDecoder( rootFolder / "base64-256KiB.gz",
