@@ -142,6 +142,11 @@ public:
         m_notifyReaderThread.notify_one();
         /* A thread already waiting in bufferUpTo() waits on m_bufferChanged, not on m_notifyReaderThread. */
         m_bufferChanged.notify_all();
+    #ifdef WITH_PYTHON_SUPPORT
+        /* close() runs on the Python thread that holds the GIL. The reader thread calls back into a
+         * Python file object, so it may be blocked waiting for that GIL while we join it here. */
+        const ScopedGILUnlock gilUnlock;
+    #endif
         m_readerThread.reset();
 
         if ( m_file ) {
