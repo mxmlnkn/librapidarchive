@@ -6,7 +6,7 @@ Cython wrapper for the BZ2Reader and ParallelBZ2Reader C++ classes.
 """
 
 from libc.stdlib cimport malloc, free
-from libc.stdint cimport uint64_t
+from libc.stdint cimport uint64_t, uintmax_t
 from libc.stdio cimport SEEK_SET
 from libcpp.string cimport string
 from libcpp.map cimport map
@@ -22,7 +22,6 @@ import os
 import sys
 from typing import Any, Dict, IO, Optional, Union
 
-ctypedef (unsigned long long int) size_t
 ctypedef (long long int) lli
 
 # File arguments accept file names, file descriptors, and binary file objects.
@@ -46,9 +45,9 @@ cdef extern from "indexed_bzip2/BZ2Reader.hpp":
         bool seekable() except +
         void close() except +
         bool closed() except +
-        size_t seek(lli, int) except +
-        size_t tell() except +
-        optional[size_t] size() except +
+        uintmax_t seek(lli, int) except +
+        uintmax_t tell() except +
+        optional[uintmax_t] size() except +
 
         size_t tellCompressed() except +
         size_t read(int, char*, size_t) except +
@@ -69,9 +68,9 @@ cdef extern from "indexed_bzip2/ParallelBZ2Reader.hpp":
         bool seekable() except +
         void close() except +
         bool closed() except +
-        size_t seek(lli, int) except +
-        size_t tell() except +
-        optional[size_t] size() except +
+        uintmax_t seek(lli, int) except +
+        uintmax_t tell() except +
+        optional[uintmax_t] size() except +
 
         size_t tellCompressed() except +
         size_t read(int, char*, size_t) except +

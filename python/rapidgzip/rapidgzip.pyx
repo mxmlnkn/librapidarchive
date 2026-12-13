@@ -6,7 +6,7 @@ Cython wrapper for the ParallelGzipReader C++ class.
 """
 
 from libc.stdlib cimport malloc, free
-from libc.stdint cimport uint8_t, uint32_t, uint64_t
+from libc.stdint cimport uint8_t, uint32_t, uint64_t, uintmax_t
 from libc.stdio cimport SEEK_SET
 from libcpp.string cimport string
 from libcpp.map cimport map
@@ -25,7 +25,6 @@ import os
 import sys
 from typing import Any, Dict, IO, Optional, Union
 
-ctypedef (unsigned long long int) size_t
 ctypedef (long long int) lli
 
 # File arguments accept file names, file descriptors, and binary file objects.
@@ -73,9 +72,9 @@ cdef extern from "indexed_bzip2/BZ2Reader.hpp":
         bool seekable() except +
         void close() except +
         bool closed() except +
-        size_t seek(lli, int) except +
-        size_t tell() except +
-        optional[size_t] size() except +
+        uintmax_t seek(lli, int) except +
+        uintmax_t tell() except +
+        optional[uintmax_t] size() except +
 
         size_t tellCompressed() except +
         size_t read(int, char*, size_t) except +
@@ -96,9 +95,9 @@ cdef extern from "indexed_bzip2/ParallelBZ2Reader.hpp":
         bool seekable() except +
         void close() except +
         bool closed() except +
-        size_t seek(lli, int) except +
-        size_t tell() except +
-        optional[size_t] size() except +
+        uintmax_t seek(lli, int) except +
+        uintmax_t tell() except +
+        optional[uintmax_t] size() except +
 
         size_t tellCompressed() except +
         size_t read(int, char*, size_t) except +
@@ -441,9 +440,9 @@ cdef extern from "rapidgzip/ParallelGzipReader.hpp" namespace "rapidgzip":
         bool seekable() except +
         void close() except +
         bool closed() except +
-        size_t seek(lli, int) except +
-        size_t tell() except +
-        optional[size_t] size() except +
+        uintmax_t seek(lli, int) except +
+        uintmax_t tell() except +
+        optional[uintmax_t] size() except +
 
         size_t tellCompressed() except +
         size_t read(int, char*, size_t) except +
@@ -636,19 +635,19 @@ cdef class _RapidgzipFile():
         if not self.gzipReader:
             return None
 
-        cdef optional[size_t] totalSize = self.gzipReader.size()
+        cdef optional[uintmax_t] totalSize = self.gzipReader.size()
         if not totalSize:
             return None
 
-        cdef size_t current = self.gzipReader.tell()
-        cdef size_t remaining = totalSize.value() - current if current < totalSize.value() else 0
+        cdef uintmax_t current = self.gzipReader.tell()
+        cdef uintmax_t remaining = totalSize.value() - current if current < totalSize.value() else 0
         if remaining == 0:
             return b''
 
         result = PyBytes_FromStringAndSize(NULL, remaining)
         cdef char* data = PyBytes_AS_STRING(result)
-        cdef size_t offset = 0
-        cdef size_t nBytesRead = 0
+        cdef uintmax_t offset = 0
+        cdef uintmax_t nBytesRead = 0
         while offset < remaining:
             nBytesRead = self.gzipReader.read(-1, data + offset, remaining - offset)
             if nBytesRead == 0:
