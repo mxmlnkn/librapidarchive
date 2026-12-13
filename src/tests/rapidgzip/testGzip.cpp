@@ -439,6 +439,39 @@ testSeekingWithBgzfIndex( const std::vector<uint8_t>& compressed,
 
 
 void
+testSeekingToEndWithIndex( const std::filesystem::path& encodedFilePath,
+                           const std::filesystem::path& gzipIndexPath )
+{
+    GzipReader reader{ std::make_unique<StandardFileReader>( encodedFilePath ) };
+    reader.importIndex( std::make_unique<StandardFileReader>( gzipIndexPath ) );
+    REQUIRE( reader.seekable() );
+
+    const auto fileSize = reader.size();
+    REQUIRE( fileSize.has_value() );
+    const auto compressedEnd = static_cast<size_t>( std::filesystem::file_size( encodedFilePath ) * 8U );
+
+    try {
+        REQUIRE_EQUAL( reader.seek( 0, SEEK_END ), *fileSize );
+        REQUIRE_EQUAL( reader.tell(), *fileSize );
+        REQUIRE( reader.eof() );
+        REQUIRE_EQUAL( reader.tellCompressed(), compressedEnd );
+
+        REQUIRE_EQUAL( reader.seek( 0 ), uintmax_t( 0 ) );
+        REQUIRE_EQUAL( reader.seek( static_cast<long long int>( *fileSize ) ), *fileSize );
+        REQUIRE_EQUAL( reader.tell(), *fileSize );
+        REQUIRE( reader.eof() );
+        REQUIRE_EQUAL( reader.tellCompressed(), compressedEnd );
+
+        std::array<char, 1> buffer{};
+        REQUIRE_EQUAL( reader.read( buffer.data(), buffer.size() ), size_t( 0 ) );
+    } catch ( const std::exception& exception ) {
+        std::cerr << "Seeking to the indexed file end threw: " << exception.what() << "\n";
+        REQUIRE( false );
+    }
+}
+
+
+void
 testSeekingToStartVerifiesChecksum( const std::filesystem::path& encodedFilePath,
                                     const std::filesystem::path& gzipIndexPath )
 {
@@ -927,6 +960,8 @@ main( int    argc,
         testSeekingWithBgzfIndex( compressed, indexData, expected );
     }
 
+    testSeekingToEndWithIndex( testsFolder / "base64-256KiB.gz",
+                               testsFolder / "base64-256KiB.gz.index" );
     for ( auto const& entry : std::filesystem::directory_iterator( testsFolder ) ) {
         if ( !entry.is_regular_file() || !entry.path().has_extension() ) {
             continue;

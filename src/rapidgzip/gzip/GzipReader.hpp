@@ -201,6 +201,18 @@ public:
         /* A stream that is not read from its start cannot have its checksum verified against the footer. */
         m_checksumStateValid = positiveOffset == 0;
 
+        /* The end sentinel has no decoded size, so findDataOffset does not report it as containing its own
+         * offset. Seeking to or past the known size must still position at the end instead of throwing. */
+        if ( m_blockMap->finalized() && ( positiveOffset >= m_blockMap->back().second ) ) {
+            m_currentPosition = m_blockMap->back().second;
+            m_atEndOfFile = true;
+            m_currentPoint = StoppingPoint::END_OF_STREAM;
+            /* Keep the compressed position consistent with the logical end. Do not reset the deflate block:
+             * a later backward seek resets it before reading the next block header. */
+            m_bitReader.seekTo( m_blockMap->back().first );
+            return m_currentPosition;
+        }
+
         const auto blockInfo = m_blockMap->findDataOffset( positiveOffset );
         if ( !blockInfo.contains( positiveOffset ) ) {
             throw std::logic_error( "BlockMap returned unwanted block!" );
@@ -386,7 +398,8 @@ public:
                 /* Containers additionally require the footer. A never-started empty input is kept lenient
                  * because existing callers use zero-sized files as empty streams. */
                 if ( !loopWasInterrupted && m_currentDeflateBlock.has_value()
-                     && ( !m_currentPoint.has_value() || ( *m_currentPoint != StoppingPoint::END_OF_STREAM ) ) ) {
+                     && ( !m_currentPoint.has_value()
+                          || ( *m_currentPoint != StoppingPoint::END_OF_STREAM ) ) ) {
                     throw EndOfFileReached();
                 }
                 break;
