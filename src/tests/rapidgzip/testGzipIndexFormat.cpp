@@ -1,3 +1,6 @@
+#include <array>
+#include <cstring>
+#include <fstream>
 #include <iostream>
 #include <cstdint>
 #include <limits>
@@ -6,6 +9,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include <core/common.hpp>
 #include <core/FileUtils.hpp>
@@ -133,6 +137,76 @@ testIndexReadWrite( const std::filesystem::path& compressedPath,
         std::cerr << "Caught exception: " << exception.what() << "\n";
         REQUIRE( false );
     }
+}
+
+
+void
+requireBgzfCheckpoints( const GzipIndex& index )
+{
+    /* The fixture has four records for the starts of blocks 1 to 4. The synthesized checkpoint is the first
+     * deflate block at byte 18, directly after the 18-byte BGZF header. bgzip stores the gzip-member start
+     * of the following blocks, so the parser adds the same header size to every stored record. */
+    const std::array<std::pair<uint64_t, uint64_t>, 5> expected{ {
+        { 18ULL * 8ULL, 0ULL },
+        { ( 50482ULL + 18ULL ) * 8ULL, 65280ULL },
+        { ( 100963ULL + 18ULL ) * 8ULL, 130560ULL },
+        { ( 151448ULL + 18ULL ) * 8ULL, 195840ULL },
+        { ( 201928ULL + 18ULL ) * 8ULL, 261120ULL },
+    } };
+
+    REQUIRE_EQUAL( index.checkpoints.size(), expected.size() );
+    for ( size_t i = 0; i < expected.size(); ++i ) {
+        REQUIRE_EQUAL( index.checkpoints[i].compressedOffsetInBits, expected[i].first );
+        REQUIRE_EQUAL( index.checkpoints[i].uncompressedOffsetInBytes, expected[i].second );
+    }
+    REQUIRE_EQUAL( index.uncompressedSizeInBytes, uint64_t( 262144 ) );
+}
+
+
+void
+testBgzfIndexReadsAllRecords( const std::filesystem::path& rootFolder )
+{
+    /* The parser used to consume only the first three of the four records, leaving the last one unvalidated. */
+    const auto index = readGzipIndex(
+        std::make_unique<StandardFileReader>( ( rootFolder / "base64-256KiB.bgz.gzi" ).string() ),
+        std::make_unique<StandardFileReader>( ( rootFolder / "base64-256KiB.bgz" ).string() ) );
+
+    requireBgzfCheckpoints( index );
+}
+
+
+void
+testBgzfIndexWithStoredFirstBlock( const std::filesystem::path& rootFolder )
+{
+    /* Some writers store the stream start (0, 0), which duplicates the synthesized block-0 checkpoint. It
+     * must be consumed but not appended, so that the remaining records still map to blocks 1 to 4. */
+    const auto originalIndex = readFile<std::vector<char>>( ( rootFolder / "base64-256KiB.bgz.gzi" ).string() );
+    REQUIRE( originalIndex.size() >= sizeof( uint64_t ) );
+
+    uint64_t numberOfEntries{ 0 };
+    std::memcpy( &numberOfEntries, originalIndex.data(), sizeof( numberOfEntries ) );
+    REQUIRE_EQUAL( numberOfEntries, uint64_t( 4 ) );
+
+    std::vector<char> indexWithStart( originalIndex.size() + sizeof( uint64_t ) * 2U );
+    const auto newNumberOfEntries = numberOfEntries + 1U;
+    std::memcpy( indexWithStart.data(), &newNumberOfEntries, sizeof( newNumberOfEntries ) );
+    std::memset( indexWithStart.data() + sizeof( uint64_t ), 0, 2U * sizeof( uint64_t ) );
+    std::memcpy( indexWithStart.data() + 3U * sizeof( uint64_t ),
+                 originalIndex.data() + sizeof( uint64_t ),
+                 originalIndex.size() - sizeof( uint64_t ) );
+
+    const auto temporaryDirectory = createTemporaryDirectory( "rapidgzip.testBgzfIndexWithStoredFirstBlock" );
+    const auto indexPath = std::filesystem::path( temporaryDirectory ) / "with-start.gzi";
+    {
+        std::ofstream indexFile( indexPath, std::ios_base::out | std::ios_base::binary );
+        indexFile.write( indexWithStart.data(), static_cast<std::streamsize>( indexWithStart.size() ) );
+    }
+
+    const auto index = readGzipIndex(
+        std::make_unique<StandardFileReader>( indexPath.string() ),
+        std::make_unique<StandardFileReader>( ( rootFolder / "base64-256KiB.bgz" ).string() ) );
+
+    requireBgzfCheckpoints( index );
 }
 
 
@@ -427,8 +501,10 @@ main( int    argc,
     testIndexRead( rootFolder / "base64-256KiB.bgz",
                    rootFolder / "base64-256KiB",
                    rootFolder / "base64-256KiB.bgz.gzi",
-                   0, 4U );
+                   0, 5U );
 
+    testBgzfIndexReadsAllRecords( rootFolder );
+    testBgzfIndexWithStoredFirstBlock( rootFolder );
     testGztoolCheckpointAtDecodedEnd();
     testGztoolRoundTripOfConcatenatedStreams( rootFolder );
     testMalformedIndexSizes( rootFolder );

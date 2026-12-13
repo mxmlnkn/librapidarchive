@@ -375,10 +375,18 @@ readGzipIndex( UniqueFileReader         indexFile,
         throw std::invalid_argument( std::move( message ).str() );
     }
 
-    for ( uint64_t i = 1; i < numberOfEntries; ++i ) {
-        auto& checkpoint = index.checkpoints.emplace_back();
+    /* bgzip stores one record for the start of every block after the first one, which is synthesized above.
+     * Some writers also store the stream start (0, 0); that record duplicates the synthesized checkpoint. */
+    for ( uint64_t i = 0; i < numberOfEntries; ++i ) {
         const auto compressedOffsetInBytes = readValue<uint64_t>( indexFile.get() );
-        checkpoint.uncompressedOffsetInBytes = readValue<uint64_t>( indexFile.get() );
+        const auto uncompressedOffsetInBytes = readValue<uint64_t>( indexFile.get() );
+
+        if ( ( i == 0 ) && ( compressedOffsetInBytes == 0 ) && ( uncompressedOffsetInBytes == 0 ) ) {
+            continue;
+        }
+
+        auto& checkpoint = index.checkpoints.emplace_back();
+        checkpoint.uncompressedOffsetInBytes = uncompressedOffsetInBytes;
         /* Jump over the gzip header and convert to bits, checking both operations for overflow. */
         if ( ( compressedOffsetInBytes > index.compressedSizeInBytes )
              || ( compressedOffsetInBytes > ( std::numeric_limits<uint64_t>::max() - 18U ) / 8U ) ) {
@@ -437,10 +445,10 @@ static constexpr std::string_view MAGIC_BYTES{ "GZIDX" };
 
 
 [[nodiscard]] inline GzipIndex
-readGzipIndex( UniqueFileReader            indexFile,
+readGzipIndex( UniqueFileReader               indexFile,
                const std::optional<uintmax_t> archiveSize = std::nullopt,
-               const std::vector<char>&    alreadyReadBytes = {},
-               size_t                      parallelization = 1 )
+               const std::vector<char>&       alreadyReadBytes = {},
+               size_t                         parallelization = 1 )
 {
     if ( !indexFile ) {
         throw std::invalid_argument( "Index file reader must be valid!" );
@@ -818,9 +826,9 @@ static constexpr std::string_view MAGIC_BYTES{ "\0\0\0\0\0\0\0\0gzipind", 8U + 7
 
 
 [[nodiscard]] inline GzipIndex
-readGzipIndex( UniqueFileReader            indexFile,
+readGzipIndex( UniqueFileReader               indexFile,
                const std::optional<uintmax_t> archiveSize = {},
-               const std::vector<char>&    alreadyReadBytes = {} )
+               const std::vector<char>&       alreadyReadBytes = {} )
 {
     if ( !indexFile ) {
         throw std::invalid_argument( "Index file reader must be valid!" );
