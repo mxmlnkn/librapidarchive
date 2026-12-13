@@ -207,6 +207,16 @@ testFixedHuffmanCoding()
 void
 testTruncatedStoredBlock()
 {
+    const auto collectData =
+        [] ( const auto& view )
+        {
+            std::vector<uint8_t> result;
+            for ( const auto& buffer : view.data ) {
+                result.insert( result.end(), buffer.begin(), buffer.end() );
+            }
+            return result;
+        };
+
     /* Raw DEFLATE: BFINAL=1, BTYPE=stored, LEN=64, NLEN=~64, but no payload. */
     const std::vector<uint8_t> truncatedData{ 0x01, 0x40, 0x00, 0xBF, 0xFF };
     for ( const auto readSize : { 1, 63, /* internal buffer size for cache line performance */ 64, 65 } ) {
@@ -247,6 +257,34 @@ testTruncatedStoredBlock()
     REQUIRE_EQUAL( remainderView.size(), 90U );
     for ( const auto& view : remainderView.data ) {
         REQUIRE( std::all_of( view.begin(), view.end(), [] ( const auto c ) { return c == 'x'; } ) );
+    }
+
+    /* LEN=40000 takes the large stored-block path that copies to the start of the window. Only three payload
+     * bytes are present, so the view must expose those written bytes instead of the stale window tail. */
+    {
+        const std::vector<uint8_t> truncatedLarge{ 0x01, 0x40, 0x9C, 0xBF, 0x63, 'x', 'y', 'z' };
+        gzip::BitReader largeBitReader( std::make_unique<BufferViewFileReader>( truncatedLarge ) );
+        deflate::Block<false> largeBlock;
+        REQUIRE( largeBlock.readHeader( largeBitReader ) == Error::NONE );
+        const auto [largeView, largeError] = largeBlock.read( largeBitReader );
+        REQUIRE( largeError == Error::EOF_UNCOMPRESSED );
+        const std::vector<uint8_t> expected{ 'x', 'y', 'z' };
+        REQUIRE( collectData( largeView ) == expected );
+    }
+
+    /* A marker-free block after an initial 32 KiB window takes the wrap-aware path. LEN=1000 with three
+     * payload bytes must expose those bytes at the old window position, not LEN bytes later. */
+    {
+        const std::vector<uint8_t> initialWindow( deflate::MAX_WINDOW_SIZE, 0 );
+        const std::vector<uint8_t> truncatedAfterWindow{ 0x01, 0xE8, 0x03, 0x17, 0xFC, 'x', 'y', 'z' };
+        gzip::BitReader windowBitReader( std::make_unique<BufferViewFileReader>( truncatedAfterWindow ) );
+        deflate::Block<false> windowBlock;
+        windowBlock.setInitialWindow( { initialWindow.data(), initialWindow.size() } );
+        REQUIRE( windowBlock.readHeader( windowBitReader ) == Error::NONE );
+        const auto [windowView, windowError] = windowBlock.read( windowBitReader );
+        REQUIRE( windowError == Error::EOF_UNCOMPRESSED );
+        const std::vector<uint8_t> expected{ 'x', 'y', 'z' };
+        REQUIRE( collectData( windowView ) == expected );
     }
 }
 

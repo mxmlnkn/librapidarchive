@@ -1420,8 +1420,9 @@ try
             /* Special case for uncompressed blocks larger or equal than the window size.
              * Because, in this case, we can simply copy the uncompressed block to the beginning of the window
              * without worrying about wrap-around and also now we know that there are no markers remaining! */
-            m_windowPosition = m_uncompressedSize;
             nBytesRead = bitReader.read( reinterpret_cast<char*>( window.data() ), m_uncompressedSize );
+            /* Use the actually read count so that a truncated payload exposes the bytes that were written. */
+            m_windowPosition = *nBytesRead;
         } else if ( !disableStoredBlockMarkerPath
                     && ( m_uncompressedSize < MAX_WINDOW_SIZE )
                     && m_containsMarkerBytes
@@ -1440,15 +1441,17 @@ try
             /* When there are no markers, it means we can simply memcpy into the uint8_t window.
              * This speeds things up from ~400 MB/s to ~ 6 GB/s compared to calling appendToWindow for each byte!
              * We can use @ref lastBuffers, which are also returned, to determine where to copy to. */
-            m_windowPosition = ( m_windowPosition + m_uncompressedSize ) % window.size();
+            const auto endPosition = ( m_windowPosition + m_uncompressedSize ) % window.size();
             size_t totalBytesRead{ 0 };
             auto buffers =
                 lastBuffers<DecodedBuffer, uint8_t, WeakVector<uint8_t> >(
-                    window, m_windowPosition, m_uncompressedSize );
+                    window, endPosition, m_uncompressedSize );
             for ( auto& buffer : buffers ) {
                 totalBytesRead += bitReader.read( reinterpret_cast<char*>( buffer.data() ), buffer.size() );
             }
             nBytesRead = totalBytesRead;
+            /* Advance by the actually read count so that a truncated payload exposes the bytes that were written. */
+            m_windowPosition = ( m_windowPosition + totalBytesRead ) % window.size();
         }
 
         if ( nBytesRead ) {
