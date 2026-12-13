@@ -222,7 +222,7 @@ public:
     }
 
 private:
-    [[nodiscard]] size_t
+    [[nodiscard]] uintmax_t
     bufferEnd() const
     {
         return m_originalBufferOffset + static_cast<uintmax_t>( m_buffer.size() );

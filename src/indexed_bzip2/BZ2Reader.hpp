@@ -299,7 +299,7 @@ private:
      * are retained across blocks.
      */
     void
-    readBlockHeader( size_t offsetBits );
+    readBlockHeader( uint64_t offsetBits );
 
 protected:
     void
@@ -409,7 +409,7 @@ BZ2Reader::seek( long long int offset,
 
 
 inline void
-BZ2Reader::readBlockHeader( size_t offsetBits )
+BZ2Reader::readBlockHeader( uint64_t offsetBits )
 {
     /* note that blocks are NOT byte-aligned! Only the end of the stream has a necessary padding. */
     m_bitReader.seekTo( offsetBits );

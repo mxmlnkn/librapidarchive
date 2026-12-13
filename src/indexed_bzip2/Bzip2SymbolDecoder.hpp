@@ -645,7 +645,7 @@ symbolKernel() noexcept
 decodeSymbols( SymbolDecoderState&  state,
                const uint8_t* const buffer,
                const size_t         bufferSize,
-               size_t&              bitOffset,
+               uintmax_t&           bitOffset,
                const SymbolKernel   kernel ) noexcept
 {
 #if LIBRAPIDARCHIVE_COMPILE_X86_64_SIMD_KERNELS || LIBRAPIDARCHIVE_COMPILE_NEON_KERNELS

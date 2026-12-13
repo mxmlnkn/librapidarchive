@@ -548,7 +548,7 @@ private:
      * @note @p offsetInBits must be byte-aligned. Member boundaries are byte-aligned.
      */
     [[nodiscard]] bool
-    remainingInputIsZero( const size_t offsetInBits ) const
+    remainingInputIsZero( const uintmax_t offsetInBits ) const
     {
         if ( !m_fileReader->seekable() || ( offsetInBits % CHAR_BIT != 0 ) ) {
             return false;

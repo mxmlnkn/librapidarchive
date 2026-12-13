@@ -438,7 +438,7 @@ static constexpr std::string_view MAGIC_BYTES{ "GZIDX" };
 
 [[nodiscard]] inline GzipIndex
 readGzipIndex( UniqueFileReader            indexFile,
-               const std::optional<size_t> archiveSize = std::nullopt,
+               const std::optional<uintmax_t> archiveSize = std::nullopt,
                const std::vector<char>&    alreadyReadBytes = {},
                size_t                      parallelization = 1 )
 {
@@ -819,7 +819,7 @@ static constexpr std::string_view MAGIC_BYTES{ "\0\0\0\0\0\0\0\0gzipind", 8U + 7
 
 [[nodiscard]] inline GzipIndex
 readGzipIndex( UniqueFileReader            indexFile,
-               const std::optional<size_t> archiveSize = {},
+               const std::optional<uintmax_t> archiveSize = {},
                const std::vector<char>&    alreadyReadBytes = {} )
 {
     if ( !indexFile ) {
@@ -1155,7 +1155,7 @@ readGzipIndex( UniqueFileReader indexFile,
     std::vector<char> formatId( 8, 0 );
     checkedRead( indexFile.get(), formatId.data(), formatId.size() );
 
-    std::optional<size_t> archiveSize;
+    std::optional<uintmax_t> archiveSize;
     if ( archiveFile ) {
         archiveSize = archiveFile->size();
     }

@@ -226,7 +226,7 @@
 LIBRAPIDARCHIVE_BZIP2_KERNEL_NAME( SymbolDecoderState&  state,
                                    const uint8_t* const buffer,
                                    const size_t         bufferSize,
-                                   size_t&              bitOffset ) noexcept
+                                   uintmax_t&           bitOffset ) noexcept
 {
     /* A group of GROUP_SIZE symbols is decoded without any bounds checks on the input. */
     const auto byteOffset = bitOffset >> 3U;
@@ -427,7 +427,7 @@ finished:
     state.length = length;
     state.runWeight = runWeight;
     state.selector = selector;
-    bitOffset = static_cast<size_t>( in - buffer ) * 8U - bitCount;
+    bitOffset = static_cast<uintmax_t>( in - buffer ) * 8U - bitCount;
     return status;
 }
 
