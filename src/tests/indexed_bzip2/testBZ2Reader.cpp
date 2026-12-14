@@ -301,6 +301,7 @@ main()
         testAllByteValuesAllSymbolKernels( uniformDecodedPath.string(), uniformEncodedPath.string() );
 
         testEmptyAndTruncatedInputs<SerialReaderPolicy>( encodedTestFilePath.string(), parallelization );
+        testSeekBeyondDecodedSize<SerialReaderPolicy>( parallelization );
         testRunLengthOverflow<SerialReaderPolicy>( parallelization );
         testOversizedCodeLength<SerialReaderPolicy>( parallelization );
         testInvalidBlockOffsetsLeaveReaderUsable<SerialReaderPolicy>( encodedTestFilePath.string(),

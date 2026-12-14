@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -801,5 +802,53 @@ testRejectsIndexForFirstConcatenatedStream( const std::string& encodedTestFilePa
     }
     REQUIRE( threw );
     REQUIRE( message.find( "another bzip2 stream" ) != std::string::npos );
+}
+
+
+template<typename Policy>
+void
+testSeekBeyondDecodedSize( const size_t parallelization )
+{
+    const auto& compressed = bzip2_test::SINGLE_BYTE_COMPRESSED_STREAM;
+    constexpr auto beyond = int64_t{ 1 } << 32;
+    const std::vector<char> expected{ 'A' };
+
+    /* Unfinalized seek must pass the full skip count centrally instead of narrowing it to 32-bit size_t. */
+    {
+        auto reader = Policy::make( std::make_unique<BufferViewFileReader>( compressed ), parallelization );
+        REQUIRE_EQUAL( reader->seek( beyond ), uintmax_t{ expected.size() } );
+        REQUIRE( reader->eof() );
+        REQUIRE_EQUAL( reader->tell(), uintmax_t{ expected.size() } );
+        REQUIRE_EQUAL( reader->size().value(), expected.size() );
+
+        REQUIRE_EQUAL( reader->seek( 0 ), uintmax_t{ 0 } );
+        REQUIRE( !reader->eof() );
+        REQUIRE( bzip2_test::readAll( *reader ) == expected );
+    }
+
+    /* The same must hold after the block map has already been finalized. */
+    {
+        auto reader = Policy::make( std::make_unique<BufferViewFileReader>( compressed ), parallelization );
+        REQUIRE( bzip2_test::readAll( *reader ) == expected );
+        REQUIRE( reader->blockOffsetsComplete() );
+        REQUIRE_EQUAL( reader->seek( beyond ), uintmax_t{ expected.size() } );
+        REQUIRE( reader->eof() );
+        REQUIRE_EQUAL( reader->tell(), uintmax_t{ expected.size() } );
+    }
+
+#if SIZE_MAX < UINTMAX_MAX
+    {
+        auto reader = Policy::make( std::make_unique<BufferViewFileReader>( compressed ), parallelization );
+        std::array<char, 1> buffer{};
+        bool threw = false;
+        try {
+            static_cast<void>( reader->read( -1, buffer.data(),
+                                             static_cast<uintmax_t>( std::numeric_limits<size_t>::max() ) + 1 ) );
+        } catch ( const std::invalid_argument& ) {
+            threw = true;
+        }
+        REQUIRE( threw );
+    }
+#endif
 }
 }  // namespace bzip2_test

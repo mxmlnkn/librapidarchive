@@ -179,6 +179,7 @@ main( int    argc,
             testSimpleOpenAndClose<ParallelReaderPolicy>( encodedTestFilePath.string(), parallelization );
             testNonSeekableEmptyInput<ParallelReaderPolicy>( parallelization );
             testEmptyAndTruncatedInputs<ParallelReaderPolicy>( encodedTestFilePath.string(), parallelization );
+            testSeekBeyondDecodedSize<ParallelReaderPolicy>( parallelization );
             testRunLengthOverflow<ParallelReaderPolicy>( parallelization );
             testOversizedCodeLength<ParallelReaderPolicy>( parallelization );
             testInvalidBlockOffsetsLeaveReaderUsable<ParallelReaderPolicy>( encodedTestFilePath.string(),
