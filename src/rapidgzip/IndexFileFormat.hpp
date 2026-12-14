@@ -983,31 +983,34 @@ readGzipIndex( UniqueFileReader               indexFile,
     }
     shrinkIfWorthwhile( index.checkpoints );
 
-    if ( indexIsComplete ) {
-        index.uncompressedSizeInBytes = readBigEndianValue<uint64_t>( indexFile.get() );
-        if ( index.hasLineOffsets ) {
-            if ( index.checkpoints.empty()
-                 || ( index.checkpoints.back().compressedOffsetInBits != index.compressedSizeInBytes * 8U ) )
-            {
-                auto& checkpoint = index.checkpoints.emplace_back();
-                checkpoint.compressedOffsetInBits = index.compressedSizeInBytes * 8U;
-                checkpoint.uncompressedOffsetInBytes = index.uncompressedSizeInBytes;
-
-                /* Emplace an empty window to show that the chunk at the file end does not need data. */
-                index.windows->emplace( checkpoint.compressedOffsetInBits, {}, CompressionType::NONE );
-            } else if ( index.checkpoints.back().uncompressedOffsetInBytes != index.uncompressedSizeInBytes ) {
-                throw std::domain_error( "The last checkpoint at the end of the compressed stream does not match "
-                                         "the uncompressed size!" );
-            }
-            index.checkpoints.back().lineOffset = readBigEndianValue<uint64_t>( indexFile.get() );
-        }
+    if ( !indexIsComplete ) {
+        return index;
     }
+
+    index.uncompressedSizeInBytes = readBigEndianValue<uint64_t>( indexFile.get() );
 
     /* Ordering is checked while reading. Because the offsets are monotonic, checking the last checkpoint
      * against the now-known uncompressed size covers all checkpoints. */
     if ( !index.checkpoints.empty()
          && ( index.checkpoints.back().uncompressedOffsetInBytes > index.uncompressedSizeInBytes ) ) {
         throw std::invalid_argument( "Checkpoint uncompressed offset is after the file end!" );
+    }
+
+    if ( index.hasLineOffsets ) {
+        if ( index.checkpoints.empty()
+             || ( index.checkpoints.back().compressedOffsetInBits != index.compressedSizeInBytes * 8U ) )
+        {
+            auto& checkpoint = index.checkpoints.emplace_back();
+            checkpoint.compressedOffsetInBits = index.compressedSizeInBytes * 8U;
+            checkpoint.uncompressedOffsetInBytes = index.uncompressedSizeInBytes;
+
+            /* Emplace an empty window to show that the chunk at the file end does not need data. */
+            index.windows->emplace( checkpoint.compressedOffsetInBits, {}, CompressionType::NONE );
+        } else if ( index.checkpoints.back().uncompressedOffsetInBytes != index.uncompressedSizeInBytes ) {
+            throw std::domain_error( "The last checkpoint at the end of the compressed stream does not match "
+                                     "the uncompressed size!" );
+        }
+        index.checkpoints.back().lineOffset = readBigEndianValue<uint64_t>( indexFile.get() );
     }
 
     return index;

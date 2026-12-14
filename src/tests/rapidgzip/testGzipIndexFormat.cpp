@@ -255,6 +255,53 @@ testGztoolCheckpointAtDecodedEnd()
 
 
 void
+testGztoolNonMonotonicCheckpoint()
+{
+    /* gztool stores the uncompressed size after the checkpoint records. Appending an end checkpoint from
+     * that size used to hide a last record whose decoded offset is past the file end, because the final range
+     * check then only inspected the appended entry. */
+    const auto appendBigEndian =
+        [] ( std::vector<uint8_t>& data, auto value ) {
+            for ( size_t i = 0; i < sizeof( value ); ++i ) {
+                data.push_back( static_cast<uint8_t>( ( value >> ( 8 * ( sizeof( value ) - 1 - i ) ) ) & 0xFFU ) );
+            }
+        };
+
+    std::vector<uint8_t> indexData( gztool::MAGIC_BYTES.begin(), gztool::MAGIC_BYTES.end() );
+    indexData.push_back( 'X' );
+    appendBigEndian( indexData, uint32_t( 0 ) );  // newline format
+    appendBigEndian( indexData, uint64_t( 2 ) );  // checkpoint count
+    appendBigEndian( indexData, uint64_t( 2 ) );  // expected checkpoint count
+
+    const auto addCheckpoint =
+        [&indexData, &appendBigEndian] ( uint64_t uncompressedOffset, uint64_t compressedOffset ) {
+            appendBigEndian( indexData, uncompressedOffset );
+            appendBigEndian( indexData, compressedOffset );
+            appendBigEndian( indexData, uint32_t( 0 ) );  // compressed bit offset
+            appendBigEndian( indexData, uint32_t( 0 ) );  // compressed window size
+            appendBigEndian( indexData, uint64_t( 1 ) );  // line number
+        };
+    addCheckpoint( 0, 0 );
+    addCheckpoint( 10000, 1 );
+    appendBigEndian( indexData, uint64_t( 500 ) );  // uncompressed size, smaller than the last checkpoint
+    appendBigEndian( indexData, uint64_t( 1 ) );    // trailing line count
+
+    const std::vector<uint8_t> archive( 1000, 0 );
+
+    bool threwInvalidArgument{ false };
+    try {
+        (void)readGzipIndex( std::make_unique<BufferViewFileReader>( indexData ),
+                             std::make_unique<BufferViewFileReader>( archive ) );
+    } catch ( const std::invalid_argument& ) {
+        threwInvalidArgument = true;
+    } catch ( const std::exception& exception ) {
+        std::cerr << "Expected std::invalid_argument but caught: " << exception.what() << "\n";
+    }
+    REQUIRE( threwInvalidArgument );
+}
+
+
+void
 testGztoolRoundTripOfConcatenatedStreams( const std::filesystem::path& rootFolder )
 {
     for ( const auto& name : {
@@ -506,6 +553,7 @@ main( int    argc,
     testBgzfIndexReadsAllRecords( rootFolder );
     testBgzfIndexWithStoredFirstBlock( rootFolder );
     testGztoolCheckpointAtDecodedEnd();
+    testGztoolNonMonotonicCheckpoint();
     testGztoolRoundTripOfConcatenatedStreams( rootFolder );
     testMalformedIndexSizes( rootFolder );
     testCraftedIndexedGzipIndexes();
