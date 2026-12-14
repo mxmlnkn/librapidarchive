@@ -14,10 +14,9 @@ from libcpp.unordered_map cimport unordered_map
 from libcpp.optional cimport optional
 from libcpp cimport bool
 from cpython.buffer cimport PyObject_GetBuffer, PyBuffer_Release, PyBUF_WRITABLE, PyBUF_C_CONTIGUOUS
-from cpython.bytes cimport PyBytes_FromStringAndSize, PyBytes_AS_STRING
+from cpython.bytes cimport PyBytes_AsStringAndSize, PyBytes_FromStringAndSize, PyBytes_AS_STRING
 from cpython.pyport cimport PY_SSIZE_T_MAX
 from cpython.ref cimport PyObject
-from cpython.unicode cimport PyUnicode_AsUTF8AndSize
 
 import builtins
 import enum
@@ -802,8 +801,9 @@ def determineFileType(fileOrPath: FileOrPath) -> str:
 
 
 def cli() -> None:
-    args = sys.argv
+    args = [os.fsencode(arg) for arg in sys.argv]
     cdef char** cargs = NULL
+    cdef char* argBuffer = NULL
     cdef Py_ssize_t argLength
 
     try:
@@ -811,12 +811,11 @@ def cli() -> None:
         if cargs == NULL:
             raise MemoryError()
 
-        # PyUnicode_AsUTF8AndSize returns a buffer owned by the unicode object. The argv strings stay alive in
-        # sys.argv for the whole call, so the pointers remain valid without extra buffer references.
+        # Keep the encoded bytes objects alive in args while C++ receives their buffers.
         for i, arg in enumerate(args):
-            cargs[i] = <char*>PyUnicode_AsUTF8AndSize(arg, &argLength)
-            if cargs[i] == NULL:
+            if PyBytes_AsStringAndSize(arg, &argBuffer, &argLength) != 0:
                 raise
+            cargs[i] = argBuffer
 
         return rapidgzipCLI(<int>len(args), cargs)
     finally:
@@ -824,8 +823,9 @@ def cli() -> None:
 
 
 def ibzip2_cli() -> None:
-    args = sys.argv
+    args = [os.fsencode(arg) for arg in sys.argv]
     cdef char** cargs = NULL
+    cdef char* argBuffer = NULL
     cdef Py_ssize_t argLength
 
     try:
@@ -834,9 +834,9 @@ def ibzip2_cli() -> None:
             raise MemoryError()
 
         for i, arg in enumerate(args):
-            cargs[i] = <char*>PyUnicode_AsUTF8AndSize(arg, &argLength)
-            if cargs[i] == NULL:
+            if PyBytes_AsStringAndSize(arg, &argBuffer, &argLength) != 0:
                 raise
+            cargs[i] = argBuffer
 
         return ibzip2CLI(<int>len(args), cargs)
     finally:

@@ -660,6 +660,43 @@ def testNonUtf8StringPath():
                 assert reader.read() == contents
 
 
+def testCliNonUtf8Arg():
+    if sys.platform == 'win32':
+        return
+
+    contents = b'non-UTF-8 CLI path test\n' * 1000
+    with tempfile.TemporaryDirectory() as temporaryDirectory:
+        encodedGzipPath = os.path.join(os.fsencode(temporaryDirectory), b'non-utf8-cli-\xff.gz')
+        encodedBzip2Path = os.path.join(os.fsencode(temporaryDirectory), b'non-utf8-cli-\xff.bz2')
+        try:
+            with open(encodedGzipPath, 'wb') as file:
+                file.write(gzip.compress(contents))
+            with open(encodedBzip2Path, 'wb') as file:
+                file.write(bz2.compress(contents))
+        except (OSError, UnicodeError):
+            return
+
+        gzipPath = os.fsdecode(encodedGzipPath)
+        bzip2Path = os.fsdecode(encodedBzip2Path)
+        cases = [
+            (rapidgzip.cli, gzipPath),
+            (rapidgzip.ibzip2_cli, bzip2Path),
+        ]
+        if indexed_bzip2 is not rapidgzip and hasattr(indexed_bzip2, 'cli'):
+            cases.append((indexed_bzip2.cli, bzip2Path))
+
+        oldArgv = sys.argv
+        try:
+            for index, (cliFunction, compressedPath) in enumerate(cases):
+                outputPath = os.path.join(temporaryDirectory, f'cli-output-{index}')
+                sys.argv = ['rapidgzip', '-d', '-f', '-q', '-o', outputPath, compressedPath]
+                cliFunction()
+                with open(outputPath, 'rb') as file:
+                    assert file.read() == contents
+        finally:
+            sys.argv = oldArgv
+
+
 def testEmbeddedNullInPathIsRejected():
     contents = b'embedded null test\n' * 1000
     with tempfile.TemporaryDirectory() as temporaryDirectory:
@@ -1012,6 +1049,7 @@ if __name__ == '__main__':
     testIndexedBzip2BytesPath()
     testPathLikeOnlyObjects()
     testNonUtf8StringPath()
+    testCliNonUtf8Arg()
     testEmbeddedNullInPathIsRejected()
     testZlibCannotBeDisabled()
     testUnclosedFileAtInterpreterShutdown()
