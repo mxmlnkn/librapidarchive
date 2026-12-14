@@ -219,12 +219,10 @@ template<typename T>
 [[nodiscard]] T
 readValue( FileReader* const file )
 {
-    /* Note that indexed_gzip itself does no endianness check or conversion during writing,
-     * so this system-specific reading is as portable as it gets assuming that the indexes are
-     * read on the same system they are written. */
-    T value;
-    checkedRead( file, &value, sizeof( value ) );
-    return value;
+    /* The indexed_gzip format stores its fields in little-endian byte order. */
+    std::array<char, sizeof( T )> bytes{};
+    checkedRead( file, bytes.data(), bytes.size() );
+    return loadUnaligned<T>( bytes.data() );
 }
 
 
@@ -657,7 +655,16 @@ inline void
 writeGzipIndex( const GzipIndex&                                              index,
                 const std::function<void( const void* buffer, size_t size )>& checkedWrite )
 {
-    const auto writeValue = [&checkedWrite] ( auto value ) { checkedWrite( &value, sizeof( value ) ); };
+    const auto writeValue =
+        [&checkedWrite] ( auto value )
+        {
+            std::array<char, sizeof( value )> bytes{};
+            std::memcpy( bytes.data(), &value, sizeof( value ) );
+            if ( ENDIAN == Endian::BIG ) {
+                std::reverse( bytes.begin(), bytes.end() );
+            }
+            checkedWrite( bytes.data(), bytes.size() );
+        };
 
     const auto& checkpoints = index.checkpoints;
     const auto windowSizeInBytes = static_cast<uint32_t>( 32_Ki );
