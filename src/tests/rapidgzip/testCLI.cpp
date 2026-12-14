@@ -880,7 +880,9 @@ testCompression( const std::filesystem::path& rootFolder )
 
     const auto copyPath = tmpFolder.path() / "input.bin";
     std::filesystem::copy_file( inputPath, copyPath );
-    REQUIRE_EQUAL( callRapidgzip( { "-z", "-f", "-P", "1", copyPath.string() } ), 0 );
+    REQUIRE_EQUAL(
+        callRapidgzip( { "-z", "-f", "-P", "1", "--io-read-method", "locked-read", copyPath.string() } ),
+        0 );
     REQUIRE( fileExists( copyPath.string() + ".bgz" ) );
     REQUIRE_EQUAL( callRapidgzip( { "-d", "-f", "-o", outPath.string(), copyPath.string() + ".bgz" } ), 0 );
     REQUIRE( readFile<std::vector<uint8_t> >( outPath ) == input );
@@ -937,6 +939,56 @@ testCompression( const std::filesystem::path& rootFolder )
 }
 
 
+void
+testOutputFileTruncation( const std::filesystem::path& dataFolder )
+{
+    const auto compressedPath = dataFolder / "base64-256KiB.gz";
+    const auto expected = readFile<std::vector<char> >( dataFolder / "base64-256KiB" );
+    const auto tmpFolder = createTemporaryDirectory( "rapidgzip.testCLI.truncation" );
+    const auto truncatedPath = ( tmpFolder.path() / "truncated.gz" ).string();
+    const auto outputPath = ( tmpFolder.path() / "output" ).string();
+
+    const auto compressed = readFile<std::vector<char> >( compressedPath );
+    REQUIRE( compressed.size() > 100 );
+    {
+        std::ofstream file( truncatedPath, std::ios_base::out | std::ios_base::binary );
+        file.write( compressed.data(), static_cast<std::streamsize>( compressed.size() - 100 ) );
+    }
+
+    const auto sentinelSize = expected.size() + ( 1U << 20U );
+    const std::vector<char> sentinel( sentinelSize, 'X' );
+    {
+        std::ofstream file( outputPath, std::ios_base::out | std::ios_base::binary );
+        file.write( sentinel.data(), static_cast<std::streamsize>( sentinel.size() ) );
+    }
+
+    /* A decode that fails after writing part of the stream must not keep the old pre-existing tail.
+     * Use the custom backend because the ISA-L wrapper's mid-stream truncation handling is fixed separately. */
+    const auto result = callCLI( "./rapidgzip", rapidgzipCLI,
+                                 { "-d", "-f", "-o", outputPath, "-P", "1", "--chunk-size", "32",
+                                   "--inflate-backend", "custom", truncatedPath },
+                                 /* expectSuccess */ false );
+    REQUIRE( result.exitCode != 0 );
+
+    const auto writtenSize = static_cast<size_t>( std::filesystem::file_size( outputPath ) );
+    REQUIRE( writtenSize > 0 );
+    REQUIRE( writtenSize < sentinelSize );
+    REQUIRE( writtenSize <= expected.size() );
+    const auto written = readFile<std::vector<char> >( outputPath );
+    REQUIRE_EQUAL( written.size(), writtenSize );
+    REQUIRE( std::equal( written.begin(), written.end(), expected.begin() ) );
+
+    /* A successful decode into a larger pre-existing file truncates to the decoded size. */
+    {
+        std::ofstream file( outputPath, std::ios_base::out | std::ios_base::binary );
+        file.write( sentinel.data(), static_cast<std::streamsize>( sentinel.size() ) );
+    }
+    callCLI( "./rapidgzip", rapidgzipCLI, { "-d", "-f", "-o", outputPath, compressedPath.string() } );
+    REQUIRE_EQUAL( std::filesystem::file_size( outputPath ), expected.size() );
+    REQUIRE( readFile<std::vector<char> >( outputPath ) == expected );
+}
+
+
 int
 main( int    argc,
       char** argv )
@@ -972,6 +1024,7 @@ main( int    argc,
     testInputOutputAliasing( rootFolder );
     testVmspliceOptions( rootFolder );
     testCompression( rootFolder );
+    testOutputFileTruncation( rootFolder );
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cassert>
+#include <cerrno>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -8,6 +9,7 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <limits>
 #include <mutex>
 #include <numeric>
 #include <sstream>
@@ -1014,7 +1016,8 @@ public:
     explicit
     OutputFile( const std::string& filePath,
                 const bool         useStderr = false ) :
-        m_writingToStdout( filePath.empty() && !useStderr )
+        m_writingToStdout( filePath.empty() && !useStderr ),
+        m_writingToStandardStream( filePath.empty() )
     {
         const auto* const filePathCString = getCleanCStr( filePath );
         if ( filePath.empty() ) {
@@ -1055,6 +1058,22 @@ public:
         }
     }
 
+    /**
+     * Best-effort cleanup for a failed decode that partially overwrote a larger pre-existing file.
+     * Only trims when at least one byte was written so a failure before the first write keeps the old file.
+     */
+    ~OutputFile()
+    {
+        if ( m_writingToStandardStream || ( m_fileDescriptor == -1 ) || ( m_oldOutputFileSize == 0 ) ) {
+            return;
+        }
+        uintmax_t writtenSize = 0;
+        if ( ( currentFileOffset( m_fileDescriptor, writtenSize ) == 0 )
+             && ( writtenSize > 0 ) && ( writtenSize < m_oldOutputFileSize ) ) {
+            static_cast<void>( truncateFile( m_fileDescriptor, writtenSize ) );
+        }
+    }
+
     void
     write( const void*  data,
            const size_t size )
@@ -1070,26 +1089,39 @@ public:
                     << " (" << errorCode << ")";
             throw std::runtime_error( std::move( message ).str() );
         }
-        m_bytesWritten += size;
     }
 
     void
     truncateToWrittenSize()
     {
-        truncate( m_bytesWritten );
+        if ( m_writingToStandardStream || ( m_fileDescriptor == -1 ) || ( m_oldOutputFileSize == 0 ) ) {
+            return;
+        }
+        uintmax_t writtenSize = 0;
+        const auto errorCode = currentFileOffset( m_fileDescriptor, writtenSize );
+        if ( errorCode != 0 ) {
+            std::stringstream message;
+            message << "Failed to determine output file position because of: " << strerror( errorCode )
+                    << " (" << errorCode << ")";
+            throw std::runtime_error( std::move( message ).str() );
+        }
+        truncate( writtenSize );
     }
 
     void
     truncate( const uintmax_t size )
     {
-    #ifndef _MSC_VER
-        if ( ( m_fileDescriptor != -1 ) && ( size < m_oldOutputFileSize ) ) {
-            if ( ::ftruncate( m_fileDescriptor, size ) == -1 ) {  // NOLINT
-                std::cerr << "[Error] Failed to truncate file because of: " << strerror( errno )
-                          << " (" << errno << ")\n";
-            }
+        if ( ( m_fileDescriptor == -1 ) || ( size >= m_oldOutputFileSize ) ) {
+            return;
         }
-    #endif
+
+        const auto errorCode = truncateFile( m_fileDescriptor, size );
+        if ( errorCode != 0 ) {
+            std::stringstream message;
+            message << "Failed to truncate file because of: " << strerror( errorCode )
+                    << " (" << errorCode << ")";
+            throw std::runtime_error( std::move( message ).str() );
+        }
     }
 
     [[nodiscard]] bool
@@ -1105,15 +1137,46 @@ public:
     }
 
 private:
+    int
+    currentFileOffset( const int fileDescriptor, uintmax_t& offset ) noexcept
+    {
+    #if defined( _WIN32 )
+        const auto result = _lseeki64( fileDescriptor, 0, SEEK_CUR );
+    #else
+        const auto result = ::lseek( fileDescriptor, 0, SEEK_CUR );
+    #endif
+        if ( result < 0 ) {
+            return errno;
+        }
+        offset = static_cast<uintmax_t>( result );
+        return 0;
+    }
+
+    static int
+    truncateFile( const int fileDescriptor, const uintmax_t size ) noexcept
+    {
+    #if defined( _WIN32 )
+        if ( size > static_cast<uintmax_t>( std::numeric_limits<std::int64_t>::max() ) ) {
+            return EOVERFLOW;
+        }
+        return ( _chsize_s( fileDescriptor, static_cast<std::int64_t>( size ) ) == 0 ) ? 0 : errno;
+    #else
+        if ( size > static_cast<uintmax_t>( std::numeric_limits<off_t>::max() ) ) {
+            return EOVERFLOW;
+        }
+        return ( ::ftruncate( fileDescriptor, static_cast<off_t>( size ) ) == 0 ) ? 0 : errno;
+    #endif
+    }
+
     const bool m_writingToStdout;
+
+    /** Also set when writing to stderr, so the destructor never truncates a standard stream. */
+    const bool m_writingToStandardStream;
 
     int m_fileDescriptor{ -1 };  // Use this for file access.
 
     /** This is used to decide whether to truncate the file to a smaller (decompressed) size before closing. */
     uintmax_t m_oldOutputFileSize{ 0 };
-
-    /** Bytes written through write(), used to trim a reused output file to the new content. */
-    uintmax_t m_bytesWritten{ 0 };
 
     /**
      * These should not be used. They are only for automatic closing!

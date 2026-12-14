@@ -320,7 +320,7 @@ ibzip2CLI( int argc, char const* const* argv )
             if ( args.indexSaveFile ) {
                 args.indexSaveFile->truncateToWrittenSize();
             }
-            outputFile->truncate( result.compressedBytes );
+            outputFile->truncateToWrittenSize();
             if ( args.verbose ) {
                 std::cerr << "Compressed " << result.uncompressedBytes << " B to "
                           << result.compressedBytes << " B in " << compressionDuration << " s -> "
@@ -373,7 +373,6 @@ ibzip2CLI( int argc, char const* const* argv )
         const auto actualBufferSize = bufferSize > 0 ? bufferSize : 1_Mi;
         std::vector<char> buffer( actualBufferSize );
         uintmax_t nBytesDecodedTotal = 0;
-        uintmax_t nBytesWrittenTotal = 0;
         uintmax_t newlineCount = 0;
 
         std::optional<uint64_t> lastPrintedOffset;
@@ -426,7 +425,6 @@ ibzip2CLI( int argc, char const* const* argv )
                     writeError = errorCode;
                     return;
                 }
-                nBytesWrittenTotal += size;
             };
 
         if ( args.fileRanges ) {
@@ -475,7 +473,7 @@ ibzip2CLI( int argc, char const* const* argv )
         }
 
         if ( outputFile ) {
-            outputFile->truncate( nBytesWrittenTotal );
+            outputFile->truncateToWrittenSize();
             /* Close the files here to include them in the time measurement. */
             args.outputFile.reset();
             args.stdoutFile.reset();

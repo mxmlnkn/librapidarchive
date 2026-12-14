@@ -713,7 +713,7 @@ rapidgzipCLI( int                  argc,
             const auto compressionDuration = duration( tCompressionStart );
 
             if ( args.outputFile ) {
-                args.outputFile->truncate( statistics.compressedBytes );
+                args.outputFile->truncateToWrittenSize();
             }
 
             if ( args.verbose ) {
@@ -1018,7 +1018,7 @@ rapidgzipCLI( int                  argc,
                                || ( args.outputFile && args.outputFile->writingToStdout() )
                                || ( args.indexSaveFile && args.indexSaveFile->writingToStdout() );
     if ( args.outputFile ) {
-        args.outputFile->truncate( totalBytesRead );
+        args.outputFile->truncateToWrittenSize();
         args.outputFile.reset();  // Close the file here to include it in the time measurement.
     }
 
