@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include <core/simd.hpp>
+#include <core/common.hpp>
 
 #ifdef LIBRAPIDARCHIVE_WITH_ISAL
     #include <crc.h>
@@ -96,12 +96,17 @@ crc32SliceByN( uint32_t    crc,
     #pragma GCC unroll 8
 #endif
     for ( size_t i = 0; i + SLICE_SIZE <= size; i += SLICE_SIZE ) {
-        uint32_t firstDoubleWord{ 0 };
-        std::memcpy( &firstDoubleWord, data + i, sizeof( uint32_t ) );
-        crc ^= firstDoubleWord;
+        /* The chunks are serialized in little-endian order, independent of the host byte order. */
+        crc ^= loadUnaligned<uint32_t>( data + i );
 
         alignas( 64 ) std::array<uint8_t, SLICE_SIZE> chunk{};
-        std::memcpy( chunk.data(), &crc, sizeof( uint32_t ) );
+        if constexpr ( ENDIAN == Endian::LITTLE ) {
+            std::memcpy( chunk.data(), &crc, sizeof( uint32_t ) );
+        } else {
+            for ( size_t j = 0; j < sizeof( uint32_t ); ++j ) {
+                chunk[j] = static_cast<uint8_t>( ( crc >> ( 8U * j ) ) & 0xFFU );
+            }
+        }
         std::memcpy( chunk.data() + sizeof( uint32_t ),
                      data + i + sizeof( uint32_t ),
                      SLICE_SIZE - sizeof( uint32_t ) );
