@@ -1328,7 +1328,7 @@ public:
      * @note Bzip2 is block based and blocks are currently read fully, meaning that the granularity
      *       of the returned position is ~100-900kB. It's only useful for a rough estimate.
      */
-    [[nodiscard]] size_t
+    [[nodiscard]] uintmax_t
     tellCompressed() const
     {
         if ( !m_blockMap || m_blockMap->empty() ) {

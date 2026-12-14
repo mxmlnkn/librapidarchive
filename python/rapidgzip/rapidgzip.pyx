@@ -83,7 +83,7 @@ cdef extern from "indexed_bzip2/BZ2Reader.hpp":
         uintmax_t tell() except +
         optional[uintmax_t] size() except +
 
-        size_t tellCompressed() except +
+        uintmax_t tellCompressed() except +
         size_t read(int, char*, size_t) except +
         bool blockOffsetsComplete() except +
         map[uint64_t, uint64_t] blockOffsets() except +
@@ -106,7 +106,7 @@ cdef extern from "indexed_bzip2/ParallelBZ2Reader.hpp":
         uintmax_t tell() except +
         optional[uintmax_t] size() except +
 
-        size_t tellCompressed() except +
+        uintmax_t tellCompressed() except +
         size_t read(int, char*, size_t) except +
         bool blockOffsetsComplete() except +
         map[uint64_t, uint64_t] blockOffsets() except +
@@ -451,7 +451,7 @@ cdef extern from "rapidgzip/ParallelGzipReader.hpp" namespace "rapidgzip":
         uintmax_t tell() except +
         optional[uintmax_t] size() except +
 
-        size_t tellCompressed() except +
+        uintmax_t tellCompressed() except +
         size_t read(int, char*, size_t) except +
         bool blockOffsetsComplete() except +
         map[uint64_t, uint64_t] blockOffsets() except +
