@@ -449,6 +449,8 @@ analyze( UniqueFileReader        inputFile,
 
                 crc32Calculator.reset();
                 gzipHeader = header;
+                block.reset();
+                block.setTrackBackreferences( true );
                 block.setInitialWindow();
 
                 /* Analysis Information */
@@ -507,6 +509,8 @@ analyze( UniqueFileReader        inputFile,
 
                 adler32Calculator.reset();
                 zlibHeader = header;
+                block.reset();
+                block.setTrackBackreferences( true );
                 block.setInitialWindow();
 
                 /* Analysis Information */

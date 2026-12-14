@@ -9,6 +9,7 @@
 #include <rapidgzip/gzip/AnalyzeFeatures.hpp>
 #include <rapidgzip/gzip/GzipAnalyzer.hpp>
 #include <rapidgzip/gzip/adler32.hpp>
+#include <rapidgzip/gzip/zlib.hpp>
 
 
 using namespace rapidgzip;
@@ -200,6 +201,77 @@ testAnalyzeDetectsZlibChecksumMismatch()
 }
 
 
+[[nodiscard]] std::vector<uint8_t>
+makeTwoBlockFlushedGzip( const std::vector<uint8_t>& blockData )
+{
+    z_stream stream{};
+    stream.zalloc = Z_NULL;
+    stream.zfree = Z_NULL;
+    stream.opaque = Z_NULL;
+    REQUIRE_EQUAL( deflateInit2( &stream, Z_DEFAULT_COMPRESSION, Z_DEFLATED, /* gzip */ 15 + 16, 8,
+                                 Z_DEFAULT_STRATEGY ),
+                   Z_OK );
+
+    std::vector<uint8_t> result( 4 * blockData.size() + 1024 );
+    stream.next_in = const_cast<Bytef*>( blockData.data() );
+    stream.avail_in = static_cast<uInt>( blockData.size() );
+    stream.next_out = result.data();
+    stream.avail_out = static_cast<uInt>( result.size() );
+    REQUIRE_EQUAL( ::deflate( &stream, Z_SYNC_FLUSH ), Z_OK );
+
+    stream.next_in = const_cast<Bytef*>( blockData.data() );
+    stream.avail_in = static_cast<uInt>( blockData.size() );
+    REQUIRE_EQUAL( ::deflate( &stream, Z_FINISH ), Z_STREAM_END );
+    result.resize( stream.total_out );
+    REQUIRE_EQUAL( deflateEnd( &stream ), Z_OK );
+    return result;
+}
+
+
+[[nodiscard]] uint64_t
+parseBackreferenceCount( const std::string& output )
+{
+    const std::string prefix = "    Number of back-references        : ";
+    uint64_t total = 0;
+    size_t position = output.find( prefix );
+    REQUIRE( position != std::string::npos );
+    while ( position != std::string::npos ) {
+        const auto lineEnd = output.find( '\n', position );
+        total += std::stoull( output.substr( position + prefix.size(), lineEnd - position - prefix.size() ) );
+        position = output.find( prefix, lineEnd );
+    }
+    return total;
+}
+
+
+[[nodiscard]] std::vector<uint8_t>
+makeTwoBlockGzip()
+{
+    std::vector<uint8_t> blockData( 100 );
+    for ( size_t i = 0; i < blockData.size(); ++i ) {
+        blockData[i] = static_cast<uint8_t>( i );
+    }
+    return makeTwoBlockFlushedGzip( blockData );
+}
+
+
+void
+testAnalyzeKeepsBackreferenceTrackingAfterReset()
+{
+    const auto gzip = makeTwoBlockGzip();
+
+    AnalyzeFeatureSet features;
+    features.set( AnalyzeFeature::BLOCK_INFO );
+    StreamInterceptor coutInterceptor{ std::cout };
+    const auto result = analyze( std::make_unique<BufferViewFileReader>( gzip.data(), gzip.size() ),
+                                 /* verbose */ false, features );
+    const auto output = coutInterceptor.str();
+    coutInterceptor.close();
+    REQUIRE( result == Error::NONE );
+    REQUIRE( parseBackreferenceCount( output ) > 0 );
+}
+
+
 int
 main()
 {
@@ -211,6 +283,7 @@ main()
     testAnalyzeBgzfExtra();
     testAnalyzeDetectsCRC32Mismatch();
     testAnalyzeDetectsZlibChecksumMismatch();
+    testAnalyzeKeepsBackreferenceTrackingAfterReset();
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";
 
