@@ -6,8 +6,18 @@
 
 #include <filereader/BufferView.hpp>
 #include <rapidgzip/IndexFileFormat.hpp>
+#include <rapidgzip/gzip/BgzfCompressor.hpp>
 
 __AFL_FUZZ_INIT();
+
+
+namespace
+{
+/** A valid empty BGZF archive, i.e. only the EOF marker, so that the BGZF index parser has a real archive. */
+const std::vector<char> EMPTY_BGZF_ARCHIVE{
+    rapidgzip::BGZF::END_OF_FILE_BLOCK.begin(), rapidgzip::BGZF::END_OF_FILE_BLOCK.end()
+};
+}
 
 
 int
@@ -28,8 +38,14 @@ main()
         const std::vector<char> input( fuzzBuffer, fuzzBuffer + inputSize );
 
         try {
+            /* Without an archive, only the indexed_gzip parser runs: the BGZF and gztool parsers need an
+             * archive size and throw before reading the fuzzer-controlled bytes. Do both so that all three
+             * index formats see coverage. The BGZF parser also needs a valid (empty) archive. */
             (void)rapidgzip::readGzipIndex(
                 std::make_unique<rapidgzip::BufferViewFileReader>( input ) );
+            (void)rapidgzip::readGzipIndex(
+                std::make_unique<rapidgzip::BufferViewFileReader>( input ),
+                std::make_unique<rapidgzip::BufferViewFileReader>( EMPTY_BGZF_ARCHIVE ) );
         } catch ( const std::bad_alloc& ) {
             std::abort();
         } catch ( const std::length_error& ) {
