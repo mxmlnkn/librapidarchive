@@ -191,7 +191,11 @@ testWorstCaseRleExpansionWithIndex()
     auto inputFile = std::make_unique<StandardFileReader>( inputPath.string() );
     auto outputFile = std::make_unique<OutputFile>( outputPath.string() );
     const auto statistics = compressBzip2Parallel(
-        *inputFile, outputFile->fd(), /* level */ 1, /* parallelism */ 2,
+        *inputFile,
+        [&outputFile] ( const std::vector<uint8_t>& data ) {
+            outputFile->write( data.data(), data.size() );
+        },
+        /* level */ 1, /* parallelism */ 2,
         [&offsets] ( const auto compressedOffset, const auto decodedOffset ) {
             offsets.emplace( compressedOffset, decodedOffset );
         } );
@@ -265,7 +269,12 @@ testParallelFileCompression( const std::vector<uint8_t>& input,
 
     auto inputFile = std::make_unique<StandardFileReader>( inputPath.string() );
     auto outputFile = std::make_unique<OutputFile>( outputPath.string() );
-    const auto statistics = compressBzip2Parallel( *inputFile, outputFile->fd(), level, parallelism );
+    const auto statistics = compressBzip2Parallel(
+        *inputFile,
+        [&outputFile] ( const std::vector<uint8_t>& data ) {
+            outputFile->write( data.data(), data.size() );
+        },
+        level, parallelism );
     outputFile.reset();
 
     REQUIRE_EQUAL( statistics.uncompressedBytes, input.size() );

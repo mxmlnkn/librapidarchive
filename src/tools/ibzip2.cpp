@@ -283,7 +283,6 @@ ibzip2CLI( int argc, char const* const* argv )
     if ( compress ) {
     #ifdef LIBRAPIDARCHIVE_WITH_BZIP2_COMPRESSION
         auto* const outputFile = args.primaryOutputFile();
-        const auto outputFileDescriptor = outputFile->fd();
 
         if ( args.verbose ) {
             std::cerr << "Compress " << ( args.inputFilePath.empty() ? "<stdin>" : args.inputFilePath.c_str() )
@@ -312,7 +311,11 @@ ibzip2CLI( int argc, char const* const* argv )
         try {
             const auto tCompressionStart = now();
             const auto result = indexed_bzip2::compressBzip2Parallel(
-                *args.inputFile, outputFileDescriptor, level, args.decoderParallelism, blockOffsetCallback );
+                *args.inputFile,
+                [outputFile] ( const std::vector<uint8_t>& data ) {
+                    outputFile->write( data.data(), data.size() );
+                },
+                level, args.decoderParallelism, blockOffsetCallback );
             const auto compressionDuration = duration( tCompressionStart );
             if ( args.indexSaveFile ) {
                 args.indexSaveFile->truncateToWrittenSize();

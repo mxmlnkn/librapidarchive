@@ -253,12 +253,12 @@ struct CompressionStatistics
 
 
 [[nodiscard]] CompressionStatistics
-compressBgzfParallel( FileReader&                    inputFile,
-                      const std::vector<int>&        outputFileDescriptors,
-                      const size_t                   blockSize,
-                      const int                      compressionLevel,
-                      const size_t                   parallelism,
-                      const BGZF::CompressionBackend backend )
+compressBgzfParallel( FileReader&                     inputFile,
+                      const std::vector<OutputFile*>& outputFiles,
+                      const size_t                    blockSize,
+                      const int                       compressionLevel,
+                      const size_t                    parallelism,
+                      const BGZF::CompressionBackend  backend )
 {
     if ( blockSize == 0 || blockSize > BGZF::MAX_BLOCK_SIZE ) {
         throw std::invalid_argument( "BGZF block size must be in the range 1..65536 bytes." );
@@ -272,19 +272,8 @@ compressBgzfParallel( FileReader&                    inputFile,
     const auto writeData =
         [&] ( const uint8_t* const data, const size_t size )
         {
-            for ( const auto fileDescriptor : outputFileDescriptors ) {
-                if ( fileDescriptor == -1 ) {
-                    continue;
-                }
-                const auto errorCode = writeAllToFd( fileDescriptor, data, size );
-                if ( errorCode == EPIPE ) {
-                    throw BrokenPipeException();
-                }
-                if ( errorCode != 0 ) {
-                    throw std::runtime_error(
-                              "Failed to write compressed data because of: " + std::string( strerror( errorCode ) )
-                        + " (" + std::to_string( errorCode ) + ")" );
-                }
+            for ( auto* const outputFile : outputFiles ) {
+                outputFile->write( data, size );
             }
             statistics.compressedBytes += size;
         };
@@ -708,19 +697,18 @@ rapidgzipCLI( int                  argc,
                       << "\n";
         }
 
-        std::vector<int> outputFileDescriptors;
-        if ( stdoutFileDescriptor != -1 ) {
-            outputFileDescriptors.push_back( stdoutFileDescriptor );
+        std::vector<OutputFile*> outputFiles;
+        if ( args.outputFile ) {
+            outputFiles.push_back( args.outputFile.get() );
         }
-        if ( outputFileDescriptor != -1 ) {
-            outputFileDescriptors.push_back( outputFileDescriptor );
+        if ( ( stdoutFileDescriptor != -1 ) && ( stdoutFileDescriptor != outputFileDescriptor ) ) {
+            outputFiles.push_back( args.stdoutFile.get() );
         }
-        deduplicateFileDescriptors( outputFileDescriptors );
 
         try {
             const auto tCompressionStart = now();
             const auto statistics = compressBgzfParallel(
-                *args.inputFile, outputFileDescriptors, size_t( blockSizeKiB ) * 1_Ki,
+                *args.inputFile, outputFiles, size_t( blockSizeKiB ) * 1_Ki,
                 compressionLevel, args.decoderParallelism, compressionBackend );
             const auto compressionDuration = duration( tCompressionStart );
 

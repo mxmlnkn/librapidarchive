@@ -398,39 +398,6 @@ compressBzip2Parallel( rapidgzip::FileReader&                                   
 
     return result;
 }
-
-
-/**
- * Writes the compressed stream to a file descriptor.
- */
-[[nodiscard]] inline Bzip2CompressionResult
-compressBzip2Parallel( rapidgzip::FileReader&                           inputFile,
-                       const int                                        outputFileDescriptor,
-                       const int                                        level,
-                       const size_t                                     parallelism,
-                       const std::function<void( uint64_t, uint64_t )>& onBlockOffset = {} )
-{
-    if ( outputFileDescriptor < 0 ) {
-        throw std::invalid_argument( "A valid output file descriptor is required for bzip2 compression." );
-    }
-
-    return compressBzip2Parallel(
-        inputFile,
-        [outputFileDescriptor] ( const std::vector<uint8_t>& data ) {
-            const auto errorCode = rapidgzip::writeAllToFd( outputFileDescriptor, data.data(), data.size() );
-            if ( errorCode == EPIPE ) {
-                throw rapidgzip::BrokenPipeException();
-            }
-            if ( errorCode != 0 ) {
-                throw std::runtime_error( "Failed to write compressed data because of: "
-                                          + std::string( strerror( errorCode ) )
-                                          + " (" + std::to_string( errorCode ) + ")" );
-            }
-        },
-        level,
-        parallelism,
-        onBlockOffset );
-}
 }  // namespace indexed_bzip2
 
 #endif  // LIBRAPIDARCHIVE_WITH_BZIP2_COMPRESSION
