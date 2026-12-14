@@ -226,7 +226,7 @@ public:
     [[nodiscard]] std::optional<Key>
     nextEviction( const std::optional<Key>& key = std::nullopt ) const
     {
-        if ( ( m_cache.size() < capacity() ) || ( key.has_value() && ( m_cache.find( *key ) == m_cache.end() ) ) ) {
+        if ( ( m_cache.size() < capacity() ) || ( key.has_value() && test( *key ) ) ) {
             return std::nullopt;
         }
         return m_cacheStrategy.nextEviction();

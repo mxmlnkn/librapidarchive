@@ -36,11 +36,30 @@ testCacheClearResetsStrategy()
 }
 
 
+void
+testCacheNextEvictionWithHypotheticalKey()
+{
+    Cache<size_t, double> cache( /* capacity */ 1 );
+    cache.insert( 1, 1.0 );
+
+    /* Replacing an existing key does not need an eviction. */
+    REQUIRE( !cache.nextEviction( std::optional<size_t>{ 1 } ).has_value() );
+    /* Inserting a new key into a full cache evicts the least recently used entry. */
+    REQUIRE( cache.nextEviction( std::optional<size_t>{ 2 } ) == std::optional<size_t>{ 1 } );
+    REQUIRE( cache.nextEviction() == std::optional<size_t>{ 1 } );
+
+    Cache<size_t, double> notFull( /* capacity */ 2 );
+    notFull.insert( 10, 1.0 );
+    REQUIRE( !notFull.nextEviction( std::optional<size_t>{ 20 } ).has_value() );
+}
+
+
 int
 main()
 {
     testCacheReinsertion();
     testCacheClearResetsStrategy();
+    testCacheNextEvictionWithHypotheticalKey();
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";
 
