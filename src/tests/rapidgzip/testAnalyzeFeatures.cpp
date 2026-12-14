@@ -8,6 +8,7 @@
 #include <filereader/BufferView.hpp>
 #include <rapidgzip/gzip/AnalyzeFeatures.hpp>
 #include <rapidgzip/gzip/GzipAnalyzer.hpp>
+#include <rapidgzip/gzip/adler32.hpp>
 
 
 using namespace rapidgzip;
@@ -33,6 +34,30 @@ makeStoredGzip( const std::vector<char>& payload )
     }
     for ( size_t i = 0; i < 4; ++i ) {
         result.push_back( static_cast<uint8_t>( size >> ( 8 * i ) ) );
+    }
+    return result;
+}
+
+
+[[nodiscard]] std::vector<uint8_t>
+makeStoredZlib( const std::vector<char>& payload )
+{
+    std::vector<uint8_t> result{ 0x78, 0x01 };
+    result.push_back( 0x01 );  /* BFINAL = 1, BTYPE = stored block. */
+    const auto size = static_cast<uint16_t>( payload.size() );
+    const auto invertedSize = static_cast<uint16_t>( ~size );
+    result.push_back( static_cast<uint8_t>( size & 0xFF ) );
+    result.push_back( static_cast<uint8_t>( size >> 8 ) );
+    result.push_back( static_cast<uint8_t>( invertedSize & 0xFF ) );
+    result.push_back( static_cast<uint8_t>( invertedSize >> 8 ) );
+    result.insert( result.end(), payload.begin(), payload.end() );
+
+    Adler32Calculator adler32;
+    adler32.reset();
+    adler32.update( payload.data(), payload.size() );
+    const auto checksum = adler32.adler32();
+    for ( size_t i = 0; i < 4; ++i ) {
+        result.push_back( static_cast<uint8_t>( checksum >> ( 8 * ( 3 - i ) ) ) );
     }
     return result;
 }
@@ -157,6 +182,24 @@ testAnalyzeDetectsCRC32Mismatch()
 }
 
 
+void
+testAnalyzeDetectsZlibChecksumMismatch()
+{
+    const auto zlib = makeStoredZlib( { 'A', 'B' } );
+    REQUIRE( analyzeBytes( zlib ) == Error::NONE );
+
+    /* Corrupt the payload while keeping the stored Adler32 so only checksum verification can catch it. */
+    auto mutatedPayload = zlib;
+    REQUIRE( mutatedPayload.size() > 12 );
+    mutatedPayload[7] = 'C';
+    REQUIRE( analyzeBytes( mutatedPayload ) == Error::LENGTH_CHECKSUM_MISMATCH );
+
+    auto mutatedFooter = zlib;
+    mutatedFooter.back() ^= 0x01U;
+    REQUIRE( analyzeBytes( mutatedFooter ) == Error::LENGTH_CHECKSUM_MISMATCH );
+}
+
+
 int
 main()
 {
@@ -167,6 +210,7 @@ main()
     testInvalidSpecificationsThrow();
     testAnalyzeBgzfExtra();
     testAnalyzeDetectsCRC32Mismatch();
+    testAnalyzeDetectsZlibChecksumMismatch();
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";
 

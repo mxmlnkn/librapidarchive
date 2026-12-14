@@ -27,6 +27,7 @@
 #endif
 
 #include "AnalyzeFeatures.hpp"
+#include "adler32.hpp"
 #include "crc32.hpp"
 #include "definitions.hpp"
 #include "deflate.hpp"
@@ -411,6 +412,7 @@ analyze( UniqueFileReader        inputFile,
     std::vector<size_t> farthestBackreferences;
 
     CRC32Calculator crc32Calculator;
+    Adler32Calculator adler32Calculator;
 
     gzip::BitReader bitReader{ std::move( inputFile ) };
 
@@ -503,6 +505,7 @@ analyze( UniqueFileReader        inputFile,
                     return error;
                 }
 
+                adler32Calculator.reset();
                 zlibHeader = header;
                 block.setInitialWindow();
 
@@ -564,6 +567,9 @@ analyze( UniqueFileReader        inputFile,
 
             for ( const auto& buffer : buffers.data ) {
                 crc32Calculator.update( reinterpret_cast<const char*>( buffer.data() ), buffer.size() );
+                if ( fileType == FileType::ZLIB ) {
+                    adler32Calculator.update( buffer.data(), buffer.size() );
+                }
             }
         }
 
@@ -833,6 +839,16 @@ analyze( UniqueFileReader        inputFile,
             if ( features.contains( AnalyzeFeature::STREAM_INFO ) ) {
                 std::cout << "Zlib footer:\n";
                 std::cout << "    Adler32 : " << std::move( checksumAsString ).str() << "\n";
+            }
+
+            try {
+                if ( adler32Calculator.verify( footer.adler32 ) ) {
+                    std::cerr << "Validated Adler32 0x" << std::hex << adler32Calculator.adler32() << std::dec
+                              << " for zlib stream.\n";
+                }
+            } catch ( const std::domain_error& exception ) {
+                std::cerr << "Adler32 validation for zlib stream failed with: " << exception.what() << "\n";
+                checksumError = Error::LENGTH_CHECKSUM_MISMATCH;
             }
 
             zlibHeader = {};
