@@ -545,6 +545,7 @@ class Build(build_ext):
                     '-lwinpthread',
                     '-Wl,--no-whole-archive',
                 ]
+                ext.libraries = list(ext.libraries or []) + ['psapi']
 
             elif self.compiler.compiler_type == 'msvc':
                 ext.extra_compile_args = [
@@ -558,9 +559,11 @@ class Build(build_ext):
                     ext.extra_compile_args.append('/DLIBRAPIDARCHIVE_WITH_RPMALLOC')
                 if withIsal != 'disable':
                     ext.extra_compile_args.append('/DLIBRAPIDARCHIVE_WITH_ISAL')
+                windowsLibraries = ['psapi']
                 if withRpmalloc != 'disable':
                     # This list is from rpmalloc/build/ninja/msvc.py
-                    ext.libraries = ['kernel32', 'user32', 'shell32', 'advapi32']
+                    windowsLibraries += ['kernel32', 'user32', 'shell32', 'advapi32']
+                ext.libraries = list(ext.libraries or []) + windowsLibraries
 
             else:
                 # The default limit is ~33 M (1<<25) and 99 M seem to be enough to compile currently on GCC 11.

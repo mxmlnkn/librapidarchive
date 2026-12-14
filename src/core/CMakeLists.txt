@@ -31,6 +31,9 @@ target_sources(core INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/VectorView.hpp
 )
 target_link_libraries(core INTERFACE Threads::Threads filereader)
+if(WIN32)
+    target_link_libraries(core INTERFACE psapi)  # for GetProcessMemoryInfo in Memory.hpp
+endif()
 target_compile_features(core INTERFACE cxx_std_17)
 if(LIBRAPIDARCHIVE_WITH_VMSPLICE)
     target_compile_definitions(core INTERFACE LIBRAPIDARCHIVE_WITH_VMSPLICE)
