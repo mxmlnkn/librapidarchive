@@ -43,14 +43,14 @@ public:
 
 public:
     ParallelBitStringFinder( UniqueFileReader fileReader,
-                             uint64_t bitStringToFind,
-                             size_t parallelization = std::max( 1U, availableCores() / 8U ),
+                             uint64_t         bitStringToFind,
+                             size_t           parallelization = 0,
                              size_t           requestedBytes = 0,
                              size_t           fileBufferSizeBytes = 1_Mi ) :
         BaseType( std::move( fileReader ),
                   bitStringToFind,
-                  chunkSize( fileBufferSizeBytes, requestedBytes, parallelization ) ),
-        m_threadPool( checkedParallelization( parallelization ) )
+                  chunkSize( fileBufferSizeBytes, requestedBytes, resolveParallelization( parallelization ) ) ),
+        m_threadPool( resolveParallelization( parallelization ) )
     {}
 
     /** @note This overload is used for the tests but can also be useful for other things. */
@@ -59,7 +59,7 @@ public:
                              uint64_t    bitStringToFind,
                              size_t      parallelization ) :
         BaseType( UniqueFileReader(), bitStringToFind ),
-        m_threadPool( checkedParallelization( parallelization ) )
+        m_threadPool( resolveParallelization( parallelization ) )
     {
         this->m_buffer.assign( buffer, buffer + size );
     }
@@ -103,14 +103,13 @@ private:
     };
 
 private:
-    /* A zero-thread pool cannot run the submitted subchunk scans and would make ceilDiv divide by zero. */
+    /* Zero selects the automatic thread count: one finder thread per eight available logical cores. */
     [[nodiscard]] static size_t
-    checkedParallelization( const size_t parallelization )
+    resolveParallelization( const size_t parallelization )
     {
-        if ( parallelization == 0 ) {
-            throw std::invalid_argument( "Parallelization must be at least 1!" );
-        }
-        return parallelization;
+        return parallelization > 0
+               ? parallelization
+               : std::max( size_t{ 1 }, static_cast<size_t>( availableCores() ) / 8U );
     }
 
     [[nodiscard]] static constexpr size_t

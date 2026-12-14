@@ -250,10 +250,15 @@ testStopAndRestart()
 
 
 void
-testZeroParallelizationThrows()
+testZeroParallelizationUsesAutomaticWorkers()
 {
-    const std::vector<char> buffer( 4096, '\0' );
-    REQUIRE_THROWS( ParallelBitStringFinder<48>( buffer.data(), buffer.size(), 0x314159265359ULL, 0 ) );
+    const std::vector<char> buffer{ 0, 0x31, 0x41, 0x59, 0x26, 0x53, 0x59 };
+    ParallelBitStringFinder<48> finder( buffer.data(), buffer.size(), 0x314159265359ULL, /* parallelization */ 0 );
+    const auto match = finder.find();
+    REQUIRE( match.has_value() );
+    if ( match ) {
+        REQUIRE_EQUAL( *match, 8U );
+    }
 }
 
 
@@ -271,7 +276,7 @@ main()
     //testSingleBitAtChunkBoundary();
 
     testStopAndRestart();
-    testZeroParallelizationThrows();
+    testZeroParallelizationUsesAutomaticWorkers();
 
     /* 0-size bit strings to find arguably makes no sense to test for. */
     //testBitStringFinder<0>( 0b0, {}, {} );

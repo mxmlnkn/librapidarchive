@@ -55,18 +55,14 @@ public:
                        size_t                      blockFinderParallelism = 0 ) :
         m_sharedFileReader( ensureSharedFileReader( std::move( fileReader ) ) ),
         m_fetcherParallelization( parallelization == 0 ? rapidgzip::availablePhysicalCores() : parallelization ),
-        m_finderParallelization( blockFinderParallelism == 0
-                                 ? std::clamp( rapidgzip::ceilDiv( m_fetcherParallelization, size_t{ 8 } ),
-                                               size_t{ 1 }, size_t{ 8 } )
-                                 : blockFinderParallelism ),
         m_startBlockFinder(
-            [&] ()
+            [this, blockFinderParallelism] ()
             {
                 return std::make_shared<BlockFinder>(
                     std::make_unique<rapidgzip::ParallelBitStringFinder<bzip2::MAGIC_BITS_SIZE> >(
                         m_sharedFileReader->clone(),
                         bzip2::MAGIC_BITS_BLOCK,
-                        m_finderParallelization
+                        blockFinderParallelism
                 ) );
             } )
     {
@@ -547,8 +543,6 @@ private:
 
 private:
     size_t const m_fetcherParallelization;
-    /** The block finder needs fewer threads than the fetcher, but one thread can limit high-core runs. */
-    size_t const m_finderParallelization;
 
     std::function<std::shared_ptr<BlockFinder>( void )> const m_startBlockFinder;
 

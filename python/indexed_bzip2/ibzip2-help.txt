@@ -38,9 +38,8 @@ Usage:
                                 --list-compressed-offsets. If an optional
                                 integer >= 1 is given, then that is the
                                 number of threads to use for finding bzip2
-                                blocks. If 0 is given, the finder
-                                parallelism is chosen automatically from
-                                the decoder parallelism (1 to 8). (default:
+                                blocks. If 0 is given, then the number of
+                                threads is chosen automatically. (default:
                                 1)
 
  Output options:

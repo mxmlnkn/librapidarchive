@@ -342,6 +342,15 @@ testStreamingOffsets( const std::filesystem::path& dataFolder )
     callCLI( "./ibzip2", ibzip2CLI, { "-f", "--list-offsets", listPath, compressedPath } );
     REQUIRE_EQUAL( readTextFile( listPath ), readTextFile( exportPath ) );
 
+    /* -p 0 selects automatic finder parallelism. */
+    const auto autoParallelOffsetPath = ( tmpFolder.path() / "auto-parallel.offsets" ).string();
+    const auto singleParallelOffsetPath = ( tmpFolder.path() / "single-parallel.offsets" ).string();
+    callCLI( "./ibzip2", ibzip2CLI,
+             { "-f", "-l", singleParallelOffsetPath, "-p", "1", compressedPath } );
+    callCLI( "./ibzip2", ibzip2CLI,
+             { "-f", "-l", autoParallelOffsetPath, "-p", "0", compressedPath } );
+    REQUIRE_EQUAL( readTextFile( autoParallelOffsetPath ), readTextFile( singleParallelOffsetPath ) );
+
 #if !defined( _WIN32 )
     /* A dash writes the index to stdout when the decoded data goes to a file. */
     const auto stdoutPath = ( tmpFolder.path() / "stdout.index" ).string();

@@ -154,7 +154,7 @@ ibzip2CLI( int argc, char const* const* argv )
       "This only has an effect for the parallel decoder and the block finder used by "
       "--list-compressed-offsets. "
       "If an optional integer >= 1 is given, then that is the number of threads to use for finding bzip2 blocks. "
-      "If 0 is given, the finder parallelism is chosen automatically from the decoder parallelism (1 to 8).",
+      "If 0 is given, then the number of threads is chosen automatically.",
       cxxopts::value<unsigned int>()->default_value( "1" ) );
 
     options.add_options( "Compression" )
@@ -530,7 +530,7 @@ ibzip2CLI( int argc, char const* const* argv )
         auto sharedInputFile = ensureSharedFileReader( std::move( args.inputFile ) );
 
         const auto offsets = findCompressedBlocks(
-            *sharedInputFile, blockFinderParallelism > 0 ? blockFinderParallelism : defaultPhysicalCores,
+            *sharedInputFile, blockFinderParallelism,
             static_cast<unsigned int>( bufferSize > 0 ? bufferSize : 32_Ki ) );
         dumpOffsets( offsets, [&compressedOffsetsFile] ( const void* data, const size_t size )
                      { compressedOffsetsFile->write( data, size ); } );
