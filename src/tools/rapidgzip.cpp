@@ -307,6 +307,9 @@ compressBgzfParallel( FileReader&                    inputFile,
             }
             bytesRead += nBytesRead;
         }
+        if ( inputFile.fail() ) {
+            throw std::runtime_error( "Failed to read input for BGZF compression!" );
+        }
         if ( bytesRead == 0 ) {
             break;
         }
