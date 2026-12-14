@@ -1233,100 +1233,23 @@ public:
             return;
         }
 
-        /* Block offset is complete, check if line offsets are complete by checking the last one. */
-        uint64_t processedBytes{ m_newlineOffsets.empty() ? 0 : m_newlineOffsets.back().uncompressedOffsetInBytes };
+        /* Block offsets are complete. Check whether line offsets already reach the file end. */
+        const uint64_t processedBytes =
+            m_newlineOffsets.empty() ? 0 : m_newlineOffsets.back().uncompressedOffsetInBytes;
         if ( const auto fileSize = size(); fileSize && !m_newlineOffsets.empty() && ( processedBytes >= fileSize ) ) {
             return;
         }
 
-        /* This may be necessary when the block map has been finalized because an index without line information
-         * has been imported! In that case, we need to gather line information manually like a user would. */
-
-        /* Collect line offsets until the next chunk offset has been added to the map. Then, we can look for the
-         * line number at that exact chunk offset and insert it and clear our temporary results. */
-        uint64_t processedLines{ m_newlineOffsets.empty() ? 0 : m_newlineOffsets.back().lineOffset };
-        /** Index i stores the byte offset for the (processedLines + i)-th line. */
-        std::vector<uint64_t> newlineOffsets;
-
-        const auto collectLineOffsets =
-            [this, &processedLines, &newlineOffsets, &processedBytes, newlineCharacter = m_newlineCharacter.value()]
-            ( const std::shared_ptr<rapidgzip::ChunkData>& chunkData,
-              const size_t                                 offsetInChunk,
-              const size_t                                 dataToWriteSize )
-            {
-                /* Iterate over the requested data range of the chunk and collect byte offsets for every newline. */
-                using rapidgzip::deflate::DecodedData;
-                for ( auto it = DecodedData::Iterator( *chunkData, offsetInChunk, dataToWriteSize );
-                      static_cast<bool>( it ); ++it )
-                {
-                    const auto& [buffer, size] = *it;
-
-                    const std::string_view view{ reinterpret_cast<const char*>( buffer ), size };
-                    for ( auto position = view.find( newlineCharacter, 0 );
-                          position != std::string_view::npos;
-                          position = view.find( newlineCharacter, position + 1 ) )
-                    {
-                        newlineOffsets.emplace_back( processedBytes + position );
-                    }
-
-                    processedBytes += size;
-                }
-
-                /* Iterate over all found newline offsets and start inserting an actual byte->newline offset pair
-                 * but only once per chunk to reduce the index size. */
-                auto it = newlineOffsets.begin();
-                while ( it != newlineOffsets.end() ) {
-                    const auto chunkInfo = m_blockMap->findDataOffset( *it );
-                    if ( !chunkInfo.contains( *it ) ) {
-                        /* I don't think this can happen. It happens when the currently processed chunk
--                        * is not yet registered in the chunk map. */
-                        std::cerr << "[Warning] Offset in processed chunk was not found in chunk map!\n";
-                        break;
-                    }
-
-                    if ( m_newlineOffsets.empty() || ( m_newlineOffsets.back().uncompressedOffsetInBytes != *it ) ) {
-                        NewlineOffset newlineOffset;
-                        newlineOffset.lineOffset = static_cast<uint64_t>( std::distance( newlineOffsets.begin(), it ) )
-                                                   + processedLines;
-                        newlineOffset.uncompressedOffsetInBytes = chunkInfo.decodedOffsetInBytes;
-
-                        if ( !m_newlineOffsets.empty() ) {
-                            if ( m_newlineOffsets.back().uncompressedOffsetInBytes >= *it ) {
-                                std::stringstream message;
-                                message << "Got earlier or equal chunk offset than the last processed one! "
-                                        << "Last newline byte offset: "
-                                        << m_newlineOffsets.back().uncompressedOffsetInBytes
-                                        << ", found newline byte offset: " << *it;
-                                throw std::logic_error( std::move( message ).str() );
-                            }
-
-                            if ( m_newlineOffsets.back().lineOffset > newlineOffset.lineOffset ) {
-                                throw std::logic_error( "Got earlier line offset than the last processed one!" );
-                            }
-                        }
-
-                        m_newlineOffsets.emplace_back( newlineOffset );
-                    }
-
-                    /* Skip over all newlines still in the last processed chunk. */
-                    while ( ( it != newlineOffsets.end() ) && chunkInfo.contains( *it ) ) {
-                        ++it;
-                    }
-                }
-
-                processedLines += static_cast<uint64_t>( std::distance( newlineOffsets.begin(), it ) );
-                newlineOffsets.erase( newlineOffsets.begin(), it );
-            };
-
+        /* Replay chunk decoding and feed each decoded chunk range to the same handler used by the automatic
+         * chunk indexing callback. This repairs line offsets after importing an index without line information. */
         seekTo( processedBytes );
-        read( collectLineOffsets );
+        read( [this] ( const auto& chunkData, const auto offsetInChunk, const auto dataToWriteSize ) {
+                  this->gatherLineOffsets( chunkData, offsetInChunk, dataToWriteSize );
+              } );
 
-        /* Insert information for the end-of-file offset. */
-        if ( m_newlineOffsets.empty() || ( processedBytes > m_newlineOffsets.back().uncompressedOffsetInBytes ) ) {
-            NewlineOffset newlineOffset;
-            newlineOffset.uncompressedOffsetInBytes = processedBytes;
-            newlineOffset.lineOffset = processedLines + newlineOffsets.size();
-            m_newlineOffsets.emplace_back( newlineOffset );
+        /* Empty streams never invoke the read functor but still need an offset 0 entry. */
+        if ( m_newlineOffsets.empty() ) {
+            m_newlineOffsets.emplace_back( NewlineOffset{ 0, 0 } );
         }
     }
 
@@ -1489,7 +1412,9 @@ private:
     }
 
     void
-    gatherLineOffsets( const std::shared_ptr<const ChunkData>& chunk )
+    gatherLineOffsets( const std::shared_ptr<const ChunkData>& chunk,
+                       const size_t                            offsetInChunk = 0,
+                       const size_t                            dataToWriteSize = std::numeric_limits<size_t>::max() )
     {
         if ( !m_newlineCharacter.has_value() ) {
             return;
@@ -1498,13 +1423,41 @@ private:
         if ( !chunk ) {
             throw std::logic_error( "ParallelGzipReader::gatherLineOffsets should only be called with valid chunk!" );
         }
+        if ( chunk->configuration.newlineCharacter != m_newlineCharacter ) {
+            throw std::logic_error( "Newline character in subchunk does not match the configured one!" );
+        }
+
+        const auto chunkSize = chunk->decodedSizeInBytes;
+        if ( offsetInChunk > chunkSize ) {
+            throw std::logic_error( "Line offset range starts after the chunk!" );
+        }
+        const auto rangeEnd = offsetInChunk + std::min( dataToWriteSize, chunkSize - offsetInChunk );
+
+        const auto countNewlines =
+            [newlineCharacter = m_newlineCharacter.value()] ( const ChunkData& chunkData,
+                                                              const size_t    offset,
+                                                              const size_t    size )
+            {
+                uint64_t newlineCount{ 0 };
+                using rapidgzip::deflate::DecodedData;
+                for ( auto it = DecodedData::Iterator( chunkData, offset, size );
+                      static_cast<bool>( it ); ++it )
+                {
+                    const auto& [buffer, bufferSize] = *it;
+                    const std::string_view view{ reinterpret_cast<const char*>( buffer ), bufferSize };
+                    newlineCount += static_cast<uint64_t>( std::count( view.begin(), view.end(), newlineCharacter ) );
+                }
+                return newlineCount;
+            };
 
         for ( const auto& subchunk : chunk->subchunks() ) {
-            if ( !subchunk.newlineCount ) {
-                throw std::logic_error( "Newline count in subchunk is missing!" );
-            }
-            if ( chunk->configuration.newlineCharacter != m_newlineCharacter ) {
-                throw std::logic_error( "Newline character in subchunk does not match the configured one!" );
+            const auto subchunkBegin = subchunk.decodedOffset;
+            const auto subchunkEnd = subchunkBegin + subchunk.decodedSize;
+
+            const auto overlapBegin = std::max( subchunkBegin, offsetInChunk );
+            const auto overlapEnd = std::min( subchunkEnd, rangeEnd );
+            if ( overlapBegin >= overlapEnd ) {
+                continue;
             }
 
             const auto blockInfo = m_blockMap->getEncodedOffset( subchunk.encodedOffset );
@@ -1515,22 +1468,47 @@ private:
                 throw std::logic_error( std::move( message ).str() );
             }
 
+            const auto overlapGlobalBegin = blockInfo->decodedOffsetInBytes + ( overlapBegin - subchunkBegin );
+            const auto overlapGlobalEnd = blockInfo->decodedOffsetInBytes + ( overlapEnd - subchunkBegin );
+
             if ( m_newlineOffsets.empty() ) {
+                if ( overlapGlobalBegin != 0 ) {
+                    throw std::logic_error( "First line offset must start at decoded offset 0!" );
+                }
                 m_newlineOffsets.emplace_back( NewlineOffset{ 0, 0 } );
             }
 
-            const auto& lastLineCount = m_newlineOffsets.back();
-            if ( lastLineCount.uncompressedOffsetInBytes != blockInfo->decodedOffsetInBytes ) {
+            const auto& lastLineOffsets = m_newlineOffsets.back();
+            if ( overlapGlobalBegin != lastLineOffsets.uncompressedOffsetInBytes ) {
                 std::stringstream message;
                 message << "Did not find line count for preceding decompressed offset: "
-                        << formatBytes( blockInfo->decodedOffsetInBytes );
+                        << formatBytes( overlapGlobalBegin );
                 throw std::logic_error( std::move( message ).str() );
             }
 
-            m_newlineOffsets.emplace_back( NewlineOffset{
-                    lastLineCount.lineOffset + subchunk.newlineCount.value(),
-                    blockInfo->decodedOffsetInBytes + subchunk.decodedSize
-                } );
+            uint64_t newlineCount{ 0 };
+            if ( ( overlapBegin == subchunkBegin ) && ( overlapEnd == subchunkEnd ) && subchunk.newlineCount ) {
+                newlineCount = *subchunk.newlineCount;
+            } else {
+                /* Imported BGZF chunks may lack cached newline counts, and partial ranges need a fresh count. */
+                newlineCount = countNewlines( *chunk, overlapBegin, overlapEnd - overlapBegin );
+            }
+
+            const auto endLineOffset = lastLineOffsets.lineOffset + newlineCount;
+            if ( overlapGlobalEnd == lastLineOffsets.uncompressedOffsetInBytes ) {
+                if ( endLineOffset != lastLineOffsets.lineOffset ) {
+                    throw std::logic_error( "Got different line offset for the same uncompressed offset!" );
+                }
+                continue;
+            }
+            if ( overlapGlobalEnd < lastLineOffsets.uncompressedOffsetInBytes ) {
+                throw std::logic_error( "Got earlier chunk offset than the last processed one!" );
+            }
+            if ( endLineOffset < lastLineOffsets.lineOffset ) {
+                throw std::logic_error( "Got earlier line offset than the last processed one!" );
+            }
+
+            m_newlineOffsets.emplace_back( NewlineOffset{ endLineOffset, overlapGlobalEnd } );
         }
     }
 

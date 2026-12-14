@@ -147,7 +147,7 @@ struct ChunkData :
         size_t decodedOffset{ 0 };
         uint64_t encodedSize{ 0 };
         size_t decodedSize{ 0 };
-        std::optional<size_t> newlineCount{};
+        std::optional<uint64_t> newlineCount{};
         SharedWindow window{};
         std::vector<bool> usedWindowSymbols{};
     };
@@ -392,15 +392,16 @@ public:
             /* Count lines if requested. */
             if ( configuration.newlineCharacter && !subchunk.newlineCount ) {
                 const auto tNewlineStart = now();
-                size_t newlineCount = 0;
+                uint64_t newlineCount = 0;
                 using rapidgzip::deflate::DecodedData;
                 for ( auto it = DecodedData::Iterator( *this, subchunk.decodedOffset, subchunk.decodedSize );
                       static_cast<bool>( it ); ++it )
                 {
                     const auto& [buffer, size] = *it;
-                    newlineCount += std::count( reinterpret_cast<const char*>( buffer ),
-                                                reinterpret_cast<const char*>( buffer ) + size,
-                                                configuration.newlineCharacter.value() );
+                    newlineCount += static_cast<uint64_t>(
+                        std::count( reinterpret_cast<const char*>( buffer ),
+                                    reinterpret_cast<const char*>( buffer ) + size,
+                                    configuration.newlineCharacter.value() ) );
                 }
                 subchunk.newlineCount = newlineCount;
                 newlineCountDuration += duration( tNewlineStart );
@@ -596,7 +597,7 @@ public:
     uint64_t maxEncodedOffsetInBits{ std::numeric_limits<uint64_t>::max() };
     /* Initialized with size() after thread has finished writing into ChunkData. Redundant but avoids a lock
      * because the marker replacement will momentarily lead to different results returned by size! */
-    uint64_t decodedSizeInBytes{ 0 };
+    size_t decodedSizeInBytes{ 0 };
     /* This is currently only set in @ref finalize and used in @ref setEncodedOffset to initialize
      * @ref encodedSizeInBits. */
     uint64_t encodedEndOffsetInBits{ std::numeric_limits<uint64_t>::max() };

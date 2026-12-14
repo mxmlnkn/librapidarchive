@@ -2287,6 +2287,109 @@ testImportWithoutLineOffsetsClearsStaleLineState()
 
 
 void
+testGatherLineOffsetsForBlocksWithoutNewlines()
+{
+    const auto testRoundTrip =
+        [] ( const std::vector<uint8_t>& decoded,
+             const std::vector<uint8_t>& compressed,
+             const bool                  requireMultipleBlocks )
+        {
+            rapidgzip::ParallelGzipReader<rapidgzip::ChunkData> indexReader(
+                std::make_unique<BufferViewFileReader>( compressed ), /* parallelization */ 2, /* chunk size */ 4_Ki );
+            indexReader.read( -1, nullptr );
+            const auto indexWithoutLines = indexReader.gzipIndex();
+            REQUIRE( !indexWithoutLines.hasLineOffsets );
+            if ( requireMultipleBlocks ) {
+                REQUIRE( indexWithoutLines.checkpoints.size() > 2 );
+            } else {
+                REQUIRE( indexWithoutLines.checkpoints.size() >= 2 );
+            }
+
+            rapidgzip::ParallelGzipReader<rapidgzip::ChunkData> reader(
+                std::make_unique<BufferViewFileReader>( compressed ), /* parallelization */ 2, /* chunk size */ 4_Ki );
+            reader.setNewlineCharacter( '\n' );
+            reader.setBlockOffsets( indexWithoutLines );
+            reader.gatherLineOffsets();
+            const auto indexWithLines = reader.gzipIndex( true );
+            REQUIRE( indexWithLines.hasLineOffsets );
+            REQUIRE_EQUAL( indexWithLines.checkpoints.size(), indexWithoutLines.checkpoints.size() );
+            REQUIRE_EQUAL( indexWithLines.checkpoints.front().uncompressedOffsetInBytes, uint64_t( 0 ) );
+            REQUIRE_EQUAL( indexWithLines.checkpoints.back().uncompressedOffsetInBytes,
+                           static_cast<uint64_t>( decoded.size() ) );
+
+            const auto expectedLineOffset =
+                [&decoded] ( const uint64_t offset )
+                {
+                    return static_cast<uint64_t>(
+                        std::count(
+                            decoded.begin(),
+                            decoded.begin() + static_cast<std::ptrdiff_t>( offset ),
+                            static_cast<uint8_t>( '\n' ) ) );
+                };
+            for ( const auto& checkpoint : indexWithLines.checkpoints ) {
+                REQUIRE_EQUAL( checkpoint.lineOffset,
+                               expectedLineOffset( checkpoint.uncompressedOffsetInBytes ) );
+            }
+
+            std::vector<char> writtenIndex;
+            writeGzipIndex(
+                indexWithLines,
+                [&writtenIndex] ( const void* buffer, const size_t size )
+                {
+                    const auto* const bytes = static_cast<const char*>( buffer );
+                    writtenIndex.insert( writtenIndex.end(), bytes, bytes + size );
+                },
+                IndexFormat::GZTOOL_WITH_LINES );
+
+            const auto rereadIndex = readGzipIndex(
+                std::make_unique<BufferViewFileReader>( writtenIndex ),
+                std::make_unique<BufferViewFileReader>( compressed ) );
+            REQUIRE( rereadIndex.hasLineOffsets );
+            REQUIRE_EQUAL( rereadIndex.checkpoints.size(), indexWithLines.checkpoints.size() );
+            for ( size_t i = 0; i < std::min( rereadIndex.checkpoints.size(),
+                                              indexWithLines.checkpoints.size() ); ++i ) {
+                const auto& reread = rereadIndex.checkpoints[i];
+                const auto& original = indexWithLines.checkpoints[i];
+                REQUIRE_EQUAL( reread.compressedOffsetInBits, original.compressedOffsetInBits );
+                REQUIRE_EQUAL( reread.uncompressedOffsetInBytes, original.uncompressedOffsetInBytes );
+                REQUIRE_EQUAL( reread.lineOffset, original.lineOffset );
+            }
+        };
+
+    /* Newline-free input must still produce entries for offset 0 and EOF with line offset 0. */
+    {
+        const std::vector<uint8_t> decoded( 64, static_cast<uint8_t>( 'A' ) );
+        const auto compressed = compressWithZlib<std::vector<uint8_t> >( decoded );
+        testRoundTrip( decoded, compressed, /* requireMultipleBlocks */ false );
+    }
+
+    /* Concatenated members with newlines only in the last member create chunks without newlines before it. */
+    {
+        constexpr size_t MEMBER_COUNT = 5;
+        constexpr size_t MEMBER_SIZE = 16_Ki;
+        std::vector<uint8_t> decoded;
+        std::vector<uint8_t> compressed;
+        for ( size_t member = 0; member < MEMBER_COUNT; ++member ) {
+            const auto memberData = createRandomData( MEMBER_SIZE, DNA_SYMBOLS );
+            std::vector<uint8_t> memberBytes( memberData.size() );
+            std::transform( memberData.begin(), memberData.end(), memberBytes.begin(),
+                            [] ( const auto value ) { return static_cast<uint8_t>( value ); } );
+            if ( member + 1 == MEMBER_COUNT ) {
+                for ( size_t i = 0; i < memberBytes.size(); i += 137 ) {
+                    memberBytes[i] = static_cast<uint8_t>( '\n' );
+                }
+            }
+            const auto memberCompressed = compressWithZlib<std::vector<uint8_t> >(
+                memberBytes, CompressionStrategy::HUFFMAN_ONLY );
+            decoded.insert( decoded.end(), memberBytes.begin(), memberBytes.end() );
+            compressed.insert( compressed.end(), memberCompressed.begin(), memberCompressed.end() );
+        }
+        testRoundTrip( decoded, compressed, /* requireMultipleBlocks */ true );
+    }
+}
+
+
+void
 testImportedFirstCheckpointDecodedSizeIsValidated( const std::filesystem::path& rootFolder )
 {
     const auto compressed = readFile<std::vector<uint8_t> >( rootFolder / "base64-256KiB.bgz" );
@@ -2552,6 +2655,7 @@ main( int    argc,
     testEmptyGzipIndexReimport( rootFolder );
     testImportedIndexRequiresFirstCheckpoint( rootFolder );
     testImportWithoutLineOffsetsClearsStaleLineState();
+    testGatherLineOffsetsForBlocksWithoutNewlines();
     testOperationsAfterCloseThrow( rootFolder );
     testRejectedIndexImportLeavesReaderUnchanged( rootFolder );
     testMalformedDirectIndexIsRejected( rootFolder );
