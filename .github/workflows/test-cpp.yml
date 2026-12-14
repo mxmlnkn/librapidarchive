@@ -405,6 +405,32 @@ jobs:
         ctest --test-dir build-32 --output-on-failure -j 1 \
           -R 'testBZ2Reader|testParallelBZ2Reader|testBitStringFinder|testParallelBitStringFinder|testGzipBlockFinder|testBzip2Compressor'
 
+  Check-Big-Endian:
+    name: Check Big-Endian
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+        submodules: recursive
+
+    - name: Enable problem matchers
+      run: |
+        echo "::add-matcher::.github/problem-matchers/gcc.json"
+        echo "::add-matcher::.github/problem-matchers/cmake.json"
+
+    - name: Install System Dependencies
+      run: |
+        aptPackages="g++-s390x-linux-gnu qemu-user ninja-build";
+        sudo apt-get -y install $aptPackages || { sudo apt-get update && sudo apt-get -y install $aptPackages; }
+
+    - name: Build and Run Big-Endian Tests
+      env:
+        REQUIRE_BIG_ENDIAN: '1'
+      run: bash src/tests/testBigEndian.sh s390x
+
   Sanitize:
     name: Sanitize
 
