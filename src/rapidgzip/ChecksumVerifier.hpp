@@ -188,8 +188,7 @@ public:
             const auto streamFullyContained =
                 canVerifyNextStream || ( i > 0 )
                 || ( ( streamChecksum == ChecksumType::CRC32 )
-                     && ( ( chunkDecodedOffset + footer.blockBoundary.decodedOffset ) < ( 1ULL << 32U ) )
-                     && ( footer.blockBoundary.decodedOffset == footer.gzipFooter.uncompressedSize ) );
+                     && chunkStartsAtStreamStart( chunkData.configuration.fileType, chunkDecodedOffset, footer ) );
 
             if ( streamFullyContained ) {
                 bool verified = false;
@@ -239,6 +238,18 @@ public:
     }
 
 private:
+    [[nodiscard]] static bool
+    chunkStartsAtStreamStart( const FileType  fileType,
+                              const uintmax_t chunkDecodedOffset,
+                              const Footer&   footer )
+    {
+        /* A matching chunk-relative ISIZE confirms that the chunk started at the member boundary. For BGZF
+         * blocks this works beyond a 4 GiB global decoded offset because each block is at most 64 KiB. */
+        return ( footer.blockBoundary.decodedOffset == footer.gzipFooter.uncompressedSize )
+               && ( ( fileType == FileType::BGZF )
+                    || ( ( chunkDecodedOffset + footer.blockBoundary.decodedOffset ) < ( 1ULL << 32U ) ) );
+    }
+
     static void
     updateAdler32( Adler32Calculator& adler32,
                    const ChunkData&   chunkData,
@@ -280,8 +291,8 @@ private:
                 if ( lastStreamEndDecodedOffset ) {
                     streamStart = lastStreamEndDecodedOffset;
                 } else if ( ( chunkDecodedOffset == 0 )
-                            || ( ( ( chunkDecodedOffset + footer.blockBoundary.decodedOffset ) < ( 1ULL << 32U ) )
-                                 && ( footer.blockBoundary.decodedOffset == footer.gzipFooter.uncompressedSize ) ) ) {
+                            || chunkStartsAtStreamStart( chunkData.configuration.fileType,
+                                                         chunkDecodedOffset, footer ) ) {
                     streamStart = chunkDecodedOffset;
                 }
             } else {

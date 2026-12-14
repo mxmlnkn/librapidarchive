@@ -1788,6 +1788,97 @@ testExternalCRC32( const std::filesystem::path& rootFolder )
 
 
 void
+testChecksumVerifierLargeDecodedOffset()
+{
+    const std::vector<uint8_t> decodedData( 32, 0x5A );
+    rapidgzip::CRC32Calculator dataCRC32;
+    dataCRC32.setEnabled( true );
+    dataCRC32.update( decodedData.data(), decodedData.size() );
+    const auto expectedCRC32 = dataCRC32.crc32();
+    constexpr uintmax_t LARGE_DECODED_OFFSET = ( uintmax_t{ 1 } << 32U ) + 123456U;
+
+    const auto makeChunk =
+        [&decodedData] ( const FileType fileType,
+                         const uint32_t footerCRC32,
+                         const uint32_t uncompressedSize,
+                         const uint64_t encodedOffsetInBits = 64 )
+        {
+            rapidgzip::ChunkData chunk;
+            chunk.configuration.fileType = fileType;
+            chunk.configuration.crc32Enabled = true;
+            chunk.setCRC32Enabled( true );
+            chunk.encodedOffsetInBits = encodedOffsetInBits;
+            chunk.encodedSizeInBits = 64;
+            chunk.append( deflate::DecodedVector( decodedData.begin(), decodedData.end() ) );
+            chunk.decodedSizeInBytes = decodedData.size();
+
+            Footer footer;
+            footer.blockBoundary.encodedOffset = chunk.encodedSizeInBits;
+            footer.blockBoundary.decodedOffset = decodedData.size();
+            footer.gzipFooter.crc32 = footerCRC32;
+            footer.gzipFooter.uncompressedSize = uncompressedSize;
+            chunk.appendFooter( footer );
+            return chunk;
+        };
+
+    /* A BGZF block start remains a known stream start beyond 4 GiB decoded offset after a seek. */
+    {
+        const auto chunk = makeChunk( FileType::BGZF, expectedCRC32, decodedData.size() );
+        rapidgzip::ChecksumVerifier verifier;
+        verifier.setEnabled( true );
+        verifier.resetState( LARGE_DECODED_OFFSET + 100 );
+        verifier.processChunk( chunk, LARGE_DECODED_OFFSET );
+        REQUIRE_EQUAL( verifier.verifiedCRC32Count(), 1U );
+    }
+
+    /* A corrupted CRC32 in such a BGZF block must still be rejected. */
+    {
+        const auto chunk = makeChunk( FileType::BGZF, expectedCRC32 ^ 0x1U, decodedData.size() );
+        rapidgzip::ChecksumVerifier verifier;
+        verifier.setEnabled( true );
+        verifier.resetState( LARGE_DECODED_OFFSET + 100 );
+        bool threw{ false };
+        try {
+            verifier.processChunk( chunk, LARGE_DECODED_OFFSET );
+        } catch ( const std::domain_error& ) {
+            threw = true;
+        }
+        REQUIRE( threw );
+    }
+
+    /* A corrupted ISIZE in a following BGZF block must be rejected independently of CRC verification. */
+    {
+        const auto validChunk = makeChunk( FileType::BGZF, expectedCRC32, decodedData.size() );
+        const auto badChunk = makeChunk( FileType::BGZF, expectedCRC32, decodedData.size() + 1, 128 );
+        rapidgzip::ChecksumVerifier verifier;
+        verifier.setEnabled( true );
+        verifier.resetState( LARGE_DECODED_OFFSET + 100 );
+        verifier.processChunk( validChunk, LARGE_DECODED_OFFSET );
+        bool threw{ false };
+        std::string message;
+        try {
+            verifier.processChunk( badChunk, LARGE_DECODED_OFFSET + decodedData.size() );
+        } catch ( const std::exception& exception ) {
+            threw = true;
+            message = exception.what();
+        }
+        REQUIRE( threw );
+        REQUIRE( message.find( "Mismatching size" ) != std::string::npos );
+    }
+
+    /* Non-BGZF out-of-sync chunks must keep the modulo-2^32 ambiguity guard. */
+    {
+        const auto chunk = makeChunk( FileType::GZIP, expectedCRC32, decodedData.size() );
+        rapidgzip::ChecksumVerifier verifier;
+        verifier.setEnabled( true );
+        verifier.resetState( LARGE_DECODED_OFFSET + 100 );
+        verifier.processChunk( chunk, LARGE_DECODED_OFFSET );
+        REQUIRE_EQUAL( verifier.verifiedCRC32Count(), 0U );
+    }
+}
+
+
+void
 testRawDeflateExternalCRC( const std::filesystem::path& rootFolder )
 {
     const auto first = readFile<std::vector<uint8_t> >( rootFolder / "base64-32KiB.deflate" );
@@ -1953,6 +2044,125 @@ testChecksumEnableAfterReadingWithPrefetch( const std::filesystem::path& rootFol
     }
     REQUIRE( threw );
     REQUIRE( what.find( "Mismatching CRC32" ) != std::string::npos );
+}
+
+
+[[nodiscard]] std::vector<uint8_t>
+makeBgzfWithTwoStoredBlocks( const std::vector<uint8_t>& first,
+                             const std::vector<uint8_t>& second,
+                             size_t&                     secondBlockByteOffset )
+{
+    std::vector<uint8_t> deflate;
+    const auto appendStoredBlock =
+        [&deflate] ( const std::vector<uint8_t>& data, const bool isFinal ) {
+            deflate.push_back( isFinal ? 0x01 : 0x00 );
+            const auto length = static_cast<uint16_t>( data.size() );
+            const auto invertedLength = static_cast<uint16_t>( ~length );
+            deflate.push_back( static_cast<uint8_t>( length & 0xFF ) );
+            deflate.push_back( static_cast<uint8_t>( length >> 8 ) );
+            deflate.push_back( static_cast<uint8_t>( invertedLength & 0xFF ) );
+            deflate.push_back( static_cast<uint8_t>( invertedLength >> 8 ) );
+            deflate.insert( deflate.end(), data.begin(), data.end() );
+        };
+    appendStoredBlock( first, false );
+    secondBlockByteOffset = 18 + deflate.size();
+    appendStoredBlock( second, true );
+
+    auto payload = first;
+    payload.insert( payload.end(), second.begin(), second.end() );
+
+    const auto totalSize = 18U + deflate.size() + 8U;
+    std::vector<uint8_t> block( totalSize );
+    static constexpr std::array<uint8_t, 12> HEADER{
+        0x1F, 0x8B, 0x08, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0x06, 0x00
+    };
+    std::copy( HEADER.begin(), HEADER.end(), block.begin() );
+    block[12] = 'B';
+    block[13] = 'C';
+    block[14] = 0x02;
+    block[15] = 0x00;
+    const auto blockSize = static_cast<uint16_t>( totalSize - 1U );
+    block[16] = static_cast<uint8_t>( blockSize & 0xFFU );
+    block[17] = static_cast<uint8_t>( blockSize >> 8U );
+    std::copy( deflate.begin(), deflate.end(), block.begin() + 18 );
+
+    const auto checksum = crc32( payload.data(), payload.size() );
+    const auto uncompressedSize = static_cast<uint32_t>( payload.size() );
+    auto footer = block.end() - 8;
+    for ( size_t i = 0; i < 4; ++i ) {
+        footer[i] = static_cast<uint8_t>( ( checksum >> ( 8U * i ) ) & 0xFFU );
+        footer[4 + i] = static_cast<uint8_t>( ( uncompressedSize >> ( 8U * i ) ) & 0xFFU );
+    }
+    return block;
+}
+
+
+void
+testBgzfImportedMidMemberCheckpoint()
+{
+    const std::vector<uint8_t> first( 16, 'A' );
+    const std::vector<uint8_t> second( 16, 'B' );
+    size_t secondBlockByteOffset{ 0 };
+    auto encoded = makeBgzfWithTwoStoredBlocks( first, second, secondBlockByteOffset );
+    encoded.insert( encoded.end(), blockfinder::Bgzf::BGZF_FOOTER.begin(),
+                    blockfinder::Bgzf::BGZF_FOOTER.end() );
+
+    std::vector<uint8_t> expected = first;
+    expected.insert( expected.end(), second.begin(), second.end() );
+
+    const auto makeIndex =
+        [&] () {
+            GzipIndex index;
+            index.compressedSizeInBytes = encoded.size();
+            index.uncompressedSizeInBytes = expected.size();
+            index.windowSizeInBytes = 32_Ki;
+            index.checkpoints.resize( 2 );
+            index.checkpoints[0].compressedOffsetInBits = 18 * BYTE_SIZE;
+            index.checkpoints[0].uncompressedOffsetInBytes = 0;
+            index.checkpoints[1].compressedOffsetInBits = secondBlockByteOffset * BYTE_SIZE;
+            index.checkpoints[1].uncompressedOffsetInBytes = first.size();
+            index.windows = std::make_shared<WindowMap>();
+            for ( const auto& checkpoint : index.checkpoints ) {
+                index.windows->emplace( checkpoint.compressedOffsetInBits, {}, CompressionType::NONE );
+            }
+            return index;
+        };
+
+    for ( const bool verifyChecksums : { false, true } ) {
+        ParallelGzipReader reader( std::make_unique<BufferViewFileReader>( encoded ),
+                                   /* parallelization */ 2, /* chunk size */ 16_Ki );
+        reader.setCRC32Enabled( verifyChecksums );
+        auto index = makeIndex();
+        reader.setBlockOffsets( index );
+        REQUIRE( reader.fileTypeAsString() == "BGZF" );
+
+        std::vector<uint8_t> decoded;
+        std::array<char, 4_Ki> buffer{};
+        while ( true ) {
+            const auto nBytesRead = reader.read( buffer.data(), buffer.size() );
+            if ( nBytesRead == 0 ) {
+                break;
+            }
+            std::transform( buffer.begin(), buffer.begin() + static_cast<std::ptrdiff_t>( nBytesRead ),
+                            std::back_inserter( decoded ),
+                            [] ( const char value ) { return static_cast<uint8_t>( value ); } );
+        }
+        REQUIRE( decoded == expected );
+
+        /* Seeking directly to the mid-member checkpoint has no carried member-start state. */
+        REQUIRE_EQUAL( reader.seek( static_cast<long long int>( first.size() ) ), uintmax_t{ first.size() } );
+        decoded.clear();
+        while ( true ) {
+            const auto nBytesRead = reader.read( buffer.data(), buffer.size() );
+            if ( nBytesRead == 0 ) {
+                break;
+            }
+            std::transform( buffer.begin(), buffer.begin() + static_cast<std::ptrdiff_t>( nBytesRead ),
+                            std::back_inserter( decoded ),
+                            [] ( const char value ) { return static_cast<uint8_t>( value ); } );
+        }
+        REQUIRE( decoded == second );
+    }
 }
 
 
@@ -2215,6 +2425,7 @@ main( int    argc,
 
     testChunkRemerging();
     testExternalCRC32( rootFolder );
+    testChecksumVerifierLargeDecodedOffset();
     testRawDeflateExternalCRC( rootFolder );
     testChecksumEnableAfterReading( rootFolder );
     testChecksumEnableAfterReadingWithPrefetch( rootFolder );
@@ -2285,6 +2496,7 @@ main( int    argc,
     testOperationsAfterCloseThrow( rootFolder );
     testRejectedIndexImportLeavesReaderUnchanged( rootFolder );
     testMalformedDirectIndexIsRejected( rootFolder );
+    testBgzfImportedMidMemberCheckpoint();
 
     for ( const auto* const indexSuffix : { ".index", ".gztool.index", ".gztool.with-lines.index" } ) {
         testParallelDecoder( rootFolder / "base64-256KiB.gz",
