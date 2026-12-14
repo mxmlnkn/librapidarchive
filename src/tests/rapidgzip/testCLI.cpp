@@ -986,6 +986,32 @@ testOutputFileTruncation( const std::filesystem::path& dataFolder )
     callCLI( "./rapidgzip", rapidgzipCLI, { "-d", "-f", "-o", outputPath, compressedPath.string() } );
     REQUIRE_EQUAL( std::filesystem::file_size( outputPath ), expected.size() );
     REQUIRE( readFile<std::vector<char> >( outputPath ) == expected );
+
+#if !defined( _WIN32 )
+    /* When stdout is redirected to the same file as -o, deduplication drops the second descriptor.
+     * Failed decoding must still truncate the pre-existing tail through the reused output file. */
+    const auto aliasedOutputPath = ( tmpFolder.path() / "aliased-stdout-output" ).string();
+    {
+        ScopedStandardOutputRedirect redirect( aliasedOutputPath );
+        {
+            std::ofstream file( aliasedOutputPath, std::ios_base::out | std::ios_base::binary );
+            file.write( sentinel.data(), static_cast<std::streamsize>( sentinel.size() ) );
+        }
+        const auto aliasedResult = callCLI(
+            "./rapidgzip", rapidgzipCLI,
+            { "-d", "-f", "-c", "-o", aliasedOutputPath, "-P", "1", "--chunk-size", "32", truncatedPath },
+            /* expectSuccess */ false );
+        REQUIRE( aliasedResult.exitCode != 0 );
+
+        const auto aliasedWrittenSize = static_cast<size_t>( std::filesystem::file_size( aliasedOutputPath ) );
+        REQUIRE( aliasedWrittenSize > 0 );
+        REQUIRE( aliasedWrittenSize < sentinelSize );
+        REQUIRE( aliasedWrittenSize <= expected.size() );
+        const auto aliasedWritten = readFile<std::vector<char> >( aliasedOutputPath );
+        REQUIRE_EQUAL( aliasedWritten.size(), aliasedWrittenSize );
+        REQUIRE( std::equal( aliasedWritten.begin(), aliasedWritten.end(), expected.begin() ) );
+    }
+#endif
 }
 
 

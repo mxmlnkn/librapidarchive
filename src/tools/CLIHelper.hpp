@@ -112,29 +112,36 @@ pathsReferToSameFile( const std::string& firstPath,
     if ( firstPath.empty() || secondPath.empty() ) {
         return false;
     }
-
-    std::error_code error;
-    const auto firstExists = std::filesystem::exists( firstPath, error );
-    error.clear();
-    const auto secondExists = std::filesystem::exists( secondPath, error );
-    if ( firstExists && secondExists ) {
-        error.clear();
-        return std::filesystem::equivalent( firstPath, secondPath, error ) && !error;
+    if ( firstPath == secondPath ) {
+        return true;
     }
-    if ( firstExists != secondExists ) {
+
+    try {
+        std::error_code error;
+        const auto firstExists = std::filesystem::exists( firstPath, error );
+        error.clear();
+        const auto secondExists = std::filesystem::exists( secondPath, error );
+        if ( firstExists && secondExists ) {
+            error.clear();
+            return std::filesystem::equivalent( firstPath, secondPath, error ) && !error;
+        }
+        if ( firstExists != secondExists ) {
+            return false;
+        }
+
+        auto firstCanonical = std::filesystem::weakly_canonical( firstPath, error );
+        if ( error ) {
+            firstCanonical = std::filesystem::absolute( firstPath );
+        }
+        error.clear();
+        auto secondCanonical = std::filesystem::weakly_canonical( secondPath, error );
+        if ( error ) {
+            secondCanonical = std::filesystem::absolute( secondPath );
+        }
+        return firstCanonical.lexically_normal() == secondCanonical.lexically_normal();
+    } catch ( const std::exception& ) {
         return false;
     }
-
-    auto firstCanonical = std::filesystem::weakly_canonical( firstPath, error );
-    if ( error ) {
-        firstCanonical = std::filesystem::absolute( firstPath );
-    }
-    error.clear();
-    auto secondCanonical = std::filesystem::weakly_canonical( secondPath, error );
-    if ( error ) {
-        secondCanonical = std::filesystem::absolute( secondPath );
-    }
-    return firstCanonical.lexically_normal() == secondCanonical.lexically_normal();
 }
 
 

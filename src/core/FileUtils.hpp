@@ -12,6 +12,7 @@
 #include <limits>
 #include <mutex>
 #include <numeric>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -24,8 +25,10 @@
 #endif
 
 #ifdef _MSC_VER
-    #define NOMINMAX
-    #include <Windows.h>
+    #ifndef NOMINMAX
+        #define NOMINMAX
+    #endif
+    #include <windows.h>
 
     #include <fcntl.h>     // _O_BINARY
     #include <stdio.h>     // stdout
@@ -55,7 +58,11 @@
 #endif
 
 #if defined( _WIN32 ) && !defined( _MSC_VER )
-    #include <io.h>  // _setmode
+    #ifndef NOMINMAX
+        #define NOMINMAX
+    #endif
+    #include <windows.h>
+    #include <io.h>  // _setmode, _get_osfhandle
 #endif
 
 /**
@@ -512,50 +519,43 @@ fileSize( const int fileDescriptor )
 /**
  * Removes duplicate file descriptors, including different integers that refer to the same stream.
  * fstat is called at most once per descriptor. The relative order of the remaining descriptors is kept.
+ *
+ * This works on already opened descriptors, for example stdout and the output file, to avoid writing the same
+ * stream twice. Pre-open path collisions such as input == output are checked separately by
+ * pathsReferToSameFile(), which must also handle paths that do not exist yet.
  */
 inline void
 deduplicateFileDescriptors( std::vector<int>& fileDescriptors )
 {
-    struct FileIdentity
-    {
-        uint64_t device;
-        uint64_t inode;
-
-        [[nodiscard]] bool
-        operator==( const FileIdentity& other ) const noexcept
-        {
-            return ( device == other.device ) && ( inode == other.inode );
-        }
-    };
-
-    struct FileIdentityHash
-    {
-        [[nodiscard]] size_t
-        operator()( const FileIdentity& identity ) const noexcept
-        {
-            return std::hash<uint64_t>{}( identity.device )
-                   ^ ( std::hash<uint64_t>{}( identity.inode ) << 1 );
-        }
-    };
-
     std::unordered_set<int> seenFileDescriptors;
-    std::unordered_set<FileIdentity, FileIdentityHash> seenIdentities;
+    std::set<std::pair<uint64_t, uint64_t>> seenIdentities;
     size_t outputIndex = 0;
     for ( const auto fileDescriptor : fileDescriptors ) {
         if ( !seenFileDescriptors.insert( fileDescriptor ).second ) {
             continue;
         }
 
-    #if defined( _MSC_VER )
-        struct _stat64 fileStats{};
-        const auto hasIdentity = ( _fstat64( fileDescriptor, &fileStats ) == 0 );
+        bool hasIdentity = false;
+        std::pair<uint64_t, uint64_t> identity{};
+    #if defined( _WIN32 )
+        const auto handleValue = _get_osfhandle( fileDescriptor );
+        if ( handleValue != -1 ) {
+            BY_HANDLE_FILE_INFORMATION fileInformation{};
+            if ( GetFileInformationByHandle( reinterpret_cast<HANDLE>( handleValue ), &fileInformation ) != 0 ) {
+                identity = { static_cast<uint64_t>( fileInformation.dwVolumeSerialNumber ),
+                             ( static_cast<uint64_t>( fileInformation.nFileIndexHigh ) << 32 )
+                             | static_cast<uint64_t>( fileInformation.nFileIndexLow ) };
+                hasIdentity = true;
+            }
+        }
     #else
         struct stat fileStats{};
-        const auto hasIdentity = ( ::fstat( fileDescriptor, &fileStats ) == 0 );
+        if ( ( ::fstat( fileDescriptor, &fileStats ) == 0 ) && ( fileStats.st_ino != 0 ) ) {
+            identity = { static_cast<uint64_t>( fileStats.st_dev ), static_cast<uint64_t>( fileStats.st_ino ) };
+            hasIdentity = true;
+        }
     #endif
-        if ( hasIdentity
-             && !seenIdentities.insert( { static_cast<uint64_t>( fileStats.st_dev ),
-                                          static_cast<uint64_t>( fileStats.st_ino ) } ).second ) {
+        if ( hasIdentity && !seenIdentities.insert( identity ).second ) {
             continue;
         }
 

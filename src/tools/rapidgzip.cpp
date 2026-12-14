@@ -755,9 +755,11 @@ rapidgzipCLI( int                  argc,
     const auto t0 = now();
     double writeDuration{ 0 };
 
-    /* The same stream can be reachable through stdout and the output file. Write it only once. */
+    /* The same stream can be reachable through stdout and the output file. Write it only once. Keep the
+     * output file descriptor first so that deduplication retains it; OutputFile then tracks writes through
+     * its descriptor offset for truncation. */
     std::vector<int> outputFileDescriptors;
-    for ( const auto fileDescriptor : { stdoutFileDescriptor, outputFileDescriptor } ) {
+    for ( const auto fileDescriptor : { outputFileDescriptor, stdoutFileDescriptor } ) {
         if ( fileDescriptor != -1 ) {
             outputFileDescriptors.push_back( fileDescriptor );
         }
