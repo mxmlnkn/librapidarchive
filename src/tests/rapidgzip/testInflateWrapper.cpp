@@ -938,6 +938,28 @@ testSmallBuffers()
 }
 
 
+#ifdef LIBRAPIDARCHIVE_WITH_ISAL
+/**
+ * ISA-L's stateless output bound is input + 5 bytes per 65535-byte stored block. The old input + 1000
+ * estimate overflowed the output buffer for incompressible input above ~13.1 MiB and returned
+ * STATELESS_OVERFLOW. 16 MiB of random data forces stored blocks and exercises that bound.
+ */
+void
+testCompressIncompressibleWithIsal()
+{
+    std::vector<uint8_t> data( 16U * 1024U * 1024U );
+    std::mt19937_64 randomEngine;
+    for ( auto& byte : data ) {
+        byte = static_cast<uint8_t>( randomEngine() );
+    }
+
+    const auto compressed = compressWithIsal( data );
+    const auto decompressed = inflateWithIsal<std::vector<uint8_t> >( compressed, data.size(), FileType::GZIP );
+    REQUIRE( decompressed == data );
+}
+#endif
+
+
 void
 testStoppingPoints()
 {
@@ -1122,6 +1144,7 @@ main( int    argc,
 
 #ifdef LIBRAPIDARCHIVE_WITH_ISAL
     testSmallBuffers<IsalInflateWrapper>();
+    testCompressIncompressibleWithIsal();
 #endif
     testSmallBuffers<ZlibInflateWrapper>();
 

@@ -602,18 +602,27 @@ compressWithIsal( const VectorView<uint8_t> toCompress,
                   const uint16_t            gzipFlag = IGZIP_GZIP,
                   const int                 compressionLevel = 1 )
 {
-    if ( ( toCompress.size() > static_cast<size_t>( std::numeric_limits<uint32_t>::max() ) - 1000 )
+    const auto inputSize = static_cast<uint64_t>( toCompress.size() );
+    if ( ( inputSize > std::numeric_limits<uint32_t>::max() - 1000U )
          || ( dictionary.size() > std::numeric_limits<uint32_t>::max() ) ) {
         throw std::length_error( "ISA-L input or dictionary does not fit into its uint32_t size fields!" );
     }
 
     /* > Parameter avail_out must be large enough to fit the entire compressed output.
      * > Max expansion is limited to the input size plus the header size of a stored/raw block.
-     * The computation in igzip/igzip_rand_test.c is not much more sophisticated, it basically is
-     * 2 * in_size + 300 + extra/trailer bytes (<20).
-     * igzip_cli.c uses this for the multi-threaded code! It initializes the output buffer size to 2 * BLOCK_SIZE,
-     * while the input is limited to BLOCK_SIZE. */
-    ResultContainer compressed( toCompress.size() + 1000 );
+     * The exact stateless worst case is one 5-byte stored-block header per 65535 input bytes, plus a gzip
+     * wrapper. Empty input still emits one final block. The previous input + 1000 estimate overflowed for
+     * incompressible input above ~13.1 MiB. */
+    constexpr auto MAX_STORED_BLOCK_SIZE = 65535U;
+    constexpr auto STORED_BLOCK_HEADER_SIZE = 5U;
+    constexpr auto GZIP_WRAPPER_OVERHEAD = 18U;
+    const auto storedBlockCount =
+        std::max<uint64_t>( 1U, ( inputSize + MAX_STORED_BLOCK_SIZE - 1U ) / MAX_STORED_BLOCK_SIZE );
+    const auto maxCompressedSize = inputSize + STORED_BLOCK_HEADER_SIZE * storedBlockCount + GZIP_WRAPPER_OVERHEAD;
+    if ( maxCompressedSize > std::numeric_limits<uint32_t>::max() ) {
+        throw std::length_error( "ISA-L worst-case output does not fit into its uint32_t size field!" );
+    }
+    ResultContainer compressed( static_cast<size_t>( maxCompressedSize ) );
 
     isal_zstream stream{};
     ::isal_deflate_stateless_init( &stream );
