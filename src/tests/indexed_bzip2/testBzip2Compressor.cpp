@@ -163,7 +163,7 @@ testWorstCaseRleExpansionWithIndex()
     auto outputFile = std::make_unique<OutputFile>( outputPath.string() );
     const auto statistics = compressBzip2Parallel(
         *inputFile, outputFile->fd(), /* level */ 1, /* parallelism */ 2,
-        [&offsets] ( const size_t compressedOffset, const size_t decodedOffset ) {
+        [&offsets] ( const auto compressedOffset, const auto decodedOffset ) {
             offsets.emplace( compressedOffset, decodedOffset );
         } );
     outputFile.reset();

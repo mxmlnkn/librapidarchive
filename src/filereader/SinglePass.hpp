@@ -247,7 +247,9 @@ public:
         }
 
         if ( origin == SEEK_END ) {
-            bufferUpTo( std::numeric_limits<size_t>::max() );
+            /* When seeking from the end we need to know the file size, therefore, buffer until the end. Use the
+             * maximum offset type so that on 32-bit targets streams larger than 4 GiB keep buffering until EOF. */
+            bufferUpTo( std::numeric_limits<uintmax_t>::max() );
         }
         m_currentPosition = effectiveOffset( offset, origin );
         return m_currentPosition;

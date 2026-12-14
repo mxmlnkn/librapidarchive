@@ -215,7 +215,7 @@ public:
      * because of dynamic chunk splitting. E.g., when the BlockMap already contains the smaller split
      * chunks while the cache still contains the unsplit chunk.
      */
-    [[nodiscard]] std::optional<std::pair</* decoded offset */ size_t, std::shared_ptr<ChunkData> > >
+    [[nodiscard]] std::optional<std::pair</* decoded offset */ uint64_t, std::shared_ptr<ChunkData> > >
     get( uint64_t offset )
     {
         /* In case we already have decoded the block once, we can simply query it from the block map and the fetcher. */
@@ -287,7 +287,7 @@ public:
     }
 
 private:
-    [[nodiscard]] std::pair</* decoded offset */ size_t, std::shared_ptr<ChunkData> >
+    [[nodiscard]] std::pair</* decoded offset */ uint64_t, std::shared_ptr<ChunkData> >
     getIndexedChunk( const uint64_t             offset,
                      const BlockMap::BlockInfo& blockInfo )
     {

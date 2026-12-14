@@ -244,7 +244,7 @@ readBigEndianValue( FileReader* const file )
 
 namespace bgzip
 {
-[[nodiscard]] inline size_t
+[[nodiscard]] inline uintmax_t
 countDecompressedBytes( gzip::BitReader&&              bitReader,
                         VectorView<std::uint8_t> const initialWindow )
 {
@@ -254,10 +254,10 @@ countDecompressedBytes( gzip::BitReader&&              bitReader,
     using InflateWrapper = rapidgzip::ZlibInflateWrapper;
 #endif
 
-    InflateWrapper inflateWrapper( std::move( bitReader ), std::numeric_limits<size_t>::max() );
+    InflateWrapper inflateWrapper( std::move( bitReader ), std::numeric_limits<uintmax_t>::max() );
     inflateWrapper.setWindow( initialWindow );
 
-    size_t alreadyDecoded{ 0 };
+    uintmax_t alreadyDecoded{ 0 };
     std::vector<uint8_t> subchunk( 128_Ki );
     while ( true ) {
         std::optional<rapidgzip::Footer> footer;

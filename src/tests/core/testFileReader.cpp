@@ -918,6 +918,29 @@ testSinglePassReaderReadAtOrPastEnd()
 
 
 void
+testSinglePassReaderSeekEnd()
+{
+    std::vector<char> fileContents( 4000 );
+    for ( size_t i = 0; i < fileContents.size(); ++i ) {
+        fileContents[i] = static_cast<char>( 'a' + ( i % 26 ) );
+    }
+    SinglePassFileReader reader( std::make_unique<NonSeekableFileReader>( fileContents ) );
+
+    REQUIRE_EQUAL( reader.seek( 0, SEEK_END ), static_cast<uintmax_t>( fileContents.size() ) );
+    REQUIRE_EQUAL( reader.tell(), static_cast<uintmax_t>( fileContents.size() ) );
+    REQUIRE( reader.eof() );
+    REQUIRE( reader.size().has_value() );
+    REQUIRE_EQUAL( *reader.size(), static_cast<uintmax_t>( fileContents.size() ) );
+
+    REQUIRE_EQUAL( reader.seek( -10, SEEK_END ), static_cast<uintmax_t>( fileContents.size() - 10 ) );
+    char buffer[10]{};
+    REQUIRE_EQUAL( reader.read( buffer, sizeof( buffer ) ), sizeof( buffer ) );
+    REQUIRE( std::equal( buffer, buffer + sizeof( buffer ),
+                         fileContents.end() - static_cast<std::ptrdiff_t>( sizeof( buffer ) ) ) );
+}
+
+
+void
 testSinglePassReaderRejectsReadAndSeekAfterClose()
 {
     SinglePassFileReader reader( std::make_unique<NonSeekableFileReader>( std::vector<char>( 100, 'x' ) ) );
@@ -1161,6 +1184,7 @@ main()
     testSinglePassReaderPropagatesReadFailure();
     testSinglePassReaderFailureIsNotEof();
     testSinglePassReaderReadAtOrPastEnd();
+    testSinglePassReaderSeekEnd();
     testSinglePassReaderRejectsReadAndSeekAfterClose();
     testSinglePassReaderCloseWakesBlockedRead();
     testSharedFileReaderTakesOwnership();

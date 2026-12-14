@@ -255,7 +255,7 @@ public:
      * @return number of processed bits of compressed input file stream.
      * @note It's only useful for a rough estimate because of buffering and because deflate is block based.
      */
-    [[nodiscard]] size_t
+    [[nodiscard]] uintmax_t
     tellCompressed() const
     {
         return m_bitReader.tell();
@@ -686,7 +686,7 @@ private:
      */
     std::optional<StoppingPoint> m_currentPoint{ END_OF_STREAM };
 
-    size_t m_streamBytesCount{ 0 };
+    uintmax_t m_streamBytesCount{ 0 };
 
     /* These are necessary states to return partial results and resume returning further ones.
      * I.e., things which would not be necessary with coroutines supports. This optional has no value

@@ -337,7 +337,7 @@ IsalInflateWrapper::readStream( uint8_t* const output,
             const auto oldOffset = m_bitReader.tell();
             m_bitReader.seek( m_encodedStartOffset );
             size_t nPrintedBytes{ 0 };
-            for ( size_t offset = m_encodedStartOffset;
+            for ( uintmax_t offset = m_encodedStartOffset;
                   ( !m_bitReader.size() || ( offset < *m_bitReader.size() ) ) && ( nPrintedBytes < 128 );
                   offset += BYTE_SIZE, ++nPrintedBytes )
             {

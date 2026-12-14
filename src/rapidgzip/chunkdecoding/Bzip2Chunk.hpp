@@ -61,7 +61,7 @@ public:
         /* Loop over possibly gzip streams and deflate blocks. We cannot use GzipReader even though it does
          * something very similar because GzipReader only works with fully decodable streams but we
          * might want to return buffer with placeholders in case we don't know the initial window, yet! */
-        size_t nextBlockOffset{ 0 };
+        uintmax_t nextBlockOffset{ 0 };
         while ( true )
         {
             if ( isAtStreamEnd ) {

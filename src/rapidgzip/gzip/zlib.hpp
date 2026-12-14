@@ -404,7 +404,7 @@ ZlibInflateWrapper::readStream( uint8_t* const output,
             if ( oldOffset >= oldUnusedBits ) {
                 m_bitReader.seek( static_cast<long long int>( oldOffset - oldUnusedBits ) );
                 size_t nPrintedBytes{ 0 };
-                for ( size_t offset = m_bitReader.tell();
+                for ( uintmax_t offset = m_bitReader.tell();
                       ( !m_bitReader.size() || ( offset < *m_bitReader.size() ) ) && ( nPrintedBytes < 128 );
                       offset += BYTE_SIZE, ++nPrintedBytes )
                 {

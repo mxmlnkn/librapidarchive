@@ -364,15 +364,15 @@ ibzip2CLI( int argc, char const* const* argv )
 
         const auto actualBufferSize = bufferSize > 0 ? bufferSize : 1_Mi;
         std::vector<char> buffer( actualBufferSize );
-        size_t nBytesDecodedTotal = 0;
-        size_t nBytesWrittenTotal = 0;
-        size_t newlineCount = 0;
+        uintmax_t nBytesDecodedTotal = 0;
+        uintmax_t nBytesWrittenTotal = 0;
+        uintmax_t newlineCount = 0;
 
-        std::optional<size_t> lastPrintedOffset;
-        size_t printedOffsetCount{ 0 };
+        std::optional<uint64_t> lastPrintedOffset;
+        uint64_t printedOffsetCount{ 0 };
         const auto printNewOffset =
-            [&] ( const size_t compressedOffset,
-                  const size_t decodedOffset )
+            [&] ( const uint64_t compressedOffset,
+                  const uint64_t decodedOffset )
             {
                 if ( lastPrintedOffset && ( compressedOffset <= *lastPrintedOffset ) ) {
                     return;
@@ -407,7 +407,7 @@ ibzip2CLI( int argc, char const* const* argv )
             {
                 nBytesDecodedTotal += size;
                 if ( args.countLines ) {
-                    newlineCount += static_cast<size_t>( std::count( data, data + size, '\n' ) );
+                    newlineCount += static_cast<uintmax_t>( std::count( data, data + size, '\n' ) );
                 }
                 if ( !writeOutput ) {
                     return;

@@ -379,24 +379,24 @@ analyze( UniqueFileReader        inputFile,
     Block block;
     block.setTrackBackreferences( true );
 
-    size_t totalBytesRead = 0;
-    size_t streamBytesRead = 0;
+    uintmax_t totalBytesRead = 0;
+    uintmax_t streamBytesRead = 0;
 
     size_t totalBlockCount = 0;
     size_t streamBlockCount = 0;
     size_t streamCount = 0;
 
-    size_t headerOffset = 0;
+    uintmax_t headerOffset = 0;
 
     std::vector<size_t> precodeCodeLengths;
     std::vector<size_t> distanceCodeLengths;
     std::vector<size_t> literalCodeLengths;
 
-    std::vector<size_t> encodedStreamSizes;
-    std::vector<size_t> decodedStreamSizes;
+    std::vector<uintmax_t> encodedStreamSizes;
+    std::vector<uintmax_t> decodedStreamSizes;
 
-    std::vector<size_t> encodedBlockSizes;
-    std::vector<size_t> decodedBlockSizes;
+    std::vector<uintmax_t> encodedBlockSizes;
+    std::vector<uintmax_t> decodedBlockSizes;
     std::vector<double> compressionRatios;
     std::map<deflate::CompressionType, size_t> compressionTypes;
 
@@ -540,7 +540,7 @@ analyze( UniqueFileReader        inputFile,
         }
         const auto blockDataOffset = bitReader.tell();
 
-        size_t uncompressedBlockSize = 0;
+        uintmax_t uncompressedBlockSize = 0;
         const auto uncompressedBlockOffset = totalBytesRead;
         const auto uncompressedBlockOffsetInStream = streamBytesRead;
 
@@ -987,13 +987,13 @@ analyze( UniqueFileReader        inputFile,
                 << "== Encoded Block Size Distribution ==\n"
                 << "\n"
                 << formatValueStatistics( encodedBlockSizes, "bits" ) << "\n"
-                << Histogram<size_t>{ encodedBlockSizes, 8, "bits" }.plot()
+                << Histogram<uintmax_t>{ encodedBlockSizes, 8, "bits" }.plot()
                 << "\n"
                 << "\n"
                 << "== Decoded Block Size Distribution ==\n"
                 << "\n"
                 << formatValueStatistics( decodedBlockSizes, "Bytes" ) << "\n"
-                << Histogram<size_t>{ decodedBlockSizes, 8, "Bytes" }.plot()
+                << Histogram<uintmax_t>{ decodedBlockSizes, 8, "Bytes" }.plot()
                 << "\n"
                 << "\n== Compression Ratio Distribution ==\n"
                 << "\n"
@@ -1008,12 +1008,12 @@ analyze( UniqueFileReader        inputFile,
         << "\n== Compressed Stream Sizes for " << encodedStreamSizes.size() << " streams ==\n"
         << "\n"
         << formatValueStatistics( encodedStreamSizes, "Bytes" ) << "\n"
-        << Histogram<size_t>{ encodedStreamSizes, 8, "Bytes" }.plot()
+        << Histogram<uintmax_t>{ encodedStreamSizes, 8, "Bytes" }.plot()
         << "\n"
         << "\n== Decompressed Stream Sizes for " << decodedStreamSizes.size() << " streams ==\n"
         << "\n"
         << formatValueStatistics( decodedStreamSizes, "Bytes" ) << "\n"
-        << Histogram<size_t>{ decodedStreamSizes, 8, "Bytes" }.plot()
+        << Histogram<uintmax_t>{ decodedStreamSizes, 8, "Bytes" }.plot()
         << "\n";
     }
 

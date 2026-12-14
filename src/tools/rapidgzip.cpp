@@ -712,7 +712,7 @@ rapidgzipCLI( int                  argc,
     }
     deduplicateFileDescriptors( outputFileDescriptors );
 
-    size_t totalBytesRead{ 0 };
+    uintmax_t totalBytesRead{ 0 };
     const auto writeAndCount =
         [stdoutFileDescriptor, stdoutSpliceVault, &args, &outputFileDescriptors,
          &newlineCount, &totalBytesRead, &writeDuration]

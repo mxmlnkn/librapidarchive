@@ -73,13 +73,13 @@ public:
      * be verified from scratch.
      */
     void
-    resetState( const size_t position )
+    resetState( const uintmax_t position )
     {
         m_checksumStateValid = position == 0;
         m_nextChunkOffset = 0;
         m_crc32.reset();
         m_adler32.reset();
-        m_lastStreamEndDecodedOffset = position == 0 ? std::optional<size_t>( 0 ) : std::nullopt;
+        m_lastStreamEndDecodedOffset = position == 0 ? std::optional<uintmax_t>( 0 ) : std::nullopt;
         m_lastProcessedChecksumChunkOffset = std::numeric_limits<uint64_t>::max();
         m_lastProcessedSizeChunkOffset = std::numeric_limits<uint64_t>::max();
     }
@@ -101,7 +101,7 @@ public:
      */
     void
     processChunk( const ChunkData&              chunkData,
-                  const size_t                  chunkDecodedOffset,
+                  const uintmax_t               chunkDecodedOffset,
                   const std::optional<uint64_t> firstBlockEncodedOffset = std::nullopt )
     {
         if ( hasUncompressedSizeField( chunkData.configuration.fileType ) ) {
@@ -259,7 +259,7 @@ private:
      */
     void
     processStreamSizes( const ChunkData& chunkData,
-                        const size_t     chunkDecodedOffset )
+                        const uintmax_t  chunkDecodedOffset )
     {
         /* read() may be called multiple times for the same chunk. Process its footers only once. */
         if ( m_lastProcessedSizeChunkOffset == chunkData.encodedOffsetInBits ) {
@@ -273,7 +273,7 @@ private:
             const auto& footer = chunkData.footers[i];
             const auto streamEnd = chunkDecodedOffset + footer.blockBoundary.decodedOffset;
 
-            std::optional<size_t> streamStart;
+            std::optional<uintmax_t> streamStart;
             if ( i == 0 ) {
                 /* May be unknown after seeking into the middle of a stream. A chunk at decoded offset 0
                  * and every BGZF block start are known stream starts. */
@@ -312,9 +312,9 @@ private:
     bool m_checksumStateValid{ true };
     uint64_t m_lastProcessedChecksumChunkOffset{ std::numeric_limits<uint64_t>::max() };
     /* Global decoded offset at which the last seen gzip stream ended. Unknown after seeking into a stream. */
-    std::optional<size_t> m_lastStreamEndDecodedOffset{ 0 };
+    std::optional<uintmax_t> m_lastStreamEndDecodedOffset{ 0 };
     uint64_t m_lastProcessedSizeChunkOffset{ std::numeric_limits<uint64_t>::max() };
-    uint64_t m_nextChunkOffset{ 0 };
+    uintmax_t m_nextChunkOffset{ 0 };
     uint64_t m_verifiedCRC32Count{ 0 };
     uint64_t m_verifiedAdler32Count{ 0 };
     std::unordered_map<uint64_t, uint32_t> m_deflateStreamCRC32s;

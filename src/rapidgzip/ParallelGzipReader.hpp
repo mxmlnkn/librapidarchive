@@ -592,7 +592,7 @@ public:
             const ScopedGILUnlock unlockedGIL;
         #endif
 
-            const auto blockResult = chunkFetcher().get( m_currentPosition );
+            const auto blockResult = chunkFetcher().get( static_cast<uint64_t>( m_currentPosition ) );
             if ( !blockResult ) {
                 m_atEndOfFile = true;
                 break;
@@ -611,7 +611,7 @@ public:
                 std::stringstream message;
                 message << "[ParallelGzipReader] Block does not contain the requested offset! "
                         << "Requested offset from chunk fetcher: " << m_currentPosition
-                        << " (" << formatBytes( m_currentPosition ) << ")"
+                        << " (" << formatBytes( static_cast<uint64_t>( m_currentPosition ) ) << ")"
                         << ", decoded offset: " << decodedOffsetInBytes
                         << " (" << formatBytes( decodedOffsetInBytes ) << ")"
                         << ", block data encoded offset: " << formatBits( chunkData->encodedOffsetInBits )
@@ -623,7 +623,8 @@ public:
             }
 
             const auto nBytesToDecode = static_cast<size_t>(
-                std::min<uint64_t>( blockSize - offsetInBlock, nBytesToRead - nBytesDecoded ) );
+                std::min<uintmax_t>( static_cast<uintmax_t>( blockSize ) - offsetInBlock,
+                                     nBytesToRead - nBytesDecoded ) );
 
             [[maybe_unused]] const auto tCRC32Start = now();
             std::optional<uint64_t> firstBlockEncodedOffset;
@@ -640,7 +641,7 @@ public:
 
             if ( writeFunctor ) {
                 [[maybe_unused]] const auto tWriteStart = now();
-                writeFunctor( chunkData, offsetInBlock, nBytesToDecode );
+                writeFunctor( chunkData, static_cast<size_t>( offsetInBlock ), nBytesToDecode );
                 if ( m_statisticsEnabled ) {
                     m_writeOutputTime += duration( tWriteStart );
                 }
@@ -707,7 +708,7 @@ public:
 
         /* m_blockMap is only accessed by read and seek, which are not to be called from different threads,
          * so we do not have to lock it. */
-        const auto blockInfo = m_blockMap->findDataOffset( positiveOffset );
+        const auto blockInfo = m_blockMap->findDataOffset( static_cast<uint64_t>( positiveOffset ) );
         if ( positiveOffset < blockInfo.decodedOffsetInBytes ) {
             throw std::logic_error( "Block map returned unwanted block!" );
         }
@@ -1550,7 +1551,7 @@ private:
 
     std::unique_ptr<SharedFileReader> m_sharedFileReader;
 
-    size_t m_currentPosition = 0;  /**< the current position as can only be modified with read or seek calls. */
+    uintmax_t m_currentPosition = 0;  /**< the current position as can only be modified with read or seek calls. */
     bool m_atEndOfFile = false;
 
     /** Benchmarking */

@@ -55,7 +55,7 @@ trim( std::string_view text )
 }
 
 
-[[nodiscard]] inline size_t
+[[nodiscard]] inline uint64_t
 parseOffset( const std::string_view text,
              const size_t           lineNumber )
 {
@@ -73,7 +73,7 @@ parseOffset( const std::string_view text,
     }
 
     size_t parsedCharacters{ 0 };
-    unsigned long long int value{ 0 };
+    uint64_t value{ 0 };
     try {
         value = std::stoull( std::string( trimmed ), &parsedCharacters );
     } catch ( const std::exception& ) {
@@ -85,11 +85,7 @@ parseOffset( const std::string_view text,
         throw std::runtime_error( "Invalid bzip2 block offset index line " + std::to_string( lineNumber )
                                   + ": '" + std::string( trimmed ) + "' has trailing characters!" );
     }
-    if ( value > std::numeric_limits<size_t>::max() ) {
-        throw std::runtime_error( "Invalid bzip2 block offset index line " + std::to_string( lineNumber )
-                                  + ": offset does not fit into size_t!" );
-    }
-    return static_cast<size_t>( value );
+    return value;
 }
 
 

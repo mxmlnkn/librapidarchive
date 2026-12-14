@@ -466,7 +466,7 @@ throwingOpen( const std::filesystem::path& filePath,
 }
 
 
-inline size_t
+inline uintmax_t
 fileSize( const std::filesystem::path& filePath )
 {
     return fileSize( filePath.string() );
@@ -1071,7 +1071,7 @@ public:
     }
 
     void
-    truncate( size_t size )  // NOLINT
+    truncate( const uintmax_t size )
     {
     #ifndef _MSC_VER
         if ( ( m_fileDescriptor != -1 ) && ( size < m_oldOutputFileSize ) ) {
@@ -1101,10 +1101,10 @@ private:
     int m_fileDescriptor{ -1 };  // Use this for file access.
 
     /** This is used to decide whether to truncate the file to a smaller (decompressed) size before closing. */
-    size_t m_oldOutputFileSize{ 0 };
+    uintmax_t m_oldOutputFileSize{ 0 };
 
     /** Bytes written through write(), used to trim a reused output file to the new content. */
-    size_t m_bytesWritten{ 0 };
+    uintmax_t m_bytesWritten{ 0 };
 
     /**
      * These should not be used. They are only for automatic closing!

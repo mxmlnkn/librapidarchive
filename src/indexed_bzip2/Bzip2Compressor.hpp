@@ -337,7 +337,6 @@ compressBzip2Parallel( rapidgzip::FileReader&                                   
             break;
         }
 
-        /* The block-offset callback uses size_t, matching the index file format's offsets. */
         const auto decodedOffset = result.uncompressedBytes;
         result.uncompressedBytes += bytesRead;
         std::vector<uint8_t> data( block.begin(), block.begin() + bytesRead );
