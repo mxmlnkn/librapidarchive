@@ -183,13 +183,14 @@ testBgzfIndexWithStoredFirstBlock( const std::filesystem::path& rootFolder )
     const auto originalIndex = readFile<std::vector<char>>( ( rootFolder / "base64-256KiB.bgz.gzi" ).string() );
     REQUIRE( originalIndex.size() >= sizeof( uint64_t ) );
 
-    uint64_t numberOfEntries{ 0 };
-    std::memcpy( &numberOfEntries, originalIndex.data(), sizeof( numberOfEntries ) );
+    const auto numberOfEntries = loadUnaligned<uint64_t>( originalIndex.data() );
     REQUIRE_EQUAL( numberOfEntries, uint64_t( 4 ) );
 
     std::vector<char> indexWithStart( originalIndex.size() + sizeof( uint64_t ) * 2U );
     const auto newNumberOfEntries = numberOfEntries + 1U;
-    std::memcpy( indexWithStart.data(), &newNumberOfEntries, sizeof( newNumberOfEntries ) );
+    for ( size_t i = 0; i < sizeof( newNumberOfEntries ); ++i ) {
+        indexWithStart[i] = static_cast<char>( ( newNumberOfEntries >> ( 8U * i ) ) & 0xFFU );
+    }
     std::memset( indexWithStart.data() + sizeof( uint64_t ), 0, 2U * sizeof( uint64_t ) );
     std::memcpy( indexWithStart.data() + 3U * sizeof( uint64_t ),
                  originalIndex.data() + sizeof( uint64_t ),
