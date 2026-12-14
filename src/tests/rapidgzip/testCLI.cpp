@@ -940,6 +940,37 @@ testCompression( const std::filesystem::path& rootFolder )
 
 
 void
+testLargeRangesAndBzip2SequentialFastPath( const std::filesystem::path& dataFolder )
+{
+    const auto expected = readFile<std::vector<char> >( dataFolder / "base64-256KiB" );
+    const auto gzipPath = ( dataFolder / "base64-256KiB.gz" ).string();
+    const auto bzip2Path = ( dataFolder / "base64-256KiB.bz2" ).string();
+    const auto tmpFolder = createTemporaryDirectory( "rapidgzip.testCLI.large-ranges" );
+
+    /* Range sizes and line counts beyond 32-bit SIZE_MAX must not be truncated to size_t. */
+    const std::vector<std::string> rangeArguments = { "4294967301@0", "4294967301L@0L" };
+    for ( size_t i = 0; i < rangeArguments.size(); ++i ) {
+        const auto outputPath = ( tmpFolder.path() / ( "range-output-" + std::to_string( i ) ) ).string();
+        callCLI( "./rapidgzip", rapidgzipCLI,
+                 { "-d", "-f", "--ranges", rangeArguments[i], "-o", outputPath, gzipPath } );
+        REQUIRE( readFile<std::vector<char> >( outputPath ) == expected );
+    }
+
+    /* The sequential fast path must fall back to the pipeline for bzip2, also in non-ISA-L builds. */
+    const auto bzip2OutputPath = ( tmpFolder.path() / "bzip2-output" ).string();
+    callCLI( "./rapidgzip", rapidgzipCLI, { "-d", "-f", "-P", "1", "-o", bzip2OutputPath, bzip2Path } );
+    REQUIRE( readFile<std::vector<char> >( bzip2OutputPath ) == expected );
+
+    const auto testResult = callCLI( "./rapidgzip", rapidgzipCLI, { "-d", "-t", "-P", "1", bzip2Path } );
+    REQUIRE_EQUAL( testResult.exitCode, 0 );
+
+    const auto countResult = callCLI( "./rapidgzip", rapidgzipCLI, { "--count", "-P", "1", bzip2Path } );
+    REQUIRE_EQUAL( countResult.exitCode, 0 );
+    REQUIRE( countResult.out.find( std::to_string( expected.size() ) ) != std::string::npos );
+}
+
+
+void
 testOutputFileTruncation( const std::filesystem::path& dataFolder )
 {
     const auto compressedPath = dataFolder / "base64-256KiB.gz";
@@ -1067,6 +1098,7 @@ main( int    argc,
     testInputOutputAliasing( rootFolder );
     testVmspliceOptions( rootFolder );
     testCompression( rootFolder );
+    testLargeRangesAndBzip2SequentialFastPath( rootFolder );
     testOutputFileTruncation( rootFolder );
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";

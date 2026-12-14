@@ -810,7 +810,7 @@ rapidgzipCLI( int                  argc,
 #ifndef LIBRAPIDARCHIVE_WITH_ISAL
     /* vmsplice needs the chunk pipeline because it retains the decoded chunk buffers until the pipe reader
      * has consumed them. Keep the plain write fast path for regular files, /dev/null, and --no-vmsplice. */
-    const auto useSequentialFastPath =
+    bool useSequentialFastPath =
         ( args.decoderParallelism == 1 )
         && !args.fileRanges
         && !args.indexLoadFile
@@ -820,8 +820,15 @@ rapidgzipCLI( int                  argc,
         && !( args.vmsplice && stdoutIsPipe )
         && ( args.inflateBackend == InflateBackend::AUTOMATIC );
 #else
-    constexpr bool useSequentialFastPath = false;
+    bool useSequentialFastPath = false;
 #endif
+    if ( useSequentialFastPath ) {
+        args.inputFile = ensureSharedFileReader( std::move( args.inputFile ) );
+        if ( const auto detectedFileType = determineFileTypeAndOffset( args.inputFile );
+             detectedFileType && ( detectedFileType->first == FileType::BZIP2 ) ) {
+            useSequentialFastPath = false;
+        }
+    }
     if ( useSequentialFastPath ) {
         /**
          * Straight sequential decode without the block finder, chunk scheduling, and chunk windows. This is
@@ -860,7 +867,9 @@ rapidgzipCLI( int                  argc,
             };
 
         try {
-            reader.read( writeFunctor );
+            /* Loop because GzipReader::read is limited to size_t bytes per call, which truncates large
+             * streams on 32-bit targets. A return value of 0 means EOF. */
+            while ( reader.read( writeFunctor, std::numeric_limits<size_t>::max() ) > 0 ) {}
         } catch ( const BrokenPipeException& ) {
             errorCode = DecompressErrorCode::BROKEN_PIPE;
         }
@@ -870,33 +879,51 @@ rapidgzipCLI( int                  argc,
          * will not be created and there also will be no checksum verification! */
         args.crc32Enabled = false;
         errorCode = decompressParallel<ChunkDataCounter>(
-            args, [&totalBytesRead] ( const auto& reader ) {
-                totalBytesRead = reader->seek( 0, SEEK_END );
-            } );
+            args, [&totalBytesRead] ( const auto& reader ) { totalBytesRead = reader->seek( 0, SEEK_END ); } );
     } else {
         const auto readRange =
             [&totalBytesRead, hasOutputFiles, &args, &writeAndCount]
-            ( const auto&  reader,
-              const size_t size )
+            ( const auto& reader,
+              const auto  size )
             {
+                const auto readUpTo =
+                    [size] ( auto&& readChunk ) -> uint64_t
+                    {
+                        uint64_t remaining = size;
+                        uint64_t totalRead = 0;
+                        while ( remaining > 0 ) {
+                            const auto chunkSize = static_cast<size_t>(
+                                std::min<uint64_t>( remaining, std::numeric_limits<size_t>::max() ) );
+                            const auto nBytesRead = static_cast<uint64_t>( readChunk( chunkSize ) );
+                            if ( nBytesRead == 0 ) {
+                                break;
+                            }
+                            totalRead += nBytesRead;
+                            remaining -= nBytesRead;
+                        }
+                        return totalRead;
+                    };
+
                 if ( hasOutputFiles || args.countLines ) {
-                    reader->read( writeAndCount, size );
+                    readUpTo( [&] ( const auto chunkSize ) { return reader->read( writeAndCount, chunkSize ); } );
                 } else if ( args.test ) {
                     /* --test must decode the data so that checksums and truncation are verified. An empty
                      * functor would seek instead of decoding when the block map is already finalized. */
                     const auto discardWriteFunctor = [] ( const auto&, size_t, size_t ) {};
-                    totalBytesRead += reader->read( discardWriteFunctor, size );
+                    totalBytesRead += readUpTo(
+                        [&] ( const auto chunkSize ) { return reader->read( discardWriteFunctor, chunkSize ); } );
                 } else {
-                    totalBytesRead += reader->read( /* do nothing */ nullptr, size );
+                    totalBytesRead += readUpTo(
+                        [&] ( const auto chunkSize ) { return reader->read( /* do nothing */ nullptr, chunkSize ); } );
                 }
             };
 
         const auto readLines =
-            [&] ( const auto&  reader,
-                  const size_t lineCount,
-                  const auto&  writeFunctor )
+            [&] ( const auto& reader,
+                  const auto  lineCount,
+                  const auto& writeFunctor )
             {
-                size_t lastLineOffset = reader->tell();
+                auto lastLineOffset = static_cast<uint64_t>( reader->tell() );
                 const auto newlineCharacter = reader->newlineCharacter().value_or( '\n' );
                 auto remainingLineCount = lineCount;
 
@@ -961,7 +988,7 @@ rapidgzipCLI( int                  argc,
                          * semantics change or when only partial index should be loaded (not supported yet), then
                          * the subsequent "read until file end" should cover these cases. */
                     }
-                    readRange( reader, std::numeric_limits<size_t>::max() );
+                    readRange( reader, std::numeric_limits<uint64_t>::max() );
                     return;
                 }
 
