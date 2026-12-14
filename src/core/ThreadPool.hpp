@@ -121,11 +121,16 @@ public:
     void
     stop()
     {
+        /* Drop queued tasks so a later submit() after restarting the workers cannot run stale work.
+         * Their packaged tasks are destroyed outside the lock, which breaks their promises. */
+        std::decay_t<decltype( m_tasks )> discardedTasks;
         {
             const std::lock_guard lock( m_mutex );
             m_threadPoolRunning = false;
+            discardedTasks.swap( m_tasks );
             m_pingWorkers.notify_all();
         }
+        discardedTasks.clear();
         /* Wake waitForAnyCompletion() so it can observe the stopped pool instead of waiting for a task.
          * The empty critical section prevents a lost wakeup between its predicate check and wait. */
         {

@@ -1,7 +1,12 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
+#include <future>
 #include <iostream>
+#include <memory>
+#include <mutex>
+#include <stdexcept>
 #include <thread>
 #include <vector>
 
@@ -113,6 +118,68 @@ testCompletionNotification()
 }
 
 
+void
+testStopDiscardsQueuedTasks()
+{
+    ThreadPool pool( 1 );
+    std::mutex mutex;
+    std::condition_variable condition;
+    bool started = false;
+    bool release = false;
+
+    auto blocking = pool.submit(
+        [&] () {
+            std::unique_lock lock( mutex );
+            started = true;
+            condition.notify_all();
+            condition.wait( lock, [&] () { return release; } );
+            return 1;
+        } );
+    {
+        std::unique_lock lock( mutex );
+        condition.wait( lock, [&] () { return started; } );
+    }
+
+    auto captured = std::make_shared<int>( 42 );
+    std::weak_ptr<int> weakCaptured = captured;
+    auto executedDoomedTask = std::make_shared<std::atomic<bool> >( false );
+    auto doomed = pool.submit(
+        [captured, executedDoomedTask] () {
+            executedDoomedTask->store( true );
+            return *captured;
+        } );
+    captured.reset();
+
+    auto observed = pool.completedTaskCount();
+    std::thread stopper( [&] () { pool.stop(); } );
+    REQUIRE( pool.waitForAnyCompletion( observed, std::chrono::seconds( 5 ) ) );
+    REQUIRE_EQUAL( pool.unprocessedTasksCount(), size_t( 0 ) );
+
+    {
+        const std::lock_guard lock( mutex );
+        release = true;
+    }
+    condition.notify_all();
+    stopper.join();
+    REQUIRE_EQUAL( blocking.get(), 1 );
+
+    bool brokenPromise = false;
+    try {
+        (void)doomed.get();
+    } catch ( const std::future_error& ) {
+        brokenPromise = true;
+    }
+    REQUIRE( brokenPromise );
+    /* The future keeps the packaged task's shared state alive until it is released. */
+    doomed = {};
+    REQUIRE( weakCaptured.expired() );
+
+    auto restarted = pool.submit( [] () { return 7; } );
+    REQUIRE_EQUAL( restarted.get(), 7 );
+    REQUIRE( !executedDoomedTask->load() );
+}
+
+
 int
 main()
 {
@@ -126,6 +193,7 @@ main()
     testThreadPool( 16, 17 );
     testBurstWhileIdleSpawnsWorker();
     testCompletionNotification();
+    testStopDiscardsQueuedTasks();
 
     return 0;
 }
