@@ -38,9 +38,9 @@ void
 requireSameList( const bzip2::PackedMTF&         packed,
                  const std::array<uint8_t, 256>& expected )
 {
-    const auto* const actual = reinterpret_cast<const uint8_t*>( packed.data() );
     for ( size_t i = 0; i < expected.size(); ++i ) {
-        REQUIRE_EQUAL( actual[i], expected[i] );
+        const auto actual = static_cast<uint8_t>( ( packed[i / 8U] >> ( 8U * ( i % 8U ) ) ) & 0xFFU );
+        REQUIRE_EQUAL( actual, expected[i] );
     }
 }
 
