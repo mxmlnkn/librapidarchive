@@ -94,9 +94,18 @@ jobs:
       env:
         CIBW_ARCHS: ${{ matrix.archs }}
         CIBW_MANYLINUX_X86_64_IMAGE: ${{ matrix.manylinux-image }}
+        CIBW_MANYLINUX_I686_IMAGE: ${{ matrix.manylinux-image }}
         CIBW_BUILD: ${{ matrix.abi3 && 'cp314-*' || '*' }}
         CIBW_ENABLE: ${{ matrix.abi3 && '' || 'pypy' }}
         CIBW_ENVIRONMENT: ${{ matrix.abi3 && 'INDEXED_BZIP2_ABI3=enable' || '' }}
+        CIBW_TEST_COMMAND: >-
+          python -c "import bz2, io, indexed_bzip2;
+          data = bytes(range(256)) * 512;
+          reader = indexed_bzip2.IndexedBzip2File(io.BytesIO(bz2.compress(data)));
+          assert reader.read() == data;
+          reader.seek(65536);
+          assert reader.read(16) == data[65536:65552];
+          print('indexed_bzip2 test passed', indexed_bzip2.__version__)"
       run: python -m cibuildwheel --output-dir dist python/indexed_bzip2
 
     - name: Check Distributions
@@ -122,6 +131,8 @@ jobs:
       shell: bash
       run: abi3audit --strict dist/*.whl
 
+    # auto32 runs inside cibuildwheel via CIBW_TEST_COMMAND; the host interpreter cannot install the
+    # i686 wheel, so this host-side sanity check remains limited to native wheels.
     - name: Install Wheel
       if: matrix.archs != 'auto32'
       run: |
