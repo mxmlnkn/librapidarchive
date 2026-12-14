@@ -143,12 +143,12 @@ endif()
 
 # AFL++'s compiler wrapper treats -fcf-protection as an LTO request and emits LLVM bitcode, which its
 # separate link step does not consume. Fuzz builds do not need CET hardening, so leave it out there.
-if(NOT ${LIBRAPIDARCHIVE_BUILD_FUZZERS}
-   AND NOT ${CMAKE_SYSTEM_PROCESSOR} MATCHES "arm"
-   AND NOT ${CMAKE_SYSTEM_PROCESSOR} MATCHES "aarch"
-   AND NOT ${CMAKE_SYSTEM_PROCESSOR} MATCHES "riscv64"
-   AND NOT ${CMAKE_SYSTEM_PROCESSOR} MATCHES "loongarch")
-    add_compile_options("$<$<COMPILE_LANG_AND_ID:CXX,Clang,GNU>:-fcf-protection=full>")
+if(NOT ${LIBRAPIDARCHIVE_BUILD_FUZZERS} AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    include(CheckCXXCompilerFlag)
+    check_cxx_compiler_flag("-fcf-protection=full" LIBRAPIDARCHIVE_CAN_CF_PROTECTION)
+    if(LIBRAPIDARCHIVE_CAN_CF_PROTECTION)
+        add_compile_options("$<$<COMPILE_LANG_AND_ID:CXX,Clang,GNU>:-fcf-protection=full>")
+    endif()
 endif()
 
 add_link_options(
