@@ -86,22 +86,12 @@ jobs:
         echo "PIP_BREAK_SYSTEM_PACKAGES=1" >> "${GITHUB_ENV}"
 
     - name: Install Python Modules
+      shell: bash
       run: |
         python3 -m pip install --upgrade pip
-        python3 -m pip install --upgrade-strategy eager --upgrade cython twine numpy pytest
-
-    - name: Install Python Modules (Windows)
-      if: "startsWith(matrix.os, 'windows')"
-      run: |
-        # https://github.com/pypa/build/issues/253#issuecomment-793906474
-        # https://bugs.python.org/issue43749
-        # Only seems to be an issue with versions older than 3.9 because they did not backport the fix.
-        python3 -m pip install --upgrade build[virtualenv]
-
-    - name: Install Python Modules (Non-Windows)
-      if: "! startsWith(matrix.os, 'windows')"
-      run: |
-        python3 -m pip install --upgrade build
+        python3 -m pip install --upgrade-strategy eager --upgrade \
+          --group python/rapidgzip/pyproject.toml:test \
+          --group python/indexed_bzip2/pyproject.toml:test
 
     - name: Test indexed_bzip2 Installation From Tarball
       working-directory: python/indexed_bzip2
