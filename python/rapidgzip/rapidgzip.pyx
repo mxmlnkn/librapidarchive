@@ -15,6 +15,7 @@ from libcpp.optional cimport optional
 from libcpp cimport bool
 from cpython.buffer cimport PyObject_GetBuffer, PyBuffer_Release, PyBUF_WRITABLE, PyBUF_C_CONTIGUOUS
 from cpython.bytes cimport PyBytes_FromStringAndSize, PyBytes_AS_STRING
+from cpython.pyport cimport PY_SSIZE_T_MAX
 from cpython.ref cimport PyObject
 from cpython.unicode cimport PyUnicode_AsUTF8AndSize
 
@@ -651,7 +652,11 @@ cdef class _RapidgzipFile():
         if remaining == 0:
             return b''
 
-        result = PyBytes_FromStringAndSize(NULL, remaining)
+        if remaining > <uintmax_t>PY_SSIZE_T_MAX:
+            raise OverflowError(
+                f"Cannot allocate {remaining} bytes for readall() because it exceeds Py_ssize_t!"
+            )
+        result = PyBytes_FromStringAndSize(NULL, <Py_ssize_t>remaining)
         cdef char* data = PyBytes_AS_STRING(result)
         cdef uintmax_t offset = 0
         cdef uintmax_t nBytesRead = 0
