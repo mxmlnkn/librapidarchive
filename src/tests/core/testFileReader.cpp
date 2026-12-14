@@ -36,6 +36,11 @@ class BlockingFileReader final :
     public FileReader
 {
 public:
+    explicit
+    BlockingFileReader( std::vector<char> data = {} ) :
+        m_data( std::move( data ) )
+    {}
+
     void
     close() override
     {
@@ -73,8 +78,17 @@ public:
     }
 
     [[nodiscard]] size_t
-    read( char*, size_t ) override
+    read( char*  buffer,
+          size_t nMaxBytesToRead ) override
     {
+        if ( m_position < m_data.size() ) {
+            const auto nBytesRead = std::min( nMaxBytesToRead, m_data.size() - m_position );
+            if ( buffer != nullptr ) {
+                std::memcpy( buffer, m_data.data() + m_position, nBytesRead );
+            }
+            m_position += nBytesRead;
+            return nBytesRead;
+        }
         std::unique_lock lock( m_mutex );
         m_readStarted = true;
         m_readStartedCondition.notify_all();
@@ -120,6 +134,8 @@ public:
     }
 
 private:
+    std::vector<char> m_data;
+    size_t m_position{ 0 };
     std::mutex m_mutex;
     std::condition_variable m_readStartedCondition;
     std::condition_variable m_allowReadReturn;
@@ -871,11 +887,16 @@ testSinglePassReaderReadAtOrPastEnd()
     const std::vector<char> fileContents( 100, 'x' );
 
     /* A read starting past the end of a stream with unknown size must return 0 like StandardFileReader
-     * instead of throwing an internal error. */
+     * instead of throwing an internal error. Block the reader thread before EOF so that the seek does not
+     * race with size() becoming known and clamping the offset. */
     {
-        SinglePassFileReader reader( std::make_unique<NonSeekableFileReader>( fileContents ) );
+        auto underlyingFile = std::make_unique<BlockingFileReader>( fileContents );
+        auto* const underlyingFileRaw = underlyingFile.get();
+        SinglePassFileReader reader( std::move( underlyingFile ) );
         const auto pastEnd = 2 * fileContents.size();
+        underlyingFileRaw->waitForReadToStart();
         REQUIRE_EQUAL( reader.seek( static_cast<long long int>( pastEnd ), SEEK_SET ), pastEnd );
+        underlyingFileRaw->returnFromRead();
         char byte{ 'y' };
         REQUIRE_EQUAL( reader.read( &byte, 1 ), size_t( 0 ) );
         REQUIRE_EQUAL( byte, 'y' );
