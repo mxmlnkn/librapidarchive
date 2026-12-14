@@ -61,8 +61,8 @@ jobs:
 
     - name: Install Dependencies
       run: |
-        sudo apt update
-        sudo apt-get -y install bzip2 cppcheck clang clang-tidy g++ lcov ninja-build wget gzip tabix pigz gztool libarchive-dev zlib1g-dev isal nasm
+        aptPackages="bzip2 cppcheck clang clang-tidy g++ lcov ninja-build wget gzip tabix pigz gztool libarchive-dev zlib1g-dev isal nasm";
+        sudo apt-get -y install $aptPackages || { sudo apt-get update && sudo apt-get -y install $aptPackages; }
         python3 -m pip install --upgrade pip || true  # Fails on macOS because of homebrew
         python3 -m pip install --upgrade-strategy eager --upgrade indexed_gzip pgzip
 
@@ -117,8 +117,8 @@ jobs:
 
     - name: Install Dependencies
       run: |
-        sudo apt update
-        sudo apt-get -y install clang clang-tidy ninja-build libarchive-dev zlib1g-dev nasm
+        aptPackages="clang clang-tidy ninja-build libarchive-dev zlib1g-dev nasm";
+        sudo apt-get -y install $aptPackages || { sudo apt-get update && sudo apt-get -y install $aptPackages; }
 
     - name: Run clang-tidy
       run: |
@@ -159,8 +159,8 @@ jobs:
     - name: Install System Dependencies
       if: "startsWith(matrix.os , 'ubuntu')"
       run: |
-        sudo apt update
-        sudo apt-get -y install clang g++ ninja-build gzip tabix pigz gztool libarchive-dev zlib1g-dev isal nasm
+        aptPackages="clang g++ ninja-build gzip tabix pigz gztool libarchive-dev zlib1g-dev isal nasm";
+        sudo apt-get -y install $aptPackages || { sudo apt-get update && sudo apt-get -y install $aptPackages; }
 
     - name: Fix pip
       if: "startsWith(matrix.os , 'macos')"
@@ -275,8 +275,8 @@ jobs:
     - name: Install System Dependencies
       if: "startsWith(matrix.os , 'ubuntu')"
       run: |
-        sudo apt update
-        sudo apt-get -y install g++ ninja-build gzip tabix pigz gztool libarchive-dev zlib1g-dev isal
+        aptPackages="g++ ninja-build gzip tabix pigz gztool libarchive-dev zlib1g-dev isal";
+        sudo apt-get -y install $aptPackages || { sudo apt-get update && sudo apt-get -y install $aptPackages; }
 
     - name: Fix pip
       if: "startsWith(matrix.os , 'macos')"
@@ -387,8 +387,8 @@ jobs:
 
     - name: Install System Dependencies
       run: |
-        sudo apt update
-        sudo apt-get -y install g++-multilib gcc-multilib ninja-build
+        aptPackages="g++-multilib gcc-multilib ninja-build";
+        sudo apt-get -y install $aptPackages || { sudo apt-get update && sudo apt-get -y install $aptPackages; }
 
     - name: Build and Run 32-bit Tests
       run: |
@@ -456,8 +456,8 @@ jobs:
     - name: Install System Dependencies
       if: "startsWith(matrix.os , 'ubuntu')"
       run: |
-        sudo apt update
-        sudo apt-get -y install clang g++ ninja-build gzip tabix pigz gztool libarchive-dev zlib1g-dev isal nasm
+        aptPackages="clang g++ ninja-build gzip tabix pigz gztool libarchive-dev zlib1g-dev isal nasm";
+        sudo apt-get -y install $aptPackages || { sudo apt-get update && sudo apt-get -y install $aptPackages; }
 
     - name: Fix pip
       run: |
@@ -535,8 +535,8 @@ jobs:
     - name: Install System Dependencies
       if: "startsWith(matrix.os , 'ubuntu')"
       run: |
-        sudo apt update
-        sudo apt-get -y install clang g++ ninja-build gzip tabix pigz gztool libarchive-dev zlib1g-dev isal nasm
+        aptPackages="clang g++ ninja-build gzip tabix pigz gztool libarchive-dev zlib1g-dev isal nasm";
+        sudo apt-get -y install $aptPackages || { sudo apt-get update && sudo apt-get -y install $aptPackages; }
 
     - name: Fix pip
       run: |
@@ -587,8 +587,8 @@ jobs:
 
     - name: Install Dependencies
       run: |
-        sudo apt update
-        sudo apt-get -y install clang g++ ninja-build gzip tabix pigz gztool libarchive-dev zlib1g-dev isal nasm
+        aptPackages="clang g++ ninja-build gzip tabix pigz gztool libarchive-dev zlib1g-dev isal nasm";
+        sudo apt-get -y install $aptPackages || { sudo apt-get update && sudo apt-get -y install $aptPackages; }
         python3 -m pip install --upgrade pip || true  # Fails on macOS because of homebrew
         python3 -m pip install --upgrade-strategy eager --upgrade indexed_gzip pgzip
 
@@ -637,8 +637,8 @@ jobs:
 
     - name: Install Dependencies
       run: |
-        sudo apt update
-        sudo apt-get -y install ninja-build wget nasm cmake clang
+        aptPackages="ninja-build wget nasm cmake clang";
+        sudo apt-get -y install $aptPackages || { sudo apt-get update && sudo apt-get -y install $aptPackages; }
 
     - name: Install infer
       run: |
@@ -687,8 +687,8 @@ jobs:
     - name: Install System Dependencies
       if: "startsWith(matrix.os , 'ubuntu')"
       run: |
-        sudo apt update
-        sudo apt-get -y install g++ ninja-build
+        aptPackages="g++ ninja-build";
+        sudo apt-get -y install $aptPackages || { sudo apt-get update && sudo apt-get -y install $aptPackages; }
 
     - name: Fix pip
       if: "startsWith(matrix.os , 'macos')"

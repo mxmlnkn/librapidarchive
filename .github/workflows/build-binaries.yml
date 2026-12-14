@@ -35,8 +35,8 @@ jobs:
     - name: Install System Dependencies
       if: startsWith( matrix.os, 'ubuntu' )
       run: |
-        sudo apt update
-        sudo apt-get -y install clang-22 g++ ninja-build gzip tabix pigz gztool libarchive-dev zlib1g-dev isal nasm
+        aptPackages="clang-22 g++ ninja-build gzip tabix pigz gztool libarchive-dev zlib1g-dev isal nasm";
+        sudo apt-get -y install $aptPackages || { sudo apt-get update && sudo apt-get -y install $aptPackages; }
 
     - name: Install System Dependencies
       if: startsWith( matrix.os, 'macos' )

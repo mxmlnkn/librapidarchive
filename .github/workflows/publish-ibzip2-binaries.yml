@@ -41,8 +41,8 @@ jobs:
     - name: Install System Dependencies
       if: startsWith( matrix.os.name, 'ubuntu' )
       run: |
-        sudo apt update
-        sudo apt-get -y install clang-22 g++ ninja-build
+        aptPackages="clang-22 g++ ninja-build";
+        sudo apt-get -y install $aptPackages || { sudo apt-get update && sudo apt-get -y install $aptPackages; }
         if [[ "${RUNNER_ARCH}" == "X64" ]]; then
             sudo apt-get -y install nasm
         fi
