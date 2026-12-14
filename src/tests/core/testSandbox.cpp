@@ -37,12 +37,17 @@ runSandboxedChecks( const char* path )
         success = false;
     }
 
-    /* Paths passed as readable may still be reopened. */
+    /* Paths passed as readable may still be reopened and must observe the truncated contents. */
     const int reopenedFd = open( path, O_RDONLY );
     if ( reopenedFd < 0 ) {
         std::perror( "Reopening an explicitly readable path failed" );
         success = false;
     } else {
+        char buffer[1];
+        if ( read( reopenedFd, buffer, 1 ) != 0 ) {
+            std::perror( "Reading the truncated pre-opened file failed" );
+            success = false;
+        }
         close( reopenedFd );
     }
 

@@ -396,11 +396,8 @@ installLandlockSandbox( const rapidgzip::sandbox::Config& config )
         handledAccess |= LANDLOCK_ACCESS_FS_REFER;
     }
 #endif
-#if defined( LANDLOCK_ACCESS_FS_TRUNCATE )
-    if ( abiVersion >= 3 ) {
-        handledAccess |= LANDLOCK_ACCESS_FS_TRUNCATE;
-    }
-#endif
+/* Do not handle LANDLOCK_ACCESS_FS_TRUNCATE: outputs are opened before the sandbox and truncated
+ * after writing. Opening a new path with O_TRUNC is still denied by LANDLOCK_ACCESS_FS_WRITE_FILE. */
 #if defined( LANDLOCK_ACCESS_FS_IOCTL_DEV )
     if ( abiVersion >= 5 ) {
         handledAccess |= LANDLOCK_ACCESS_FS_IOCTL_DEV;
