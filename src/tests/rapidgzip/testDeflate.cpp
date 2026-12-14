@@ -755,6 +755,49 @@ testStoredBlockFastPaths()
 
 
 void
+testSetInitialWindowClamping()
+{
+    /* Only the newest MAX_WINDOW_SIZE bytes can be referenced, so oversized windows are truncated from the front. */
+    constexpr size_t OVERSIZED_WINDOW_SIZE = 200 * 1024;
+    std::vector<uint8_t> oversized( OVERSIZED_WINDOW_SIZE );
+    for ( size_t i = 0; i < oversized.size(); ++i ) {
+        oversized[i] = static_cast<uint8_t>( ( i * 131U + 7U ) & 0xFFU );
+    }
+
+    deflate::Block<false> block;
+    block.setInitialWindow( { oversized.data(), oversized.size() } );
+    REQUIRE( !block.m_containsMarkerBytes );
+    REQUIRE_EQUAL( block.m_windowPosition, deflate::MAX_WINDOW_SIZE );
+    REQUIRE_EQUAL( block.m_decodedBytes, deflate::MAX_WINDOW_SIZE );
+
+    /* A maximum-distance back-reference must read from the start of the retained suffix. */
+    DeflateBitWriter writer;
+    writer.writeBits( 1, 1 );  /* BFINAL */
+    writer.writeBits( 1, 2 );  /* BTYPE = fixed Huffman */
+    writeFixedLiteralOrLength( writer, 257 );  /* length 3 */
+    writeFixedDistance( writer, 29, 8191, 13 );  /* distance 32768 */
+    writeFixedLiteralOrLength( writer, 256 );  /* end of block */
+
+    auto compressed = writer.finish();
+    compressed.insert( compressed.end(), 8, 0 );
+    gzip::BitReader bitReader( std::make_unique<BufferViewFileReader>( compressed ) );
+    REQUIRE( block.readHeader( bitReader ) == Error::NONE );
+
+    std::vector<uint8_t> decoded;
+    while ( !block.eob() ) {
+        const auto [view, error] = block.read( bitReader, std::numeric_limits<size_t>::max() );
+        REQUIRE( error == Error::NONE );
+        for ( const auto& buffer : view.data ) {
+            decoded.insert( decoded.end(), buffer.begin(), buffer.end() );
+        }
+    }
+    REQUIRE_EQUAL( decoded.size(), 3U );
+    const auto suffixBegin = oversized.end() - deflate::MAX_WINDOW_SIZE;
+    REQUIRE( std::equal( decoded.begin(), decoded.end(), suffixBegin ) );
+}
+
+
+void
 testUpdateDistanceToLastMarker()
 {
     using namespace deflate;
@@ -892,6 +935,7 @@ main()
     testMarkerBackreferenceCopies();
     testUpdateDistanceToLastMarker();
     testStoredBlockFastPaths();
+    testSetInitialWindowClamping();
     testTruncatedOrMalformedStreamsReturnErrorsInsteadOfThrowing();
     testTruncatedValidDeflateStreams();
 

@@ -2356,9 +2356,11 @@ Block<ENABLE_STATISTICS>::setInitialWindow( VectorView<uint8_t> const& initialWi
     /* Set an initial window before decoding has started. */
     if ( ( m_decodedBytes == 0 ) && ( m_windowPosition == 0 ) ) {
         if ( !initialWindow.empty() ) {
-            std::memcpy( window.data(), initialWindow.data(), initialWindow.size() );
-            m_windowPosition = initialWindow.size();
-            m_decodedBytes = initialWindow.size();
+            /* Larger windows are treated as suffixes, like MapMarkers and DecodedData::getWindowAt do. */
+            const auto copySize = std::min( initialWindow.size(), std::min( window.size(), MAX_WINDOW_SIZE ) );
+            std::memcpy( window.data(), initialWindow.end() - copySize, copySize );
+            m_windowPosition = copySize;
+            m_decodedBytes = copySize;
         }
         m_containsMarkerBytes = false;
         return;
