@@ -18,6 +18,7 @@
 #include <filereader/Standard.hpp>
 #include <rapidgzip/IndexFileFormat.hpp>
 #include <rapidgzip/ParallelGzipReader.hpp>
+#include <rapidgzip/gzip/BgzfCompressor.hpp>
 
 
 using namespace rapidgzip;
@@ -337,6 +338,58 @@ testGztoolRoundTripOfConcatenatedStreams( const std::filesystem::path& rootFolde
 
 
 void
+testBgzfIndexLittleEndian( const std::filesystem::path& rootFolder )
+{
+    /* The .gzi format is little-endian regardless of the host byte order. Write the entry count and one
+     * record as explicit little-endian bytes, which must produce the same checkpoint as the native fixture. */
+    const auto appendLittleEndian =
+        [] ( std::vector<uint8_t>& data, uint64_t value ) {
+            for ( size_t i = 0; i < sizeof( value ); ++i ) {
+                data.push_back( static_cast<uint8_t>( ( value >> ( 8 * i ) ) & 0xFFU ) );
+            }
+        };
+
+    std::vector<uint8_t> indexData;
+    appendLittleEndian( indexData, 1 );      /* number of entries */
+    appendLittleEndian( indexData, 50482 );  /* compressed offset */
+    appendLittleEndian( indexData, 65280 );  /* uncompressed offset */
+
+    const auto index = readGzipIndex(
+        std::make_unique<BufferViewFileReader>( indexData ),
+        std::make_unique<StandardFileReader>( ( rootFolder / "base64-256KiB.bgz" ).string() ) );
+
+    REQUIRE_EQUAL( index.checkpoints.size(), size_t( 2 ) );
+    REQUIRE_EQUAL( index.checkpoints[0].compressedOffsetInBits, uint64_t( 18 * 8 ) );
+    REQUIRE_EQUAL( index.checkpoints[0].uncompressedOffsetInBytes, uint64_t( 0 ) );
+    REQUIRE_EQUAL( index.checkpoints[1].compressedOffsetInBits, uint64_t( ( 50482 + 18 ) * 8 ) );
+    REQUIRE_EQUAL( index.checkpoints[1].uncompressedOffsetInBytes, uint64_t( 65280 ) );
+}
+
+
+void
+testEmptyBgzfIndexIsNotGztool()
+{
+    /* An empty BGZF index is a single zero 64-bit entry count, i.e., eight NUL bytes. That collides with
+     * gztool's magic prefix, which is also eight NUL bytes, so the index used to be misrouted to gztool. */
+    const std::vector<uint8_t> archive( BGZF::END_OF_FILE_BLOCK.begin(), BGZF::END_OF_FILE_BLOCK.end() );
+    const std::vector<uint8_t> indexData( sizeof( uint64_t ), 0 );
+
+    for ( const bool seekable : { true, false } ) {
+        const auto index =
+            seekable
+            ? readGzipIndex( std::make_unique<BufferViewFileReader>( indexData ),
+                             std::make_unique<BufferViewFileReader>( archive ) )
+            : readGzipIndex( std::make_unique<NonSeekableFileReader>( std::vector<char>( indexData.begin(),
+                                                                                         indexData.end() ) ),
+                             std::make_unique<BufferViewFileReader>( archive ) );
+
+        REQUIRE_EQUAL( index.uncompressedSizeInBytes, uint64_t( 0 ) );
+        REQUIRE_EQUAL( index.compressedSizeInBytes, static_cast<uint64_t>( archive.size() ) );
+    }
+}
+
+
+void
 testMalformedIndexSizes( const std::filesystem::path& rootFolder )
 {
     const auto compressedPath = rootFolder / "base64-256KiB.gz";
@@ -553,6 +606,8 @@ main( int    argc,
 
     testBgzfIndexReadsAllRecords( rootFolder );
     testBgzfIndexWithStoredFirstBlock( rootFolder );
+    testBgzfIndexLittleEndian( rootFolder );
+    testEmptyBgzfIndexIsNotGztool();
     testGztoolCheckpointAtDecodedEnd();
     testGztoolNonMonotonicCheckpoint();
     testGztoolRoundTripOfConcatenatedStreams( rootFolder );

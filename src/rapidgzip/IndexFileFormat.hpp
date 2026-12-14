@@ -219,7 +219,7 @@ template<typename T>
 [[nodiscard]] T
 readValue( FileReader* const file )
 {
-    /* The indexed_gzip format stores its fields in little-endian byte order. */
+    /* The indexed_gzip and BGZF index formats store their fields in little-endian byte order. */
     std::array<char, sizeof( T )> bytes{};
     checkedRead( file, bytes.data(), bytes.size() );
     return loadUnaligned<T>( bytes.data() );
@@ -316,11 +316,12 @@ readGzipIndex( UniqueFileReader         indexFile,
      * @note by reusing the already read 5 bytes we can avoid any seek, making it possible to work
      *       with a non-seekable input although I doubt it will be used.
      */
-    uint64_t numberOfEntries{ 0 };
-    std::memcpy( &numberOfEntries, alreadyReadBytes.data(), alreadyReadBytes.size() );
+    std::array<char, sizeof( uint64_t )> numberOfEntriesBytes{};
+    std::copy( alreadyReadBytes.begin(), alreadyReadBytes.end(), numberOfEntriesBytes.begin() );
     checkedRead( indexFile.get(),
-                 reinterpret_cast<char*>( &numberOfEntries ) + alreadyReadBytes.size(),
+                 numberOfEntriesBytes.data() + alreadyReadBytes.size(),
                  sizeof( uint64_t ) - alreadyReadBytes.size() );
+    auto numberOfEntries = loadUnaligned<uint64_t>( numberOfEntriesBytes.data() );
 
     GzipIndex index;
 
@@ -1185,12 +1186,26 @@ readGzipIndex( UniqueFileReader indexFile,
         return indexed_gzip::readGzipIndex( std::move( indexFile ), archiveSize, formatId, parallelization );
     }
 
-    /* The gztool index has chosen its first 8 bytes to look just like an empty bgzip index. */
-    if ( const auto commonSize = std::min( formatId.size(), gztool::MAGIC_BYTES.size() );
-         std::string_view( formatId.data(), commonSize )
-         == std::string_view( gztool::MAGIC_BYTES.data(), commonSize ) )
-    {
-        return gztool::readGzipIndex( std::move( indexFile ), archiveSize, formatId );
+    /* A gztool index starts with 8 NUL bytes, which is also exactly what an empty bgzip index (zero entries)
+     * looks like. Only treat the prefix as gztool when the following 7 bytes spell "gzipind". An index file
+     * that ends after the 8-byte entry count is a valid empty bgzip index. */
+    if ( std::all_of( formatId.begin(), formatId.end(), [] ( const char byte ) { return byte == 0; } ) ) {
+        std::array<char, gztool::MAGIC_BYTES.size() - sizeof( uint64_t )> magicSuffix{};
+        const auto nBytesRead = indexFile->read( magicSuffix.data(), magicSuffix.size() );
+        if ( nBytesRead == 0 ) {
+            /* No extra bytes were consumed, so this also works for a non-seekable index stream. */
+            return bgzip::readGzipIndex( std::move( indexFile ), std::move( archiveFile ), formatId );
+        }
+        if ( ( nBytesRead == magicSuffix.size() )
+             && ( std::string_view( magicSuffix.data(), magicSuffix.size() )
+                  == std::string_view( gztool::MAGIC_BYTES.data() + sizeof( uint64_t ),
+                                       gztool::MAGIC_BYTES.size() - sizeof( uint64_t ) ) ) )
+        {
+            auto alreadyReadBytes = formatId;
+            alreadyReadBytes.insert( alreadyReadBytes.end(), magicSuffix.begin(), magicSuffix.end() );
+            return gztool::readGzipIndex( std::move( indexFile ), archiveSize, alreadyReadBytes );
+        }
+        throw std::invalid_argument( "Invalid magic bytes!" );
     }
 
     /* Bgzip indexes have no magic bytes and simply start with the number of chunks. */
