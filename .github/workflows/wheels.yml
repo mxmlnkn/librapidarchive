@@ -45,6 +45,21 @@ jobs:
           manylinux-image: manylinux_2_28
           archs: auto32
           abi3: true
+        - os: ubuntu-26.04
+          manylinux-image: manylinux_2_28
+          archs: ppc64le
+          abi3: true
+          qemu: true
+        - os: ubuntu-26.04
+          manylinux-image: manylinux_2_28
+          archs: s390x
+          abi3: true
+          qemu: true
+        - os: ubuntu-26.04
+          manylinux-image: manylinux_2_31
+          archs: armv7l
+          abi3: true
+          qemu: true
 
     env:
       MACOSX_DEPLOYMENT_TARGET: "13.0"
@@ -65,6 +80,11 @@ jobs:
       with:
         persist-credentials: false
         submodules: recursive
+
+    - uses: docker/setup-qemu-action@v4
+      if: matrix.qemu == true
+      with:
+        platforms: all
 
     - name: Enable problem matchers
       run: |
@@ -95,8 +115,11 @@ jobs:
         CIBW_ARCHS: ${{ matrix.archs }}
         CIBW_MANYLINUX_X86_64_IMAGE: ${{ matrix.manylinux-image }}
         CIBW_MANYLINUX_I686_IMAGE: ${{ matrix.manylinux-image }}
+        CIBW_MANYLINUX_PPC64LE_IMAGE: ${{ matrix.manylinux-image }}
+        CIBW_MANYLINUX_S390X_IMAGE: ${{ matrix.manylinux-image }}
+        CIBW_MANYLINUX_ARMV7L_IMAGE: ${{ matrix.manylinux-image }}
         CIBW_BUILD: ${{ matrix.abi3 && 'cp314-*' || '*' }}
-        CIBW_ENABLE: ${{ matrix.abi3 && '' || 'pypy' }}
+        CIBW_ENABLE: ${{ !matrix.abi3 && !matrix.qemu && 'pypy' || '' }}
         CIBW_ENVIRONMENT: ${{ matrix.abi3 && 'INDEXED_BZIP2_ABI3=enable' || '' }}
         CIBW_TEST_COMMAND: >-
           python -c "import bz2, io, indexed_bzip2;
@@ -131,10 +154,10 @@ jobs:
       shell: bash
       run: abi3audit --strict dist/*.whl
 
-    # auto32 runs inside cibuildwheel via CIBW_TEST_COMMAND; the host interpreter cannot install the
-    # i686 wheel, so this host-side sanity check remains limited to native wheels.
+    # auto32 and QEMU cross-architecture wheels run inside cibuildwheel via CIBW_TEST_COMMAND;
+    # the host interpreter cannot install them, so this host-side sanity check is limited to native wheels.
     - name: Install Wheel
-      if: matrix.archs != 'auto32'
+      if: matrix.archs != 'auto32' && matrix.qemu != true
       run: |
         python3 -m pip install --no-index --no-deps --find-links dist indexed_bzip2
         python3 -c "import indexed_bzip2; print( indexed_bzip2.__version__ )"
