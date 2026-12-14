@@ -130,6 +130,20 @@ testInvalidSpecificationsThrow()
 
 
 void
+testAnalyzeBgzfExtra()
+{
+    /* BGZF stores the block size minus one as a little-endian uint16_t after the "BC" subfield header. */
+    const std::string extra{ 'B', 'C', static_cast<char>( 0x02 ), static_cast<char>( 0x00 ),
+                             static_cast<char>( 0x31 ), static_cast<char>( 0xC5 ) };
+    StreamInterceptor coutInterceptor{ std::cout };
+    analyzeExtraString( extra );
+    const auto output = coutInterceptor.str();
+    coutInterceptor.close();
+    REQUIRE( output.find( "50482" ) != std::string::npos );
+}
+
+
+void
 testAnalyzeDetectsCRC32Mismatch()
 {
     const auto gzip = makeStoredGzip( { 'A', 'B' } );
@@ -151,6 +165,7 @@ main()
     testPrefixesModifyDefault();
     testWhitespaceAndAlias();
     testInvalidSpecificationsThrow();
+    testAnalyzeBgzfExtra();
     testAnalyzeDetectsCRC32Mismatch();
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";

@@ -97,8 +97,8 @@ analyzeExtraString( std::string_view extra,
          && ( extra[2] == 0x02 )  // subfield length is 2 B
          && ( extra[3] == 0x00 ) )
     {
-        const auto blockSize = ( static_cast<uint16_t>( static_cast<uint8_t>( extra[4] ) ) << 8U )
-                                 + static_cast<uint8_t>( extra[5] ) + 1U;
+        const auto blockSize = ( static_cast<uint16_t>( static_cast<uint8_t>( extra[5] ) ) << 8U )
+                                 + static_cast<uint8_t>( extra[4] ) + 1U;
         std::cout << prefix << "BGZF Metadata: Compressed Block Size: " << blockSize << "\n";
     }
 
