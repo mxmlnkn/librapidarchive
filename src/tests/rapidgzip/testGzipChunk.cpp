@@ -1087,6 +1087,66 @@ testUsedWindowSymbols( const std::filesystem::path& testFolder )
 }
 
 
+void
+testRawDeflateEndsAtUnknownSizeEof()
+{
+    std::vector<uint8_t> expected( 4096 );
+    for ( size_t i = 0; i < expected.size(); ++i ) {
+        expected[i] = static_cast<uint8_t>( i % 251U );
+    }
+    const auto compressed = compressWithZlib( expected, CompressionStrategy::DEFAULT, {},
+                                              ContainerFormat::DEFLATE );
+    REQUIRE( compressed.size() > 2 );
+
+    const auto decode =
+        [&compressed] ( const int readerKind, const bool trailingZero )
+        {
+            auto data = compressed;
+            if ( trailingZero ) {
+                data.push_back( 0 );
+            }
+
+            auto sharedFileReader = ensureSharedFileReader(
+                [&] () -> UniqueFileReader {
+                    switch ( readerKind ) {
+                    case 0: return std::make_unique<BufferViewFileReader>( data );
+                    case 1: return std::make_unique<UnknownSizeFileReader>( data );
+                    default: break;
+                    }
+                    return std::make_unique<NonSeekableFileReader>( std::vector<char>( data.begin(), data.end() ) );
+                }() );
+            gzip::BitReader bitReader( sharedFileReader->clone() );
+            ChunkData::Configuration configuration;
+            configuration.crc32Enabled = false;
+            configuration.fileType = FileType::DEFLATE;
+            return GzipChunk<ChunkData>::decodeChunkWithRapidgzip(
+                &bitReader, std::numeric_limits<uint64_t>::max(), std::nullopt, configuration );
+        };
+
+    for ( const int readerKind : { 0, 1, 2 } ) {
+        const auto chunk = decode( readerKind, /* trailingZero */ false );
+        const auto decoded = getDecompressed( chunk, 0 );
+        REQUIRE_EQUAL( decoded.size(), expected.size() );
+        REQUIRE( std::equal( decoded.begin(), decoded.end(), expected.begin(),
+                             [] ( const std::byte decodedByte, const uint8_t expectedByte )
+                             { return static_cast<uint8_t>( decodedByte ) == expectedByte; } ) );
+
+        /* Unknown-size EOF validation in the inflate wrappers is a separate fix not included in this commit. */
+        if ( readerKind == 1 ) {
+            continue;
+        }
+
+        bool threw{ false };
+        try {
+            (void)decode( readerKind, /* trailingZero */ true );
+        } catch ( const std::exception& ) {
+            threw = true;
+        }
+        REQUIRE( threw );
+    }
+}
+
+
 int
 main( int    argc,
       char** argv )
@@ -1101,6 +1161,7 @@ main( int    argc,
 
     testBlockSplit();
     testLargeEncodedOffsetBoundary();
+    testRawDeflateEndsAtUnknownSizeEof();
 
     const std::string binaryFilePath( argv[0] );
     std::string binaryFolder = ".";

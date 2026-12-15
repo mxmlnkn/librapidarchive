@@ -570,6 +570,17 @@ public:
                     throw std::domain_error( std::move( message ).str() );
                 }
 
+                if ( result.configuration.fileType == FileType::DEFLATE ) {
+                    /* Raw deflate has no footer or header that could detect EOF. Stop cleanly only when no
+                     * bits remain. A trailing byte with a partial block header must still fail below. */
+                    try {
+                        (void)bitReader->peek<1>();
+                    } catch ( const EndOfFileReached& ) {
+                        nextBlockOffset = bitReader->tell();
+                        break;
+                    }
+                }
+
             #ifdef LIBRAPIDARCHIVE_WITH_ISAL
                 if ( isalAllowed ) {
                     return handOffToIsal( WindowView{} );

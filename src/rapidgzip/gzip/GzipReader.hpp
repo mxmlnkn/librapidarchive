@@ -847,9 +847,7 @@ GzipReader::readFooter()
         break;
     }
     case FileType::DEFLATE:
-    {
-        const auto remainder = m_bitReader.tell() % BYTE_SIZE;
-        if ( remainder != 0 ) {
+        if ( const auto remainder = m_bitReader.tell() % BYTE_SIZE; remainder != 0 ) {
             /* Peek for a whole byte, not only the maximum seven padding bits. If no full byte remains, the
              * remaining bits can only be final padding. Consume them so that the reader enters the EOF state.
              * A truncated stream with fewer than BYTE_SIZE - remainder padding bits still throws in read(). */
@@ -861,7 +859,7 @@ GzipReader::readFooter()
             }
         }
         break;
-    }
+
     case FileType::BZIP2:
         throw std::domain_error( "Bzip2 not supported by this class!" );
     }
