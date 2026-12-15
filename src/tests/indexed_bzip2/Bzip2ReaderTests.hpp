@@ -433,6 +433,34 @@ testIncompleteIndexIsRejected( const std::string& encodedTestFilePath,
 }
 
 
+inline void
+testOverlongIndexLineIsRejected()
+{
+    const std::string overlong( indexed_bzip2::detail::MAX_LINE_LENGTH + 1U, '#' );
+    const auto expectRejected =
+        [&] ( const std::string& index )
+        {
+            bool threw = false;
+            try {
+                static_cast<void>( indexed_bzip2::readBzip2Index(
+                                       std::make_unique<BufferViewFileReader>( index.data(), index.size() ) ) );
+            } catch ( const std::runtime_error& exception ) {
+                threw = std::string( exception.what() ).find( "too long" ) != std::string::npos;
+            }
+            REQUIRE( threw );
+        };
+    expectRejected( overlong );
+    expectRejected( overlong + "\n0,0\n" );
+
+    const std::string valid = "# comment\n\n0,0\n";
+    const auto offsets =
+        indexed_bzip2::readBzip2Index( std::make_unique<BufferViewFileReader>( valid.data(), valid.size() ) );
+    REQUIRE_EQUAL( offsets.size(), size_t( 1 ) );
+    REQUIRE( offsets.begin()->first == 0 );
+    REQUIRE( offsets.begin()->second == 0 );
+}
+
+
 template<typename Policy>
 void
 testRunLengthOverflow( const size_t parallelization )

@@ -38,6 +38,9 @@ using CheckedWrite = std::function<void ( const void*, size_t )>;
 
 namespace detail
 {
+inline constexpr size_t MAX_LINE_LENGTH = 64U * 1024U;
+
+
 [[nodiscard]] inline std::string_view
 trim( std::string_view text )
 {
@@ -140,12 +143,20 @@ readBzip2Index( rapidgzip::UniqueFileReader indexFile )
             if ( newline == std::string::npos ) {
                 break;
             }
+            if ( newline - lineStart > detail::MAX_LINE_LENGTH ) {
+                throw std::runtime_error( "Invalid bzip2 block offset index line "
+                                          + std::to_string( lineNumber + 1 ) + ": line is too long!" );
+            }
             ++lineNumber;
             detail::parseLine( std::string_view( pending ).substr( lineStart, newline - lineStart ),
                                lineNumber, offsets );
             lineStart = newline + 1;
         }
         pending.erase( 0, lineStart );
+        if ( pending.size() > detail::MAX_LINE_LENGTH ) {
+            throw std::runtime_error( "Invalid bzip2 block offset index line "
+                                      + std::to_string( lineNumber + 1 ) + ": line is too long!" );
+        }
     }
 
     if ( !pending.empty() ) {

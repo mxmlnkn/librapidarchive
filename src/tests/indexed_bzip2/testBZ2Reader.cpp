@@ -326,6 +326,7 @@ main()
         testSeekBeforeOffsetCompletion( decodedTestFilePath.string(), encodedTestFilePath.string() );
         testIndexImportExport<SerialReaderPolicy>(
             decodedTestFilePath.string(), encodedTestFilePath.string(), parallelization );
+        testOverlongIndexLineIsRejected();
         testIncompleteIndexIsRejected<SerialReaderPolicy>( encodedTestFilePath.string(), parallelization );
         testConcatenatedStreams<SerialReaderPolicy>(
             decodedTestFilePath.string(), encodedTestFilePath.string(), parallelization );
