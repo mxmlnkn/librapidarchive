@@ -248,6 +248,9 @@ cdef class _IndexedBzip2FileParallel():
         file : can be a file path, a file descriptor, or a file object
                with suitable read, seekable, seek, tell methods.
         """
+        # This should be done before any error handling because we cannot initialize members in-place in Cython!
+        # nullptr exists but does not work: https://github.com/cython/cython/issues/3314
+        self.bz2reader = NULL
 
         if not isinstance(parallelization, int):
             raise TypeError(f"Parallelization argument must be an integer not '{parallelization}'!")
