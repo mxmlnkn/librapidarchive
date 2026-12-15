@@ -2230,6 +2230,42 @@ testImportedIndexRequiresFirstCheckpoint( const std::filesystem::path& rootFolde
 
 
 void
+testImportWithoutLineOffsetsClearsStaleLineState()
+{
+    constexpr size_t DATA_SIZE = 32_Ki;
+    std::vector<uint8_t> decoded( DATA_SIZE );
+    for ( size_t i = 0; i < decoded.size(); ++i ) {
+        decoded[i] = ( i % 64 == 63 ) ? static_cast<uint8_t>( '\n' ) : static_cast<uint8_t>( 'A' );
+    }
+    const auto compressed = compressWithZlib<std::vector<uint8_t> >( decoded );
+
+    rapidgzip::ParallelGzipReader<rapidgzip::ChunkData> reader(
+        std::make_unique<BufferViewFileReader>( compressed ), /* parallelization */ 2, /* chunk size */ 4_Ki );
+    reader.setNewlineCharacter( '\n' );
+    reader.read( -1, nullptr );
+    REQUIRE( !reader.newlineOffsets().empty() );
+
+    const auto indexWithoutLines = reader.gzipIndex( /* withLineOffsets */ false );
+    REQUIRE( !indexWithoutLines.hasLineOffsets );
+    reader.setBlockOffsets( indexWithoutLines );
+    REQUIRE( reader.newlineOffsets().empty() );
+    REQUIRE( reader.newlineCharacter() == '\n' );
+
+    reader.gatherLineOffsets();
+    const auto indexWithLines = reader.gzipIndex( /* withLineOffsets */ true );
+    REQUIRE( indexWithLines.hasLineOffsets );
+    REQUIRE( !indexWithLines.checkpoints.empty() );
+    for ( const auto& checkpoint : indexWithLines.checkpoints ) {
+        const auto expectedLines = static_cast<uint64_t>(
+            std::count( decoded.begin(),
+                        decoded.begin() + static_cast<std::ptrdiff_t>( checkpoint.uncompressedOffsetInBytes ),
+                        static_cast<uint8_t>( '\n' ) ) );
+        REQUIRE_EQUAL( checkpoint.lineOffset, expectedLines );
+    }
+}
+
+
+void
 testImportedFirstCheckpointDecodedSizeIsValidated( const std::filesystem::path& rootFolder )
 {
     const auto compressed = readFile<std::vector<uint8_t> >( rootFolder / "base64-256KiB.bgz" );
@@ -2493,6 +2529,7 @@ main( int    argc,
     testImportedFirstCheckpointDecodedSizeIsValidated( rootFolder );
     testEmptyGzipIndexReimport( rootFolder );
     testImportedIndexRequiresFirstCheckpoint( rootFolder );
+    testImportWithoutLineOffsetsClearsStaleLineState();
     testOperationsAfterCloseThrow( rootFolder );
     testRejectedIndexImportLeavesReaderUnchanged( rootFolder );
     testMalformedDirectIndexIsRejected( rootFolder );

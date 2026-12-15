@@ -1134,6 +1134,8 @@ public:
         if ( index.hasLineOffsets && newlineCharacter ) {
             m_newlineCharacter = newlineCharacter;
             m_newlineOffsets = std::move( newNewlineOffsets );
+        } else {
+            m_newlineOffsets.clear();
         }
 
         setBlockOffsets( newBlockOffsets );
