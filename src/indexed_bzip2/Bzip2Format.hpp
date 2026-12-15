@@ -83,10 +83,17 @@ isEmptyBzip2BlockMap( const std::map<uint64_t, uint64_t>& offsets,
     }
 
     const auto oldPosition = bitReader.tell();
-    bitReader.seek( static_cast<long long int>( magicOffset ) );
-    const auto firstMagic = bitReader.read( MAGIC_BITS_SIZE );
-    bitReader.seek( static_cast<long long int>( oldPosition ) );
-    return firstMagic == MAGIC_BITS_EOS;
+    try {
+        bitReader.seek( static_cast<long long int>( magicOffset ) );
+        const auto firstMagic = bitReader.read( MAGIC_BITS_SIZE );
+        bitReader.seek( static_cast<long long int>( oldPosition ) );
+        return firstMagic == MAGIC_BITS_EOS;
+    } catch ( ... ) {
+        try {
+            bitReader.seek( static_cast<long long int>( oldPosition ) );
+        } catch ( ... ) {}
+        throw;
+    }
 }
 
 
