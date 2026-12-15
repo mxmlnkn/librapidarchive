@@ -136,12 +136,27 @@ testRunLengthDecodeRejectsOversizedLengths()
 }
 
 
+void
+testRunLengthDecodeRejectsZeroSizeMismatch()
+{
+    const std::vector<uint8_t> ENCODED_AS{ 0, 1, 'A' };
+    bool threw{ false };
+    try {
+        (void)simpleRunLengthDecode<std::array<uint8_t, 1U> >( ENCODED_AS, 0 );
+    } catch ( const std::logic_error& ) {
+        threw = true;
+    }
+    REQUIRE( threw );
+}
+
+
 int
 main()
 {
     testVarInt();
     testSimpleRunLengthEncoding();
     testRunLengthDecodeRejectsOversizedLengths();
+    testRunLengthDecodeRejectsZeroSizeMismatch();
     testSimpleRunLengthEncodindConstexpr();
     testSimpleRunLengthEncodindConstexpr2();
 

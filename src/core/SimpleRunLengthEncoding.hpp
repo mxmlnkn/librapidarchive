@@ -173,7 +173,7 @@ simpleRunLengthDecode( const InputContainer& data,
     if constexpr ( std::is_same_v<OutputContainer, std::vector<uint8_t> > ) {
         output.resize( decompressedSize, 0 );
     } else {
-        if ( ( decompressedSize > 0 ) && ( output.size() != decompressedSize ) ) {
+        if ( output.size() != decompressedSize ) {
             throw std::logic_error( "Requested decompressed size does not match container!" );
         }
     }
