@@ -1,4 +1,5 @@
 #include <iostream>
+#include <string>
 
 #include <core/Cache.hpp>
 #include <core/TestHelpers.hpp>
@@ -54,12 +55,28 @@ testCacheNextEvictionWithHypotheticalKey()
 }
 
 
+void
+testCachePreservesEvictionKey()
+{
+    /* Moving the key into the usage map must not leave a moved-from key in the eviction order. */
+    Cache<std::string, double> cache( /* capacity */ 1 );
+    cache.insert( "key", 1.0 );
+    REQUIRE( cache.nextEviction() == std::optional<std::string>{ "key" } );
+
+    cache.insert( "other", 2.0 );
+    REQUIRE( cache.test( "other" ) );
+    REQUIRE( !cache.test( "key" ) );
+    REQUIRE( cache.nextEviction() == std::optional<std::string>{ "other" } );
+}
+
+
 int
 main()
 {
     testCacheReinsertion();
     testCacheClearResetsStrategy();
     testCacheNextEvictionWithHypotheticalKey();
+    testCachePreservesEvictionKey();
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";
 

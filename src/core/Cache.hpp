@@ -68,7 +68,7 @@ public:
             m_sortedIndexes.erase( match->second );
             match->second = usageNonce;
         }
-        m_sortedIndexes.emplace( usageNonce, index );
+        m_sortedIndexes.emplace( usageNonce, match->first );
     }
 
     [[nodiscard]] std::optional<Index>
