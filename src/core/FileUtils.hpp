@@ -902,12 +902,20 @@ pwriteAllToFd( const int         outputFileDescriptor,
                const uint64_t    dataToWriteSize,
                const uint64_t    fileOffset )
 {
+    const auto maximumOffset = static_cast<uint64_t>( std::numeric_limits<off_t>::max() );
+    if ( ( fileOffset > maximumOffset ) || ( dataToWriteSize > maximumOffset - fileOffset ) ) {
+        throw std::overflow_error( "The pwrite file range does not fit into off_t!" );
+    }
+
     for ( uint64_t nTotalWritten = 0; nTotalWritten < dataToWriteSize; ) {
         const auto* const currentBufferPosition = reinterpret_cast<const uint8_t*>( dataToWrite ) + nTotalWritten;
+        const auto nBytesToWrite = static_cast<size_t>(
+            std::min<uint64_t>( dataToWriteSize - nTotalWritten,
+                                static_cast<uint64_t>( std::numeric_limits<size_t>::max() ) ) );
         const auto nBytesWritten = ::pwrite( outputFileDescriptor,
                                              currentBufferPosition,
-                                             dataToWriteSize - nTotalWritten,
-                                             fileOffset + nTotalWritten );  // NOLINT
+                                             nBytesToWrite,
+                                             static_cast<off_t>( fileOffset + nTotalWritten ) );  // NOLINT
         if ( ( nBytesWritten < 0 ) && ( errno == EINTR ) ) {
             continue;
         }

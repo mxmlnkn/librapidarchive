@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cerrno>
 #include <chrono>
@@ -1102,6 +1103,41 @@ testSharedFileReaderCloneAndClose( const std::string& fileName )
 
 
 void
+testPwriteAllToFdRejectsOverflow( const std::string& tmpFileName )
+{
+#ifdef HAVE_IOVEC
+    const auto path = tmpFileName + "-pwrite.tmp";
+    const auto fileDescriptor = ::open( path.c_str(), O_RDWR | O_CREAT | O_TRUNC, 0600 );
+    REQUIRE( fileDescriptor >= 0 );
+
+    bool offsetThrew{ false };
+    try {
+        pwriteAllToFd( fileDescriptor, "x", 1, std::numeric_limits<uint64_t>::max() );
+    } catch ( const std::overflow_error& ) {
+        offsetThrew = true;
+    }
+    REQUIRE( offsetThrew );
+
+    const auto maximumOffset = static_cast<uint64_t>( std::numeric_limits<off_t>::max() );
+    bool rangeThrew{ false };
+    try {
+        pwriteAllToFd( fileDescriptor, "xy", 2, maximumOffset );
+    } catch ( const std::overflow_error& ) {
+        rangeThrew = true;
+    }
+    REQUIRE( rangeThrew );
+
+    pwriteAllToFd( fileDescriptor, "ok", 2, 0 );
+    std::array<char, 2> contents{};
+    REQUIRE_EQUAL( ::pread( fileDescriptor, contents.data(), contents.size(), 0 ), ssize_t( 2 ) );
+    REQUIRE( ( contents == std::array<char, 2>{ 'o', 'k' } ) );
+    REQUIRE_EQUAL( ::close( fileDescriptor ), 0 );
+    std::remove( path.c_str() );
+#endif
+}
+
+
+void
 testEmbeddedNullPathIsRejected()
 {
     const std::string pathWithNull = std::string( "prefix" ) + '\0' + "suffix";
@@ -1173,6 +1209,7 @@ main()
     }
 
     testStandardFileReaderNullBufferBeyondEnd( tmpFileName, tmpFileContents.size() );
+    testPwriteAllToFdRejectsOverflow( tmpFileName );
 
 #if !defined(_WIN32)
     testMakeUniqueFilePtrClosesDescriptorOnFdopenFailure();
