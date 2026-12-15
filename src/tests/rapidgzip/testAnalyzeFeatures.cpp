@@ -323,6 +323,73 @@ testAnalyzeAcceptsMultiBlockGzip()
 
 
 void
+testAnalyzeUnknownSizeEOF()
+{
+    const auto gzip = makeStoredGzip( { 'A', 'B' } );
+    const auto plainZlib = makeStoredZlib( { 'A', 'B' } );
+    std::vector<uint8_t> paddedGzip = gzip;
+    paddedGzip.insert( paddedGzip.end(), 4, 0 );
+    std::vector<uint8_t> paddedZlib = plainZlib;
+    paddedZlib.insert( paddedZlib.end(), 4, 0 );
+
+    const AnalyzeFeatureSet noFeatures;
+    for ( const auto& data : { gzip, paddedGzip, plainZlib, paddedZlib } ) {
+        REQUIRE( analyze( std::make_unique<UnknownSizeFileReader>( data ), false, noFeatures ) == Error::NONE );
+    }
+
+    auto concatenatedGzip = gzip;
+    concatenatedGzip.insert( concatenatedGzip.end(), gzip.begin(), gzip.end() );
+    REQUIRE( analyze( std::make_unique<UnknownSizeFileReader>( concatenatedGzip ), false, noFeatures ) == Error::NONE );
+
+    auto withNonZeroTail = gzip;
+    withNonZeroTail.push_back( 0x01 );
+    REQUIRE( analyze( std::make_unique<UnknownSizeFileReader>( withNonZeroTail ), false, noFeatures )
+             != Error::NONE );
+}
+
+
+void
+testAnalyzeRejectsTruncatedStreams()
+{
+    const AnalyzeFeatureSet noFeatures;
+
+    const auto truncatedHeaderOnly =
+        [] ( const std::vector<uint8_t>& data, const size_t size ) {
+            return std::vector<uint8_t>( data.begin(), data.begin() + static_cast<std::ptrdiff_t>( size ) );
+        };
+
+    const auto gzip = makeStoredGzip( { 'A', 'B' } );
+    const auto headerOnly = truncatedHeaderOnly( gzip, 10 );
+    REQUIRE( analyzeBytes( headerOnly ) == Error::END_OF_FILE );
+    REQUIRE( analyze( std::make_unique<UnknownSizeFileReader>( headerOnly ), false, noFeatures )
+             == Error::END_OF_FILE );
+
+    /* A non-final stored block ending at EOF has no footer and no following block. */
+    auto truncatedAfterBlock = gzip;
+    truncatedAfterBlock[10] &= static_cast<uint8_t>( ~0x01U );
+    truncatedAfterBlock.resize( 10 + 1 + 4 + 2 );
+    REQUIRE( analyzeBytes( truncatedAfterBlock ) == Error::END_OF_FILE );
+    REQUIRE( analyze( std::make_unique<UnknownSizeFileReader>( truncatedAfterBlock ), false, noFeatures )
+             == Error::END_OF_FILE );
+
+    const auto zlib = makeStoredZlib( { 'A', 'B' } );
+    const auto zlibHeaderOnly = truncatedHeaderOnly( zlib, 2 );
+    REQUIRE( analyzeBytes( zlibHeaderOnly ) == Error::END_OF_FILE );
+    REQUIRE( analyze( std::make_unique<UnknownSizeFileReader>( zlibHeaderOnly ), false, noFeatures )
+             == Error::END_OF_FILE );
+
+    /* Raw DEFLATE without its final block is truncated, while a complete final stored block remains valid. */
+    const std::vector<uint8_t> rawTruncated{ 0x00, 0x02, 0x00, 0xFD, 0xFF, 'A', 'B' };
+    const std::vector<uint8_t> rawComplete{ 0x01, 0x02, 0x00, 0xFD, 0xFF, 'A', 'B' };
+    REQUIRE( analyzeBytes( rawTruncated ) == Error::END_OF_FILE );
+    REQUIRE( analyze( std::make_unique<UnknownSizeFileReader>( rawTruncated ), false, noFeatures )
+             == Error::END_OF_FILE );
+    REQUIRE( analyzeBytes( rawComplete ) == Error::NONE );
+    REQUIRE( analyze( std::make_unique<UnknownSizeFileReader>( rawComplete ), false, noFeatures ) == Error::NONE );
+}
+
+
+void
 testAnalyzeKeepsBackreferenceTrackingAfterReset()
 {
     const auto gzip = makeTwoBlockGzip();
@@ -353,6 +420,8 @@ main()
     testAnalyzeAcceptsTrailingZeroPadding();
     testAnalyzeAcceptsMultiBlockGzip();
     testAnalyzeKeepsBackreferenceTrackingAfterReset();
+    testAnalyzeUnknownSizeEOF();
+    testAnalyzeRejectsTruncatedStreams();
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";
 

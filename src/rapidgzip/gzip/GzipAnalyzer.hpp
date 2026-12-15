@@ -445,7 +445,21 @@ analyze( UniqueFileReader        inputFile,
                 return Error::INVALID_GZIP_HEADER;
             }
         }
-        if ( bitReader.eof() ) {
+        /* BitReader::eof() cannot detect the end of an unknown-size stream, so probe for one more bit. */
+        auto atEndOfFile = bitReader.eof();
+        if ( !atEndOfFile ) {
+            try {
+                (void)bitReader.peek<1>();
+            } catch ( const EndOfFileReached& ) {
+                atEndOfFile = true;
+            }
+        }
+        if ( atEndOfFile ) {
+            /* EOF inside a member without its footer, or before the final raw DEFLATE block, is a truncated stream. */
+            if ( gzipHeader || zlibHeader || ( ( fileType == FileType::DEFLATE ) && !block.isLastBlock() ) ) {
+                std::cerr << "Encountered EOF inside gzip/zlib stream!\n";
+                return Error::END_OF_FILE;
+            }
             if ( features.contains( AnalyzeFeature::STREAM_INFO ) ) {
                 std::cout << "Bit reader EOF reached at " << formatBits( bitReader.tell() ) << "\n";
             }
