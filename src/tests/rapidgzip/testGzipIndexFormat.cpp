@@ -591,6 +591,33 @@ testCraftedIndexedGzipIndexes()
 }
 
 
+void
+testWriteGzipIndexRejectsNullWindows()
+{
+    GzipIndex index;
+    index.compressedSizeInBytes = 100;
+    index.uncompressedSizeInBytes = 10;
+    index.checkpoints.emplace_back();
+    index.windows.reset();
+
+    const auto requireInvalidArgument =
+        [] ( const auto& write )
+        {
+            bool threwInvalidArgument{ false };
+            try {
+                write();
+            } catch ( const std::invalid_argument& ) {
+                threwInvalidArgument = true;
+            }
+            REQUIRE( threwInvalidArgument );
+        };
+
+    const auto ignoreBytes = [] ( const void*, size_t ) {};
+    requireInvalidArgument( [&] () { indexed_gzip::writeGzipIndex( index, ignoreBytes ); } );
+    requireInvalidArgument( [&] () { gztool::writeGzipIndex( index, ignoreBytes ); } );
+}
+
+
 int
 main( int    argc,
       char** argv )
@@ -641,6 +668,7 @@ main( int    argc,
     testMalformedIndexSizes( rootFolder );
     testBgzfUncompressedSizeOverflowIsRejected( rootFolder );
     testCraftedIndexedGzipIndexes();
+    testWriteGzipIndexRejectsNullWindows();
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";
 

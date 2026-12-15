@@ -676,6 +676,9 @@ writeGzipIndex( const GzipIndex&                                              in
         };
 
     const auto& checkpoints = index.checkpoints;
+    if ( !index.windows && !checkpoints.empty() ) {
+        throw std::invalid_argument( "Index windows must be set for non-empty checkpoints!" );
+    }
     const auto windowSizeInBytes = static_cast<uint32_t>( 32_Ki );
     const auto hasValidWindow =
         [&index, windowSizeInBytes] ( const auto& checkpoint )
@@ -1052,6 +1055,9 @@ writeGzipIndex( const GzipIndex&                                              in
         };
 
     const auto& checkpoints = index.checkpoints;
+    if ( !index.windows && !checkpoints.empty() ) {
+        throw std::invalid_argument( "Index windows must be set for non-empty checkpoints!" );
+    }
     const auto windowSizeInBytes = static_cast<uint32_t>( 32_Ki );
     const auto hasValidWindow =
         [&index, windowSizeInBytes] ( const auto& checkpoint )
