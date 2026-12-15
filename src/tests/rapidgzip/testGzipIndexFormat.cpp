@@ -390,6 +390,33 @@ testEmptyBgzfIndexIsNotGztool()
 
 
 void
+testBgzfUncompressedSizeOverflowIsRejected( const std::filesystem::path& rootFolder )
+{
+    auto indexData = readFile<std::vector<uint8_t> >( ( rootFolder / "base64-256KiB.bgz.gzi" ).string() );
+    REQUIRE( indexData.size() >= sizeof( uint64_t ) );
+    const auto numberOfEntries = loadUnaligned<uint64_t>( indexData.data() );
+    REQUIRE( numberOfEntries > 0 );
+    const auto lastRecordOffset = sizeof( uint64_t ) + ( numberOfEntries - 1U ) * 2U * sizeof( uint64_t );
+    REQUIRE( lastRecordOffset + 2U * sizeof( uint64_t ) <= indexData.size() );
+    const auto overflowingOffset = std::numeric_limits<uint64_t>::max() - 1U;
+    for ( size_t i = 0; i < sizeof( overflowingOffset ); ++i ) {
+        indexData[lastRecordOffset + sizeof( uint64_t ) + i] =
+            static_cast<uint8_t>( ( overflowingOffset >> ( 8U * i ) ) & 0xFFU );
+    }
+
+    bool threw{ false };
+    try {
+        (void)readGzipIndex(
+            std::make_unique<BufferViewFileReader>( indexData ),
+            std::make_unique<StandardFileReader>( ( rootFolder / "base64-256KiB.bgz" ).string() ) );
+    } catch ( const std::invalid_argument& ) {
+        threw = true;
+    }
+    REQUIRE( threw );
+}
+
+
+void
 testMalformedIndexSizes( const std::filesystem::path& rootFolder )
 {
     const auto compressedPath = rootFolder / "base64-256KiB.gz";
@@ -612,6 +639,7 @@ main( int    argc,
     testGztoolNonMonotonicCheckpoint();
     testGztoolRoundTripOfConcatenatedStreams( rootFolder );
     testMalformedIndexSizes( rootFolder );
+    testBgzfUncompressedSizeOverflowIsRejected( rootFolder );
     testCraftedIndexedGzipIndexes();
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";

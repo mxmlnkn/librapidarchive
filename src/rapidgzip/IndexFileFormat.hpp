@@ -423,15 +423,23 @@ readGzipIndex( UniqueFileReader         indexFile,
         index.windows->emplace( checkpoint.compressedOffsetInBits, {}, CompressionType::NONE );
     }
 
-    try {
-        gzip::BitReader bitReader( sharedArchiveFile->clone() );
-        bitReader.seekTo( index.checkpoints.back().compressedOffsetInBits );
-        index.uncompressedSizeInBytes = index.checkpoints.back().uncompressedOffsetInBytes
-                                        // NOLINTNEXTLINE(performance-move-const-arg)
-                                        + countDecompressedBytes( std::move( bitReader ), {} );
-    } catch ( const std::invalid_argument& ) {
-        throw std::invalid_argument( "Unable to read from the last given offset in the index!" );
+    const auto lastCheckpointUncompressedOffset = index.checkpoints.back().uncompressedOffsetInBytes;
+    const auto countRemainingDecodedBytes =
+        [&] ()
+        {
+            try {
+                gzip::BitReader bitReader( sharedArchiveFile->clone() );
+                bitReader.seekTo( index.checkpoints.back().compressedOffsetInBits );
+                // NOLINTNEXTLINE(performance-move-const-arg)
+                return countDecompressedBytes( std::move( bitReader ), {} );
+            } catch ( const std::invalid_argument& ) {
+                throw std::invalid_argument( "Unable to read from the last given offset in the index!" );
+            }
+        }();
+    if ( countRemainingDecodedBytes > std::numeric_limits<uint64_t>::max() - lastCheckpointUncompressedOffset ) {
+        throw std::invalid_argument( "BGZF index uncompressed size overflows!" );
     }
+    index.uncompressedSizeInBytes = lastCheckpointUncompressedOffset + countRemainingDecodedBytes;
 
     return index;
 }
