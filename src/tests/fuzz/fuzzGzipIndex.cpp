@@ -17,6 +17,9 @@ namespace
 const std::vector<char> EMPTY_BGZF_ARCHIVE{
     rapidgzip::BGZF::END_OF_FILE_BLOCK.begin(), rapidgzip::BGZF::END_OF_FILE_BLOCK.end()
 };
+
+/** A large synthetic archive size so that gztool index checkpoints pass the compressed-offset bounds. */
+const std::vector<char> LARGE_SYNTHETIC_ARCHIVE( 1U << 20U, '\0' );
 }
 
 
@@ -39,13 +42,16 @@ main()
 
         try {
             /* Without an archive, only the indexed_gzip parser runs: the BGZF and gztool parsers need an
-             * archive size and throw before reading the fuzzer-controlled bytes. Do both so that all three
-             * index formats see coverage. The BGZF parser also needs a valid (empty) archive. */
+             * archive size and throw before reading the fuzzer-controlled bytes. Use both an empty BGZF
+             * archive and a large synthetic archive so that all three index formats see coverage. */
             (void)rapidgzip::readGzipIndex(
                 std::make_unique<rapidgzip::BufferViewFileReader>( input ) );
             (void)rapidgzip::readGzipIndex(
                 std::make_unique<rapidgzip::BufferViewFileReader>( input ),
                 std::make_unique<rapidgzip::BufferViewFileReader>( EMPTY_BGZF_ARCHIVE ) );
+            (void)rapidgzip::readGzipIndex(
+                std::make_unique<rapidgzip::BufferViewFileReader>( input ),
+                std::make_unique<rapidgzip::BufferViewFileReader>( LARGE_SYNTHETIC_ARCHIVE ) );
         } catch ( const std::bad_alloc& ) {
             std::abort();
         } catch ( const std::length_error& ) {
