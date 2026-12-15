@@ -439,6 +439,9 @@ private:
                 const auto nBytesRead = m_file->read( reinterpret_cast<char*>( chunk.data() ) + nBytesBuffered,
                                                       chunk.size() - nBytesBuffered );
                 if ( nBytesRead == 0 ) {
+                    if ( m_file->fail() ) {
+                        throw std::runtime_error( "Failed to read from underlying file!" );
+                    }
                     break;
                 }
                 nBytesBuffered += nBytesRead;

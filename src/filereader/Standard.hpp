@@ -1,7 +1,9 @@
 #pragma once
 
 #include <algorithm>
+#include <cerrno>
 #include <cstdio>       // fread
+#include <cstring>
 #include <filesystem>
 #include <sstream>
 #include <stdexcept>
@@ -143,6 +145,20 @@ public:
             return 0;
         }
 
+        const auto checkedRead =
+            [this] ( void*        readBuffer,
+                     const size_t nBytesToRead ) {
+                const auto nBytesRead = std::fread( readBuffer, /* element size */ 1, nBytesToRead, m_file.get() );
+                if ( fail() ) {
+                    const auto errorCode = errno;
+                    m_currentPosition += nBytesRead;
+                    m_lastReadSuccessful = false;
+                    throw std::runtime_error(
+                              "Failed to read from '" + m_filePath + "': " + std::strerror( errorCode ) );
+                }
+                return nBytesRead;
+            };
+
         /**
          * @see https://pubs.opengroup.org/onlinepubs/009696899/functions/fseek.html
          * > The fseek() function shall allow the file-position indicator to be set beyond the end of existing
@@ -164,20 +180,26 @@ public:
                 fileSeek( m_file.get(), static_cast<long long int>( nBytesRead ), SEEK_CUR );
             } else {
                 std::array<char, 16_Ki> tmpBuffer{};
-                while ( nBytesRead < nMaxBytesToRead ) {
-                    /* Only request the remaining bytes. Otherwise the last chunk could consume up to a whole
-                     * temporary buffer more than the skip requested, so the returned count would exceed it. */
-                    const auto nBytesToRead = std::min( tmpBuffer.size(), nMaxBytesToRead - nBytesRead );
-                    const auto nBytesReadPerCall =
-                        std::fread( tmpBuffer.data(), /* element size */ 1, nBytesToRead, m_file.get() );
-                    if ( nBytesReadPerCall == 0 ) {
-                        break;
+                try {
+                    while ( nBytesRead < nMaxBytesToRead ) {
+                        /* Only request the remaining bytes. Otherwise the last chunk could consume up to a whole
+                         * temporary buffer more than the skip requested, so the returned count would exceed it. */
+                        const auto nBytesToRead = std::min( tmpBuffer.size(), nMaxBytesToRead - nBytesRead );
+                        const auto nBytesReadPerCall = checkedRead( tmpBuffer.data(), nBytesToRead );
+                        if ( nBytesReadPerCall == 0 ) {
+                            break;
+                        }
+                        nBytesRead += nBytesReadPerCall;
                     }
-                    nBytesRead += nBytesReadPerCall;
+                } catch ( ... ) {
+                    /* checkedRead() already added the failing call's bytes, but not the bytes read by
+                     * previous iterations of this skip loop. */
+                    m_currentPosition += nBytesRead;
+                    throw;
                 }
             }
         } else {
-            nBytesRead = std::fread( buffer, /* element size */ 1, nMaxBytesToRead, m_file.get() );
+            nBytesRead = checkedRead( buffer, nMaxBytesToRead );
         }
 
         if ( nBytesRead == 0 ) {

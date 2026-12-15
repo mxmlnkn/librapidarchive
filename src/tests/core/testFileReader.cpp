@@ -33,6 +33,80 @@
 using namespace rapidgzip;
 
 
+class FailingReadFileReader final :
+    public FileReader
+{
+public:
+    void
+    close() override
+    {
+        m_closed = true;
+    }
+
+    [[nodiscard]] bool
+    closed() const override
+    {
+        return m_closed;
+    }
+
+    [[nodiscard]] bool
+    eof() const override
+    {
+        return false;
+    }
+
+    [[nodiscard]] bool
+    fail() const override
+    {
+        return true;
+    }
+
+    [[nodiscard]] int
+    fileno() const override
+    {
+        return -1;
+    }
+
+    [[nodiscard]] bool
+    seekable() const override
+    {
+        return false;
+    }
+
+    [[nodiscard]] size_t
+    read( char*,
+          size_t ) override
+    {
+        return 0;
+    }
+
+    uintmax_t
+    seek( long long int, int ) override
+    {
+        throw std::logic_error( "FailingReadFileReader cannot seek!" );
+    }
+
+    [[nodiscard]] std::optional<uintmax_t>
+    size() const override
+    {
+        return std::nullopt;
+    }
+
+    [[nodiscard]] uintmax_t
+    tell() const override
+    {
+        return 0;
+    }
+
+    void
+    clearerr() override
+    {}
+
+private:
+    bool m_closed{ false };
+};
+
+
 class BlockingFileReader final :
     public FileReader
 {
@@ -867,6 +941,58 @@ testSinglePassReaderPropagatesReadFailure()
 
 
 void
+testSinglePassReaderFailFlagIsError()
+{
+    SinglePassFileReader reader( std::make_unique<FailingReadFileReader>() );
+    std::array<char, 16> buffer{};
+
+    bool threw{ false };
+    try {
+        while ( reader.read( buffer.data(), buffer.size() ) > 0 ) {}
+    } catch ( const std::runtime_error& exception ) {
+        threw = std::string( exception.what() ).find( "Failed to read" ) != std::string::npos;
+    }
+    REQUIRE( threw );
+}
+
+
+void
+testStandardFileReaderFreadError()
+{
+#if defined(__linux__)
+    auto directory = createTemporaryDirectory( "testFileReader-directory" );
+    const auto directoryPath = directory.path().string();
+
+    /* Reading from a directory makes fread set ferror without returning data. */
+    {
+        StandardFileReader reader( directoryPath );
+        char byte{ 0 };
+        bool threw{ false };
+        try {
+            (void)reader.read( &byte, 1 );
+        } catch ( const std::runtime_error& exception ) {
+            threw = std::string( exception.what() ).find( "Failed to read" ) != std::string::npos;
+        }
+        REQUIRE( threw );
+        REQUIRE( reader.fail() );
+    }
+
+    /* The skip path must report the error as well. */
+    {
+        StandardFileReader reader( directoryPath );
+        bool threw{ false };
+        try {
+            (void)reader.read( nullptr, 1 );
+        } catch ( const std::runtime_error& exception ) {
+            threw = std::string( exception.what() ).find( "Failed to read" ) != std::string::npos;
+        }
+        REQUIRE( threw );
+    }
+#endif
+}
+
+
+void
 testSinglePassReaderFailureIsNotEof()
 {
     auto reader = std::make_unique<SinglePassFileReader>( std::make_unique<NonSeekableFileReader>( 100 ) );
@@ -1209,6 +1335,7 @@ main()
     }
 
     testStandardFileReaderNullBufferBeyondEnd( tmpFileName, tmpFileContents.size() );
+    testStandardFileReaderFreadError();
     testPwriteAllToFdRejectsOverflow( tmpFileName );
 
 #if !defined(_WIN32)
@@ -1219,6 +1346,7 @@ main()
 #endif
 
     testSinglePassReaderPropagatesReadFailure();
+    testSinglePassReaderFailFlagIsError();
     testSinglePassReaderFailureIsNotEof();
     testSinglePassReaderReadAtOrPastEnd();
     testSinglePassReaderSeekEnd();
