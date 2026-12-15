@@ -196,7 +196,7 @@ public:
         }
 
         /* Position the underlying file as before, but keep the cached range intact. */
-        m_offset = m_file->seek( static_cast<long long int>( newOffset ), SEEK_SET );
+        m_offset = m_file->seekTo( newOffset );
 
         return tell();
     }

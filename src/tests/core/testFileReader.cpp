@@ -6,6 +6,7 @@
 #include <condition_variable>
 #include <cstdio>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <random>
@@ -103,6 +104,86 @@ public:
     {}
 
 private:
+    bool m_closed{ false };
+};
+
+
+class FixedSizeFileReader final :
+    public FileReader
+{
+public:
+    explicit FixedSizeFileReader( const uintmax_t size ) :
+        m_size( size )
+    {}
+
+    void
+    close() override
+    {
+        m_closed = true;
+    }
+
+    [[nodiscard]] bool
+    closed() const override
+    {
+        return m_closed;
+    }
+
+    [[nodiscard]] bool
+    eof() const override
+    {
+        return false;
+    }
+
+    [[nodiscard]] bool
+    fail() const override
+    {
+        return false;
+    }
+
+    [[nodiscard]] int
+    fileno() const override
+    {
+        return -1;
+    }
+
+    [[nodiscard]] bool
+    seekable() const override
+    {
+        return true;
+    }
+
+    [[nodiscard]] size_t
+    read( char*,
+          size_t ) override
+    {
+        return 0;
+    }
+
+    uintmax_t
+    seek( long long int offset,
+          int           origin ) override
+    {
+        return effectiveOffset( offset, origin );
+    }
+
+    [[nodiscard]] std::optional<uintmax_t>
+    size() const override
+    {
+        return m_size;
+    }
+
+    [[nodiscard]] uintmax_t
+    tell() const override
+    {
+        return 0;
+    }
+
+    void
+    clearerr() override
+    {}
+
+private:
+    uintmax_t m_size{ 0 };
     bool m_closed{ false };
 };
 
@@ -1275,6 +1356,24 @@ testPwriteAllToFdRejectsOverflow( const std::string& tmpFileName )
 
 
 void
+testResolveOffsetRejectsTargetsBeyondSignedRange()
+{
+    constexpr auto MAX_SIGNED = static_cast<uintmax_t>( std::numeric_limits<long long int>::max() );
+    FixedSizeFileReader reader( MAX_SIGNED + 1U );
+    REQUIRE_EQUAL( reader.seek( -1, SEEK_END ), MAX_SIGNED );
+    REQUIRE_EQUAL( reader.seek( std::numeric_limits<long long int>::lowest(), SEEK_END ), uintmax_t{ 0 } );
+
+    bool threw{ false };
+    try {
+        static_cast<void>( reader.seek( 0, SEEK_END ) );
+    } catch ( const std::out_of_range& ) {
+        threw = true;
+    }
+    REQUIRE( threw );
+}
+
+
+void
 testEmbeddedNullPathIsRejected()
 {
     const std::string pathWithNull = std::string( "prefix" ) + '\0' + "suffix";
@@ -1348,6 +1447,7 @@ main()
     testStandardFileReaderNullBufferBeyondEnd( tmpFileName, tmpFileContents.size() );
     testStandardFileReaderFreadError();
     testStandardFileReaderOffsetsBeyond32Bit( tmpFileName );
+    testResolveOffsetRejectsTargetsBeyondSignedRange();
     testPwriteAllToFdRejectsOverflow( tmpFileName );
 
 #if !defined(_WIN32)
