@@ -332,6 +332,9 @@ runBitPatternStats( int    argc,
     auto parallelism = parsedArgs["parallelism"].as<unsigned int>();
     if ( parallelism == 0 ) {
         parallelism = std::thread::hardware_concurrency();
+        if ( parallelism == 0 ) {
+            parallelism = 1;
+        }
     }
 
     const auto tableBytes = ( size_t{ 1 } << bitsPerPattern ) * sizeof( size_t );
