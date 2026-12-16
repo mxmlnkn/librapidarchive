@@ -14,6 +14,24 @@ constexpr auto MAGIC_BITS_BLOCK = 0x314159265359ULL;  /* bcd(pi) */
 constexpr auto MAGIC_BITS_EOS = 0x177245385090ULL;    /* bcd(sqrt(pi)) */
 constexpr auto MAGIC_BITS_SIZE = 48;
 constexpr std::string_view MAGIC_BYTES_BZ2 = "BZh";
+constexpr auto STREAM_HEADER_BITS = 32U;
+
+
+/**
+ * @param headerBits The first 32 bits of a bzip2 stream: the 24-bit "BZh" magic followed by the level byte.
+ */
+[[nodiscard]] constexpr bool
+isBzip2StreamHeader( const uint64_t headerBits )
+{
+    constexpr auto BZH = ( static_cast<uint64_t>( MAGIC_BYTES_BZ2[0] ) << 16U )
+                         | ( static_cast<uint64_t>( MAGIC_BYTES_BZ2[1] ) << 8U )
+                         | static_cast<uint64_t>( MAGIC_BYTES_BZ2[2] );
+    constexpr auto HEADER_MASK = uint64_t{ 0xFFFFFF00U };
+    const auto level = headerBits & 0xFFU;
+    return ( ( headerBits & HEADER_MASK ) == ( BZH << 8U ) )
+           && ( level >= static_cast<uint64_t>( '1' ) )
+           && ( level <= static_cast<uint64_t>( '9' ) );
+}
 
 /* Constants for huffman coding */
 static constexpr uint32_t MAX_GROUPS = 6;
@@ -131,12 +149,7 @@ validateBzip2BlockOffsets( const std::map<uint64_t, uint64_t>& offsets,
              && ( *sizeInBits - sentinelOffsetInBits >= 32 ) ) {
             try {
                 bitReader.seek( static_cast<long long int>( sentinelOffsetInBits ) );
-                constexpr auto BZH = ( uint32_t( 'B' ) << 16U ) | ( uint32_t( 'Z' ) << 8U ) | uint32_t( 'h' );
-                const auto header = bitReader.read( 32 );
-                const auto level = header & 0xFFU;
-                followsAnotherStream = ( ( header >> 8U ) == BZH )
-                                       && ( level >= static_cast<uint32_t>( '1' ) )
-                                       && ( level <= static_cast<uint32_t>( '9' ) );
+                followsAnotherStream = isBzip2StreamHeader( bitReader.read( STREAM_HEADER_BITS ) );
             } catch ( const std::exception& ) {
                 followsAnotherStream = false;
             }

@@ -116,6 +116,16 @@ testScanChunkOffsets()
     REQUIRE( concatenatedScan.endOfStreamBit.has_value() );
     REQUIRE( !concatenatedScan.ambiguousBoundaryBits.empty() );
     REQUIRE( concatenatedScan.endOfStreamBit > singleBlock.size() * 8U );
+
+    /* The second stream contains only an EOS block after its header, so no data block magic marks the
+     * boundary. The EOS plus the following "BZh" header must still be reported as ambiguous. */
+    auto concatenatedWithEmpty = singleBlock;
+    concatenatedWithEmpty.insert( concatenatedWithEmpty.end(), emptyStream.begin(), emptyStream.end() );
+    const auto concatenatedEmptyScan = scanBzip2ChunkOffsets( concatenatedWithEmpty );
+    REQUIRE( concatenatedEmptyScan.firstBlockBit == 32U );
+    REQUIRE( concatenatedEmptyScan.endOfStreamBit.has_value() );
+    REQUIRE( !concatenatedEmptyScan.ambiguousBoundaryBits.empty() );
+    REQUIRE( concatenatedEmptyScan.endOfStreamBit > singleBlock.size() * 8U );
 }
 
 

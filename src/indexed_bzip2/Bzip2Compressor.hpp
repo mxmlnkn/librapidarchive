@@ -162,18 +162,10 @@ findBzip2EndOfStreamBitOffset( const std::vector<uint8_t>& compressed )
 isBzip2StreamBoundary( const std::vector<uint8_t>& compressed,
                        const size_t                eosBit )
 {
-    const auto bitCount = compressed.size() * 8U;
     const auto crcEnd = eosBit + bzip2::MAGIC_BITS_SIZE + 32U;
     const auto nextStreamBit = ( crcEnd + 7U ) / 8U * 8U;
-    if ( nextStreamBit + 8U * bzip2::MAGIC_BYTES_BZ2.size() > bitCount ) {
-        return false;
-    }
-
-    const auto header = readBzip2Bits( compressed, nextStreamBit, 8U * bzip2::MAGIC_BYTES_BZ2.size() );
-    constexpr auto HEADER_MASK = 0xFFFFFFULL;
-    return ( header >> 8U ) == HEADER_MASK
-           && ( ( header & 0xFFU ) >= static_cast<uint64_t>( '1' ) )
-           && ( ( header & 0xFFU ) <= static_cast<uint64_t>( '9' ) );
+    return nextStreamBit + bzip2::STREAM_HEADER_BITS <= compressed.size() * 8U
+           && bzip2::isBzip2StreamHeader( readBzip2Bits( compressed, nextStreamBit, bzip2::STREAM_HEADER_BITS ) );
 }
 
 
