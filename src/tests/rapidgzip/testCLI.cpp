@@ -693,6 +693,8 @@ testInvalidArgumentsLeaveNoOutput( const std::filesystem::path& dataFolder )
     const auto outputPath = ( tmpFolder.path() / "output" ).string();
 
     const std::vector<std::vector<std::string> > argumentLists = {
+        { "-d", "-o", outputPath, "--vmsplice", "--no-vmsplice", compressedPath },
+        { "-d", "-o", outputPath, "--inflate-backend", "bogus", compressedPath },
         { "-d", "-o", outputPath, "--max-decompressed-chunk-size", "bogus", compressedPath },
         { "-d", "-o", outputPath, "--ranges", "0@9223372036854775808", compressedPath },
     #if SIZE_MAX <= UINT32_MAX

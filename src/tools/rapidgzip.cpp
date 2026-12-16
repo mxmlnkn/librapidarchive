@@ -577,25 +577,7 @@ rapidgzipCLI( int                  argc,
         }
     }
 
-    ArgumentsOptions argumentsOptions;
-    argumentsOptions.compressionSuffix = ".bgz";
-    argumentsOptions.decompressionSuffixes = { ".bgzf", ".bgz", ".gzip", ".gz", ".zlib", ".deflate", ".bzip2", ".bz2" };
-    argumentsOptions.indexSaveToStderrWhenStdoutFile = true;
-
-    /* Parse action arguments. */
-
-    if ( !parseArguments( args, parsedArgs, argumentsOptions ) ) {
-        return 1;
-    }
-
-    if ( args.decoderParallelism <= 0 ) {
-        args.decoderParallelism = availableCores();
-    }
-    args.decompress = args.requestsDecodedOutput();
-    if ( args.test ) {
-        /* --test is documented to force checksum verification, even when --no-verify was also given. */
-        args.crc32Enabled = true;
-    }
+    /* Validate options that would otherwise leave an output file behind after being rejected. */
 
     const auto vmspliceRequested = parsedArgs.count( "vmsplice" ) > 0;
     const auto vmspliceDisabled = parsedArgs.count( "no-vmsplice" ) > 0;
@@ -609,6 +591,40 @@ rapidgzipCLI( int                  argc,
         return 1;
     }
     args.vmsplice = vmspliceRequested || ( !vmspliceDisabled && vmspliceSupported );
+
+    const auto backendName = parsedArgs["inflate-backend"].as<std::string>();
+    if ( backendName == "automatic" ) {
+        args.inflateBackend = InflateBackend::AUTOMATIC;
+    } else if ( backendName == "custom" ) {
+        args.inflateBackend = InflateBackend::CUSTOM;
+    } else if ( backendName == "isa-l" ) {
+        args.inflateBackend = InflateBackend::ISAL;
+        validateInflateBackend( args.inflateBackend );
+    } else if ( backendName == "zlib" ) {
+        args.inflateBackend = InflateBackend::ZLIB;
+    } else {
+        std::cerr << "Unknown inflate backend: " << backendName << "\n";
+        return 1;
+    }
+
+    /* Parse action arguments. */
+
+    ArgumentsOptions argumentsOptions;
+    argumentsOptions.compressionSuffix = ".bgz";
+    argumentsOptions.decompressionSuffixes = { ".bgzf", ".bgz", ".gzip", ".gz", ".zlib", ".deflate", ".bzip2", ".bz2" };
+    argumentsOptions.indexSaveToStderrWhenStdoutFile = true;
+    if ( !parseArguments( args, parsedArgs, argumentsOptions ) ) {
+        return 1;
+    }
+
+    if ( args.decoderParallelism <= 0 ) {
+        args.decoderParallelism = availableCores();
+    }
+    args.decompress = args.requestsDecodedOutput();
+    if ( args.test ) {
+        /* --test is documented to force checksum verification, even when --no-verify was also given. */
+        args.crc32Enabled = true;
+    }
 
     /* Parse ranges. */
     if ( args.fileRanges ) {
@@ -798,21 +814,6 @@ rapidgzipCLI( int                  argc,
                 }
             }
         };
-
-    const auto backendName = parsedArgs["inflate-backend"].as<std::string>();
-    if ( backendName == "automatic" ) {
-        args.inflateBackend = InflateBackend::AUTOMATIC;
-    } else if ( backendName == "custom" ) {
-        args.inflateBackend = InflateBackend::CUSTOM;
-    } else if ( backendName == "isa-l" ) {
-        args.inflateBackend = InflateBackend::ISAL;
-        validateInflateBackend( args.inflateBackend );
-    } else if ( backendName == "zlib" ) {
-        args.inflateBackend = InflateBackend::ZLIB;
-    } else {
-        std::cerr << "Unknown inflate backend: " << backendName << "\n";
-        return 1;
-    }
 
     auto errorCode = DecompressErrorCode::SUCCESS;
     const auto hasOutputFiles = ( outputFileDescriptor != -1 ) || ( stdoutFileDescriptor != -1 );
