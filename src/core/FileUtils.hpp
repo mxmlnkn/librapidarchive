@@ -197,11 +197,12 @@ filePosition( std::FILE* file )
         throw std::runtime_error( "File pointer to call tell on must not be null!" );
     }
 
-#if defined(_MSC_VER)
-    /* On Windows, std::ftell STILL (2025!) cannot handle files > 4 GiB because 'long int' is 32-bit! */
+#if defined( _WIN32 ) && !defined( __CYGWIN__ )
+    /* On native Windows, std::ftell STILL (2025!) cannot handle files > 4 GiB because 'long int' is 32-bit!
+     * Cygwin provides POSIX ftello/fseeko with 64-bit off_t. */
     const auto offset = _ftelli64( file );
 #else
-    const auto offset = std::ftell( file );
+    const auto offset = ::ftello( file );
 #endif
     if ( offset < 0 ) {
         throw std::runtime_error( "Could not get the file position!" );
@@ -219,16 +220,16 @@ fileSeek( std::FILE*    file,
         throw std::runtime_error( "File pointer to call seek on must not be null!" );
     }
 
-#if defined(_MSC_VER)
-    /* On Windows, std::fseek STILL (2025!) cannot handle files > 4 GiB because 'long int' is 32-bit! */
+#if defined( _WIN32 ) && !defined( __CYGWIN__ )
+    /* On native Windows, std::fseek STILL (2025!) cannot handle files > 4 GiB because 'long int' is 32-bit! */
     const auto returnCode = _fseeki64( file, offset, origin );
 #else
-    if ( ( offset > static_cast<long long int>( std::numeric_limits<long int>::max() ) )
-         || ( offset < static_cast<long long int>( std::numeric_limits<long int>::lowest() ) ) ) {
-        throw std::out_of_range( "std::fseek only takes long int, try compiling for 64 bit." );
+    if ( ( offset > static_cast<long long int>( std::numeric_limits<off_t>::max() ) )
+         || ( offset < static_cast<long long int>( std::numeric_limits<off_t>::lowest() ) ) ) {
+        throw std::out_of_range( "Seek offset does not fit into off_t." );
     }
 
-    const auto returnCode = std::fseek( file, static_cast<long int>( offset ), origin );
+    const auto returnCode = ::fseeko( file, static_cast<off_t>( offset ), origin );
 #endif
 
     if ( returnCode != 0 ) {
@@ -485,8 +486,8 @@ readFile( const std::filesystem::path& filePath )
 inline uintmax_t
 fileSize( const int fileDescriptor )
 {
-#if defined(_MSC_VER)
-    /* On Windows, fstat STILL (2025!) cannot handle files > 4 GiB! */
+#if defined( _WIN32 ) && !defined( __CYGWIN__ )
+    /* On native Windows, fstat STILL (2025!) cannot handle files > 4 GiB! */
     struct _stat64 fileStats{};
     const auto result = _fstat64( fileDescriptor, &fileStats );
 #else

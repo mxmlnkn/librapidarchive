@@ -709,6 +709,17 @@ testStandardFileReaderNullBufferBeyondEnd( const std::string& tmpFileName,
 }
 
 
+void
+testStandardFileReaderOffsetsBeyond32Bit( const std::string& tmpFileName )
+{
+    StandardFileReader fileReader( tmpFileName );
+    constexpr long long int offset = 3LL * 1024 * 1024 * 1024;
+    REQUIRE_EQUAL( fileReader.seek( offset, SEEK_SET ), static_cast<uintmax_t>( offset ) );
+    REQUIRE_EQUAL( fileReader.tell(), static_cast<uintmax_t>( offset ) );
+    REQUIRE_EQUAL( fileReader.seek( 0, SEEK_SET ), uintmax_t{ 0 } );
+}
+
+
 #if !defined(_WIN32)
 void
 testMakeUniqueFilePtrClosesDescriptorOnFdopenFailure()
@@ -1336,6 +1347,7 @@ main()
 
     testStandardFileReaderNullBufferBeyondEnd( tmpFileName, tmpFileContents.size() );
     testStandardFileReaderFreadError();
+    testStandardFileReaderOffsetsBeyond32Bit( tmpFileName );
     testPwriteAllToFdRejectsOverflow( tmpFileName );
 
 #if !defined(_WIN32)
