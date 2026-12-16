@@ -7,6 +7,7 @@
 #include <core/ParallelBitStringFinder.hpp>
 #include <core/TestHelpers.hpp>
 #include <core/common.hpp>
+#include <filereader/BufferView.hpp>
 #include <stdexcept>
 #include <string>
 
@@ -44,7 +45,7 @@ main()
 
     using RawFinder = ParallelBitStringFinder<BIT_STRING_SIZE>;
     auto rawFinder = std::make_unique<RawFinder>(
-        reinterpret_cast<const char*>( buffer.data() ), buffer.size(), 0xAA, /* parallelization */ 2 );
+        std::make_unique<BufferViewFileReader>( buffer ), 0xAA, /* parallelization */ 2 );
     BlockFinder<RawFinder> blockFinder( std::move( rawFinder ) );
 
     const auto first = blockFinder.get( 0, 10 );

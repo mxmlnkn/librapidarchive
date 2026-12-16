@@ -12,6 +12,7 @@
 #include <core/BitStringFinder.hpp>
 #include <core/common.hpp>
 #include <core/TestHelpers.hpp>
+#include <filereader/BufferView.hpp>
 #include <filereader/Standard.hpp>
 
 
@@ -235,11 +236,10 @@ testBitStringFinder( uint64_t                          bitStringToFind,
                      const std::vector<unsigned char>& buffer,
                      const std::vector<size_t>&        stringPositions )
 {
-    auto const * const rawBuffer = reinterpret_cast<const char*>( buffer.data() );
-
     {
         /* test the version working on an input buffer */
-        BitStringFinder<bitStringSize> bitStringFinder( rawBuffer, buffer.size(), bitStringToFind );
+        BitStringFinder<bitStringSize> bitStringFinder(
+            std::make_unique<BufferViewFileReader>( buffer ), bitStringToFind );
         if ( !testBitStringFinder( std::move( bitStringFinder ), stringPositions ) ) {
             std::cerr << "Version working on input buffer failed!\n";
         }

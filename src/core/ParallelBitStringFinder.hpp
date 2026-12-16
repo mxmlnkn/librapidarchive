@@ -53,17 +53,6 @@ public:
         m_threadPool( resolveParallelization( parallelization ) )
     {}
 
-    /** @note This overload is used for the tests but can also be useful for other things. */
-    ParallelBitStringFinder( const char* buffer,
-                             size_t      size,
-                             uint64_t    bitStringToFind,
-                             size_t      parallelization ) :
-        BaseType( UniqueFileReader(), bitStringToFind ),
-        m_threadPool( resolveParallelization( parallelization ) )
-    {
-        this->m_buffer.assign( buffer, buffer + size );
-    }
-
     ~ParallelBitStringFinder() override = default;
 
     void

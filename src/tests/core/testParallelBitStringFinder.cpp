@@ -16,6 +16,7 @@
 #include <core/common.hpp>
 #include <core/TestHelpers.hpp>
 #include <filereader/Buffered.hpp>
+#include <filereader/BufferView.hpp>
 #include <filereader/Standard.hpp>
 
 
@@ -62,15 +63,11 @@ testBitStringFinder( uint64_t                          bitStringToFind,
     std::cerr << "Test finding bit string 0x" << std::hex << bitStringToFind << std::dec
               << " of size " << static_cast<int>( bitStringSize ) << " in buffer of size " << buffer.size() << " B\n";
 
-    auto const * const rawBuffer = reinterpret_cast<const char*>( buffer.data() );
-
     for ( size_t parallelization = 1; parallelization <= std::thread::hardware_concurrency(); parallelization *= 2 )
     {
         /* test the version working on an input buffer */
-        ParallelBitStringFinder<bitStringSize> bitStringFinder( rawBuffer,
-                                                                buffer.size(),
-                                                                bitStringToFind,
-                                                                parallelization );
+        ParallelBitStringFinder<bitStringSize> bitStringFinder(
+            std::make_unique<BufferViewFileReader>( buffer ), bitStringToFind, parallelization );
         if ( !testBitStringFinder( std::move( bitStringFinder ), stringPositions ) ) {
             std::cerr << "Version working on input buffer failed!\n";
         }
@@ -120,7 +117,8 @@ testSingleBitAtChunkBoundary()
          * because of the minimum chunk size. */
         std::vector<char> buffer( 16000, '\0' );
         reinterpret_cast<uint8_t&>( buffer[bitPosition / 8] ) = 1U << ( 7 - ( bitPosition % 8 ) );
-        ParallelBitStringFinder<1> bitStringFinder( buffer.data(), buffer.size(), 0x01, 8 );
+        ParallelBitStringFinder<1> bitStringFinder(
+            std::make_unique<BufferViewFileReader>( buffer ), 0x01, 8 );
         if ( !testBitStringFinder( std::move( bitStringFinder ), { bitPosition } ) ) {
             std::cerr << "ParallelBitStringFinder failed for buffer sized " << buffer.size() << " with single bit "
                       << "at offset " << bitPosition << " b!\n";
@@ -234,7 +232,8 @@ testStopAndRestart()
     }
 
     for ( size_t iteration = 0; iteration < 5; ++iteration ) {
-        ParallelBitStringFinder<BIT_STRING_SIZE> finder( buffer.data(), buffer.size(), MAGIC, PARALLELIZATION );
+        ParallelBitStringFinder<BIT_STRING_SIZE> finder(
+            std::make_unique<BufferViewFileReader>( buffer ), MAGIC, PARALLELIZATION, 0, buffer.size() );
         const auto first = finder.find();
         REQUIRE( first.has_value() );
         finder.stopThreads();
@@ -253,7 +252,8 @@ void
 testZeroParallelizationUsesAutomaticWorkers()
 {
     const std::vector<char> buffer{ 0, 0x31, 0x41, 0x59, 0x26, 0x53, 0x59 };
-    ParallelBitStringFinder<48> finder( buffer.data(), buffer.size(), 0x314159265359ULL, /* parallelization */ 0 );
+    ParallelBitStringFinder<48> finder(
+        std::make_unique<BufferViewFileReader>( buffer ), 0x314159265359ULL, /* parallelization */ 0 );
     const auto match = finder.find();
     REQUIRE( match.has_value() );
     if ( match ) {

@@ -553,17 +553,6 @@ public:
         }
     }
 
-    /** @note This overload is used for the tests but can also be useful for other things. */
-    /* False positive because of delegating constructor. */
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
-    BitStringFinder( const char* buffer,
-                     size_t      size,
-                     uint64_t    bitStringToFind ) :
-        BitStringFinder( UniqueFileReader(), bitStringToFind )
-    {
-        m_buffer.assign( buffer, buffer + size );
-    }
-
     virtual
     ~BitStringFinder() = default;
 
@@ -575,17 +564,13 @@ public:
     [[nodiscard]] bool
     seekable() const
     {
-        /* If m_fileReader is not set, then we are working on an in-memory buffer, which can be seeked. */
-        return !m_fileReader || m_fileReader->seekable();
+        return m_fileReader->seekable();
     }
 
     [[nodiscard]] bool
     eof() const
     {
-        if ( m_fileReader ) {
-            return bufferEof() && m_fileReader->eof();
-        }
-        return m_buffer.empty();
+        return bufferEof() && m_fileReader->eof();
     }
 
     /**
@@ -797,7 +782,7 @@ template<uint8_t bitStringSize>
 size_t
 BitStringFinder<bitStringSize>::refillBuffer()
 {
-    if ( !m_fileReader || m_fileReader->eof() ) {
+    if ( m_fileReader->eof() ) {
         m_bufferStartByte += m_buffer.size();
         m_buffer.clear();
         return 0;
