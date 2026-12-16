@@ -250,7 +250,6 @@ fileSeek( std::FILE*    file,
 }
 
 
-#ifndef _MSC_VER
 struct unique_file_descriptor
 {
     explicit
@@ -295,7 +294,11 @@ struct unique_file_descriptor
     close()
     {
         if ( m_fd >= 0 ) {
+        #if defined( _WIN32 )
+            _close( m_fd );
+        #else
             ::close( m_fd );
+        #endif
             m_fd = -1;
         }
     }
@@ -309,7 +312,6 @@ struct unique_file_descriptor
 private:
     int m_fd{ -1 };
 };
-#endif  // ifndef _MSC_VER
 
 
 using unique_file_ptr = std::unique_ptr<std::FILE, std::function<void ( std::FILE* )> >;
@@ -1028,7 +1030,6 @@ public:
             m_fileDescriptor = ::fileno( useStderr ? stderr : stdout );
         #endif
         } else {
-        #ifndef _MSC_VER
             if ( fileExists( filePath ) ) {
                 try {
                     m_oldOutputFileSize = fileSize( filePath );
@@ -1039,13 +1040,12 @@ public:
                  * can be relatively slow compared to the decoding speed and memory bandwidth! Note that std::fopen
                  * would open a file with O_TRUNC, deallocating all its contents before it has to be reallocated. */
             #if defined( _WIN32 )
-                m_fileDescriptor = ::open( filePathCString, O_WRONLY | O_BINARY );  // NOLINT
+                m_fileDescriptor = _open( filePathCString, _O_WRONLY | _O_BINARY );  // NOLINT
             #else
                 m_fileDescriptor = ::open( filePathCString, O_WRONLY );  // NOLINT
             #endif
                 m_ownedFd = unique_file_descriptor( m_fileDescriptor );
             }
-        #endif
 
             if ( m_fileDescriptor == -1 ) {
                 m_outputFile = make_unique_file_ptr( filePathCString, "wb" );
@@ -1053,7 +1053,11 @@ public:
                     std::cerr << "Could not open output file: " << filePath << " for writing!\n";
                     throw std::runtime_error( "File could not be opened." );
                 }
+            #if defined( _WIN32 )
+                m_fileDescriptor = _fileno( m_outputFile.get() );
+            #else
                 m_fileDescriptor = ::fileno( m_outputFile.get() );
+            #endif
             }
         }
     }
@@ -1184,8 +1188,6 @@ private:
      * which does not fit into unique_file_ptr, or it might be newly created.
      */
     unique_file_ptr m_outputFile;
-#ifndef _MSC_VER
     unique_file_descriptor m_ownedFd;  // This should not be used, it is only for automatic closing!
-#endif
 };
 }  // namespace rapidgzip

@@ -962,6 +962,23 @@ testOutputFileTruncation( const std::filesystem::path& dataFolder )
         file.write( sentinel.data(), static_cast<std::streamsize>( sentinel.size() ) );
     }
 
+    /* A decode that fails before writing any byte must keep the pre-existing output file untouched. */
+    {
+        const auto invalidPath = ( tmpFolder.path() / "invalid-input" ).string();
+        {
+            std::ofstream file( invalidPath, std::ios_base::out | std::ios_base::binary );
+            const std::string garbage = "not a compressed file";
+            file.write( garbage.data(), static_cast<std::streamsize>( garbage.size() ) );
+        }
+        const auto invalidResult = callCLI( "./rapidgzip", rapidgzipCLI,
+                                            { "-d", "-f", "-o", outputPath, invalidPath },
+                                            /* expectSuccess */ false );
+        REQUIRE( invalidResult.exitCode != 0 );
+        REQUIRE_EQUAL( static_cast<size_t>( std::filesystem::file_size( outputPath ) ), sentinelSize );
+        const auto untouched = readFile<std::vector<char> >( outputPath );
+        REQUIRE( std::equal( untouched.begin(), untouched.end(), sentinel.begin() ) );
+    }
+
     /* A decode that fails after writing part of the stream must not keep the old pre-existing tail.
      * Use the custom backend because the ISA-L wrapper's mid-stream truncation handling is fixed separately. */
     const auto result = callCLI( "./rapidgzip", rapidgzipCLI,
