@@ -686,6 +686,28 @@ testVmspliceOptions( const std::filesystem::path& dataFolder )
 
 
 void
+testInvalidArgumentsLeaveNoOutput( const std::filesystem::path& dataFolder )
+{
+    const auto compressedPath = ( dataFolder / "base64-256KiB.gz" ).string();
+    const auto tmpFolder = createTemporaryDirectory( "rapidgzip.testCLI.invalid-args" );
+    const auto outputPath = ( tmpFolder.path() / "output" ).string();
+
+    const std::vector<std::vector<std::string> > argumentLists = {
+        { "-d", "-o", outputPath, "--max-decompressed-chunk-size", "bogus", compressedPath },
+        { "-d", "-o", outputPath, "--ranges", "0@9223372036854775808", compressedPath },
+    #if SIZE_MAX <= UINT32_MAX
+        { "-d", "-o", outputPath, "--chunk-size", "4194304", compressedPath },
+    #endif
+    };
+    for ( const auto& arguments : argumentLists ) {
+        const auto result = callCLI( "./rapidgzip", rapidgzipCLI, arguments, /* expectSuccess */ false );
+        REQUIRE( result.exitCode != 0 );
+        REQUIRE( !std::filesystem::exists( outputPath ) );
+    }
+}
+
+
+void
 testOutputPathDeduction( const std::filesystem::path& dataFolder )
 {
     const auto tmpFolder = createTemporaryDirectory( std::filesystem::is_directory( "/dev/shm" )
@@ -938,6 +960,7 @@ main( int    argc,
 
     testLineRanges( rootFolder, /* with imported index */ true );
     testLineRanges( rootFolder, /* with imported index */ false );
+    testInvalidArgumentsLeaveNoOutput( rootFolder );
     testTestVerifiesImportedIndex( rootFolder );
     testAnalyzeFeatureSelection( rootFolder );
     testOutputPathDeduction( rootFolder );

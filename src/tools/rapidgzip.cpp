@@ -530,6 +530,51 @@ rapidgzipCLI( int                  argc,
             std::cerr << "Unknown compression backend '" << compressionBackendName << "'. Use 'zlib' or 'isal'.\n";
             return 1;
         }
+    } else {
+        /* Validate chunk options and ranges for decompression before parseArguments opens any output file. */
+        const auto chunkSizeKiB = parsedArgs["chunk-size"].as<unsigned int>();
+        const auto chunkSizeBytes = checkedMultiply( static_cast<uint64_t>( chunkSizeKiB ),
+                                                     static_cast<uint64_t>( 1_Ki ) );
+        if ( !chunkSizeBytes || ( *chunkSizeBytes > std::numeric_limits<size_t>::max() ) ) {
+            std::cerr << "Invalid chunk size: " << chunkSizeKiB << " KiB does not fit into size_t!\n";
+            return 1;
+        }
+        args.chunkSize = static_cast<size_t>( *chunkSizeBytes );
+
+        const auto maxChunkSizeString = parsedArgs["max-decompressed-chunk-size"].as<std::string>();
+        const auto isRelative = ( maxChunkSizeString.size() > 1 )
+                                && ( ( maxChunkSizeString.back() == 'x' )
+                                     || ( maxChunkSizeString.back() == 'X' ) );
+        try {
+            /* Only strip the trailing 'x' when it is actually present. Otherwise single-character absolute
+             * sizes such as '8' would be parsed as an empty number. */
+            args.maxDecompressedChunkSize =
+                isRelative
+                ? saturatingMultiply(
+                    parseByteSize( maxChunkSizeString.substr( 0, maxChunkSizeString.size() - 1 ) ),
+                    args.chunkSize )
+                : parseByteSize( maxChunkSizeString );
+        } catch ( const std::exception& exception ) {
+            std::cerr << "Invalid --max-decompressed-chunk-size '" << maxChunkSizeString << "': "
+                      << exception.what() << "\n";
+            return 1;
+        }
+
+        if ( parsedArgs.count( "ranges" ) > 0 ) {
+            try {
+                const auto ranges = parseFileRanges( parsedArgs["ranges"].as<std::string>() );
+                for ( const auto& range : ranges ) {
+                    if ( !range.offsetIsLine
+                         && ( range.offset > static_cast<uint64_t>( std::numeric_limits<long long int>::max() ) ) ) {
+                        std::cerr << "Range offset out of range: " << range.offset << "\n";
+                        return 1;
+                    }
+                }
+            } catch ( const std::exception& exception ) {
+                std::cerr << "Invalid range argument: " << exception.what() << "\n";
+                return 1;
+            }
+        }
     }
 
     ArgumentsOptions argumentsOptions;
@@ -753,20 +798,6 @@ rapidgzipCLI( int                  argc,
                 }
             }
         };
-
-    args.chunkSize = parsedArgs["chunk-size"].as<unsigned int>() * 1_Ki;
-    const auto maxDecompressedChunkSize = parsedArgs["max-decompressed-chunk-size"].as<std::string>();
-    const auto isRelative = ( maxDecompressedChunkSize.size() > 1 )
-                            && ( ( maxDecompressedChunkSize.back() == 'x' )
-                                 || ( maxDecompressedChunkSize.back() == 'X' ) );
-    /* Only strip the trailing 'x' when it is actually present. Otherwise single-character absolute
-     * sizes such as '8' would be parsed as an empty number. */
-    args.maxDecompressedChunkSize =
-        isRelative
-        ? saturatingMultiply(
-            parseByteSize( maxDecompressedChunkSize.substr( 0, maxDecompressedChunkSize.size() - 1 ) ),
-            args.chunkSize )
-        : parseByteSize( maxDecompressedChunkSize );
 
     const auto backendName = parsedArgs["inflate-backend"].as<std::string>();
     if ( backendName == "automatic" ) {
