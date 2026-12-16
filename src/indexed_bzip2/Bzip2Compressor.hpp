@@ -11,6 +11,7 @@
 #include <functional>
 #include <future>
 #include <iostream>
+#include <limits>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
@@ -53,7 +54,17 @@ compressBzip2Stream( const uint8_t* const input,
         throw std::invalid_argument( "bzip2 compression level must be in the range 1..9." );
     }
 
-    std::vector<uint8_t> compressed( size + size / 100U + 600U );
+    /* libbz2 takes unsigned int input and destination sizes. Reject sizes whose worst-case output bound
+     * does not fit, which also rejects inputs that do not fit into an unsigned int. Checked addition keeps
+     * the bound exact instead of wrapping or saturating before the range check. */
+    const auto outputSize = rapidgzip::checkedAddition( static_cast<uint64_t>( size ),
+                                                        static_cast<uint64_t>( size / 100U ) + uint64_t( 600 ) );
+    if ( !outputSize || ( *outputSize > std::numeric_limits<unsigned int>::max() ) ) {
+        throw std::length_error( "bzip2 input or output buffer does not fit into the unsigned int size "
+                                 "accepted by libbz2." );
+    }
+
+    std::vector<uint8_t> compressed( static_cast<size_t>( *outputSize ) );
     auto compressedSize = static_cast<unsigned int>( compressed.size() );
     /* libbz2 rejects a null source pointer even for an empty input, so provide a valid dummy address. */
     static constexpr char EMPTY_INPUT = 0;

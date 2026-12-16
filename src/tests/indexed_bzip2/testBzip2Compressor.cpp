@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <vector>
 
@@ -115,6 +116,34 @@ testScanChunkOffsets()
     REQUIRE( concatenatedScan.endOfStreamBit.has_value() );
     REQUIRE( !concatenatedScan.ambiguousBoundaryBits.empty() );
     REQUIRE( concatenatedScan.endOfStreamBit > singleBlock.size() * 8U );
+}
+
+
+void
+testOversizedStreamRejected()
+{
+    std::array<uint8_t, 1> dummy{};
+    const auto expectLengthError =
+        [&dummy] ( const size_t size ) {
+            bool threwLengthError{ false };
+            try {
+                (void)compressBzip2Stream( dummy.data(), size, 9 );
+            } catch ( const std::length_error& ) {
+                threwLengthError = true;
+            }
+            REQUIRE( threwLengthError );
+        };
+
+    /* At exactly UINT_MAX the input size fits, but the worst-case output bound exceeds the unsigned int
+     * destination size and must be rejected instead of being truncated by the cast. */
+    expectLengthError( std::numeric_limits<unsigned int>::max() );
+
+    /* Inputs larger than unsigned int are rejected by the same bound, including the maximum size_t for
+     * which an unchecked bound calculation would wrap. */
+    expectLengthError( std::numeric_limits<size_t>::max() );
+#if SIZE_MAX > UINT_MAX
+    expectLengthError( static_cast<size_t>( std::numeric_limits<unsigned int>::max() ) + 1U );
+#endif
 }
 
 
@@ -254,6 +283,7 @@ main()
 {
     testStreams();
     testScanChunkOffsets();
+    testOversizedStreamRejected();
     testShortChunkIsRejected();
     testWorstCaseRleExpansionWithIndex();
 
