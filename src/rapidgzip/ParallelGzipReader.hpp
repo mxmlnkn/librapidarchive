@@ -1023,33 +1023,17 @@ public:
             throw std::invalid_argument( "You may not call setBlockOffsets on closed ParallelGzipReader!" );
         }
 
-        if ( index.checkpoints.empty() || !index.windows ) {
+        if ( index.checkpoints.empty() ) {
             return;
         }
+
+        index.validate( m_sharedFileReader->size() );
 
         /* Copy the shared windows before touching m_windowMap. setBlockOffsets() may be called with this
          * reader's own gzipIndex(), in which case both maps are the same object and holding the lock while
          * inserting would deadlock on the non-recursive mutex. This copies std::map<size_t, SharedWindow>,
          * i.e., only pointers to constant windows, not the actual window contents and there is bearable. */
-        const auto windows =
-            [&index] () {
-                const auto lockedWindows = index.windows->data();
-                if ( lockedWindows.second == nullptr ) {
-                    throw std::invalid_argument( "Index window map must be a valid pointer!" );
-                }
-                return *lockedWindows.second;
-            }();
-
-        const auto lessOffset =
-            [] ( const auto& a, const auto& b ) {
-                return a.uncompressedOffsetInBytes < b.uncompressedOffsetInBytes;
-            };
-        if ( !std::is_sorted( index.checkpoints.begin(), index.checkpoints.end(), lessOffset ) ) {
-            throw std::invalid_argument( "Index checkpoints must be sorted by uncompressed offsets!" );
-        }
-        if ( index.checkpoints.front().uncompressedOffsetInBytes != 0 ) {
-            throw std::invalid_argument( "The first index checkpoint must start at uncompressed offset 0!" );
-        }
+        const auto windows = *index.windows->data().second;
 
         std::optional<char> newlineCharacter;
         switch ( index.newlineFormat )
@@ -1072,14 +1056,6 @@ public:
                                 newlineOffset.uncompressedOffsetInBytes = checkpoint.uncompressedOffsetInBytes;
                                 return newlineOffset;
                             } );
-
-            /* Checkpoints should already be sorted and therefore also the newline offsets. Check just to be sure.
-             * We are not sorting here because it may be impossible to sort by line offsets and uncompressed offsets
-             * for inconsistent index data! */
-            const auto lessLineOffset = [] ( const auto& a, const auto& b ) { return a.lineOffset < b.lineOffset; };
-            if ( !std::is_sorted( newNewlineOffsets.begin(), newNewlineOffsets.end(), lessLineOffset ) ) {
-                throw std::invalid_argument( "Index checkpoints must be sorted by line offsets!" );
-            }
         }
 
         /* Generate simple compressed to uncompressed offset map from index. */

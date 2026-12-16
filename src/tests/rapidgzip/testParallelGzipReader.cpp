@@ -2124,6 +2124,54 @@ testRejectedIndexImportLeavesReaderUnchanged( const std::filesystem::path& rootF
 
 
 void
+testMalformedDirectIndexIsRejected( const std::filesystem::path& rootFolder )
+{
+    const auto compressed = readFile<std::vector<uint8_t> >( rootFolder / "base64-32KiB.gz" );
+    const auto expected = readFile<std::vector<char> >( rootFolder / "base64-32KiB" );
+
+    ParallelGzipReader reader( std::make_unique<BufferViewFileReader>( compressed ), /* parallelization */ 1 );
+    reader.read( -1, nullptr );
+    const auto valid = reader.gzipIndex().clone();
+    REQUIRE( valid.checkpoints.size() >= 2 );
+
+    auto malformed = valid.clone();
+    malformed.compressedSizeInBytes = std::numeric_limits<uint64_t>::max();
+    REQUIRE_THROWS( reader.setBlockOffsets( malformed ) );
+
+    malformed = valid.clone();
+    malformed.compressedSizeInBytes = valid.compressedSizeInBytes + 1;
+    REQUIRE_THROWS( reader.setBlockOffsets( malformed ) );
+
+    malformed = valid.clone();
+    std::swap( malformed.checkpoints[0].compressedOffsetInBits,
+               malformed.checkpoints[1].compressedOffsetInBits );
+    REQUIRE_THROWS( reader.setBlockOffsets( malformed ) );
+
+    malformed = valid.clone();
+    malformed.uncompressedSizeInBytes = std::numeric_limits<uint64_t>::max();
+    REQUIRE_THROWS( reader.setBlockOffsets( malformed ) );
+
+    malformed = valid.clone();
+    malformed.windows.reset();
+    REQUIRE_THROWS( reader.setBlockOffsets( malformed ) );
+
+    malformed = valid.clone();
+    malformed.checkpoints.push_back( malformed.checkpoints.back() );
+    malformed.checkpoints.back().compressedOffsetInBits = malformed.compressedSizeInBytes * 8 + 8;
+    REQUIRE_THROWS( reader.setBlockOffsets( malformed ) );
+
+    malformed = valid.clone();
+    malformed.checkpoints.back().uncompressedOffsetInBytes = malformed.uncompressedSizeInBytes + 1;
+    REQUIRE_THROWS( reader.setBlockOffsets( malformed ) );
+
+    REQUIRE( reader.seek( 0 ) == 0 );
+    std::vector<char> output( expected.size() );
+    REQUIRE_EQUAL( reader.read( output.data(), output.size() ), expected.size() );
+    REQUIRE( output == expected );
+}
+
+
+void
 testOperationsAfterCloseThrow( const std::filesystem::path& rootFolder )
 {
     const auto compressed = readFile<std::vector<uint8_t> >( rootFolder / "base64-256KiB.gz" );
@@ -2236,6 +2284,7 @@ main( int    argc,
     testImportedIndexRequiresFirstCheckpoint( rootFolder );
     testOperationsAfterCloseThrow( rootFolder );
     testRejectedIndexImportLeavesReaderUnchanged( rootFolder );
+    testMalformedDirectIndexIsRejected( rootFolder );
 
     for ( const auto* const indexSuffix : { ".index", ".gztool.index", ".gztool.with-lines.index" } ) {
         testParallelDecoder( rootFolder / "base64-256KiB.gz",

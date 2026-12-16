@@ -586,21 +586,11 @@ private:
     void
     setBlockOffsets( const GzipIndex& index )
     {
-        if ( index.checkpoints.empty() || !index.windows ) {
+        if ( index.checkpoints.empty() ) {
             return;
         }
 
-        const auto lessOffset =
-            [] ( const auto& a, const auto& b ) {
-                return a.uncompressedOffsetInBytes < b.uncompressedOffsetInBytes;
-            };
-        if ( !std::is_sorted( index.checkpoints.begin(), index.checkpoints.end(), lessOffset ) ) {
-            throw std::invalid_argument( "Index checkpoints must be sorted by uncompressed offsets!" );
-        }
-
-        if ( index.checkpoints.front().uncompressedOffsetInBytes != 0 ) {
-            throw std::invalid_argument( "The first index checkpoint must start at uncompressed offset 0!" );
-        }
+        index.validate( m_fileReader->size() );
 
         if ( index.hasLineOffsets ) {
             throw std::invalid_argument( "Index with line offsets is not supported!" );
@@ -625,14 +615,11 @@ private:
             windowMap->emplace( 0, {}, CompressionType::NONE );
         }
 
-        /* Input file-end offset if not included in checkpoints. */
-        if ( const auto fileEndOffset = newBlockOffsets.find( index.compressedSizeInBytes * 8 );
-             fileEndOffset == newBlockOffsets.end() )
-        {
+        /* Input file-end offset if not included in checkpoints. validate() already checked that a checkpoint
+         * at the file end matches the uncompressed size. */
+        if ( newBlockOffsets.find( index.compressedSizeInBytes * 8 ) == newBlockOffsets.end() ) {
             newBlockOffsets.emplace( index.compressedSizeInBytes * 8, index.uncompressedSizeInBytes );
             windowMap->emplace( index.compressedSizeInBytes * 8, {}, CompressionType::NONE );
-        } else if ( fileEndOffset->second != index.uncompressedSizeInBytes ) {
-            throw std::invalid_argument( "Index has contradicting information for the file end information!" );
         }
 
         setBlockOffsets( newBlockOffsets );

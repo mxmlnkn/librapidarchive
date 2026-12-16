@@ -428,6 +428,147 @@ testImportIndexRequiresFirstCheckpointAtZero()
 
 
 void
+testImportIndexRejectsNonIncreasingCompressedOffsets()
+{
+    const auto appendLittleEndian =
+        [] ( std::vector<uint8_t>& data, uint64_t value, size_t size ) {
+            for ( size_t i = 0; i < size; ++i ) {
+                data.push_back( static_cast<uint8_t>( ( value >> ( 8 * i ) ) & 0xFFU ) );
+            }
+        };
+
+    const auto makeIndex =
+        [&appendLittleEndian] ( uint64_t firstCompressedOffset, uint64_t secondCompressedOffset ) {
+            std::vector<uint8_t> data{ 'G', 'Z', 'I', 'D', 'X', 1, 0 };
+            appendLittleEndian( data, uint64_t( 1000 ), sizeof( uint64_t ) );  // compressed size
+            appendLittleEndian( data, uint64_t( 100 ), sizeof( uint64_t ) );   // uncompressed size
+            appendLittleEndian( data, uint64_t( 1 ), sizeof( uint32_t ) );     // checkpoint spacing
+            appendLittleEndian( data, uint64_t( 32_Ki ), sizeof( uint32_t ) ); // window size
+            appendLittleEndian( data, uint64_t( 2 ), sizeof( uint32_t ) );     // checkpoint count
+            appendLittleEndian( data, firstCompressedOffset, sizeof( uint64_t ) );
+            appendLittleEndian( data, uint64_t( 0 ), sizeof( uint64_t ) );
+            data.push_back( 0 );                                               // compressed bit offset
+            data.push_back( 0 );                                               // data flag: no window
+            appendLittleEndian( data, secondCompressedOffset, sizeof( uint64_t ) );
+            appendLittleEndian( data, uint64_t( 10 ), sizeof( uint64_t ) );
+            data.push_back( 0 );
+            data.push_back( 0 );
+            return data;
+        };
+
+    const std::vector<uint8_t> archive( 1000, 0 );
+    for ( const auto& [firstOffset, secondOffset] :
+          std::vector<std::pair<uint64_t, uint64_t> >{ { 1, 1 }, { 2, 1 } } )
+    {
+        GzipReader reader( std::make_unique<BufferViewFileReader>( archive ) );
+        bool threwInvalidArgument{ false };
+        try {
+            reader.importIndex( std::make_unique<BufferViewFileReader>( makeIndex( firstOffset, secondOffset ) ) );
+        } catch ( const std::invalid_argument& ) {
+            threwInvalidArgument = true;
+        } catch ( const std::exception& exception ) {
+            std::cerr << "Expected std::invalid_argument but caught: " << exception.what() << "\n";
+        }
+        REQUIRE( threwInvalidArgument );
+    }
+}
+
+
+void
+testImportIndexRejectsInvalidCompressedSizes( const std::filesystem::path& testsFolder )
+{
+    const auto appendLittleEndian =
+        [] ( std::vector<uint8_t>& data, uint64_t value, size_t size ) {
+            for ( size_t i = 0; i < size; ++i ) {
+                data.push_back( static_cast<uint8_t>( ( value >> ( 8 * i ) ) & 0xFFU ) );
+            }
+        };
+
+    /* An indexed_gzip header with a valid first checkpoint but an arbitrary compressed file size. */
+    const auto makeIndex =
+        [&appendLittleEndian] ( uint64_t compressedSize, uint64_t uncompressedSize = 0 ) {
+            std::vector<uint8_t> data{ 'G', 'Z', 'I', 'D', 'X', 1, 0 };
+            appendLittleEndian( data, compressedSize, sizeof( uint64_t ) );
+            appendLittleEndian( data, uncompressedSize, sizeof( uint64_t ) );
+            appendLittleEndian( data, uint64_t( 1 ), sizeof( uint32_t ) );     // checkpoint spacing
+            appendLittleEndian( data, uint64_t( 32_Ki ), sizeof( uint32_t ) ); // window size
+            appendLittleEndian( data, uint64_t( 1 ), sizeof( uint32_t ) );     // checkpoint count
+            appendLittleEndian( data, uint64_t( 0 ), sizeof( uint64_t ) );     // compressed offset
+            appendLittleEndian( data, uint64_t( 0 ), sizeof( uint64_t ) );     // uncompressed offset
+            data.push_back( 0 );                                               // compressed bit offset
+            data.push_back( 0 );                                               // data flag: no window
+            return data;
+        };
+
+    const std::vector<uint8_t> archive( 1000, 0 );
+
+    /* Positive control: a consistent index must parse and commit, so the rejections below are not merely a
+     * malformed-header artifact. */
+    {
+        GzipReader reader( std::make_unique<UnknownSizeFileReader>( archive ) );
+        reader.importIndex( std::make_unique<BufferViewFileReader>( makeIndex( archive.size() ) ),
+                            /* parallelization */ 1 );
+    }
+
+    /* The index parser compares the stored compressed size against a known archive size and would reject a
+     * mismatch itself. Hiding the archive size routes the values to GzipReader::setBlockOffsets. */
+    const auto requireInvalidArgument =
+        [&] ( uint64_t compressedSize, const std::string& description ) {
+            GzipReader reader( std::make_unique<UnknownSizeFileReader>( archive ) );
+
+            bool threwInvalidArgument{ false };
+            try {
+                reader.importIndex( std::make_unique<BufferViewFileReader>( makeIndex( compressedSize ) ),
+                                    /* parallelization */ 1 );
+            } catch ( const std::invalid_argument& ) {
+                threwInvalidArgument = true;
+            } catch ( const std::exception& exception ) {
+                std::cerr << description << " threw " << exception.what() << " instead of std::invalid_argument!\n";
+            }
+            REQUIRE( threwInvalidArgument );
+        };
+
+    requireInvalidArgument( std::numeric_limits<uint64_t>::max(), "Unset compressed size" );
+    requireInvalidArgument( std::numeric_limits<uint64_t>::max() / 8 + 1,
+                            "Compressed size overflowing the bit offset" );
+
+    /* Also test unset uncompressed size and that a rejected import leaves the reader usable. */
+    const auto encoded = readFile<std::vector<uint8_t> >( testsFolder / "base64-32KiB.gz" );
+    const auto expected = readFile<std::vector<char> >( testsFolder / "base64-32KiB" );
+
+    const auto requireRejectedImportLeavesUsable =
+        [&encoded, &expected] ( const std::vector<uint8_t>& indexData ) {
+            GzipReader reader( std::make_unique<UnknownSizeFileReader>( encoded ) );
+            bool threwInvalidArgument{ false };
+            try {
+                reader.importIndex( std::make_unique<BufferViewFileReader>( indexData ),
+                                    /* parallelization */ 1 );
+            } catch ( const std::invalid_argument& ) {
+                threwInvalidArgument = true;
+            }
+            REQUIRE( threwInvalidArgument );
+
+            std::vector<char> decoded;
+            std::array<char, 4_Ki> buffer{};
+            while ( true ) {
+                const auto nBytesRead = reader.read( buffer.data(), buffer.size() );
+                if ( nBytesRead == 0 ) {
+                    break;
+                }
+                decoded.insert( decoded.end(), buffer.begin(),
+                                buffer.begin() + static_cast<std::ptrdiff_t>( nBytesRead ) );
+            }
+            REQUIRE_EQUAL( decoded.size(), expected.size() );
+            REQUIRE( ( decoded.size() == expected.size() )
+                     && std::equal( decoded.begin(), decoded.end(), expected.begin() ) );
+        };
+
+    requireRejectedImportLeavesUsable( makeIndex( encoded.size(), std::numeric_limits<uint64_t>::max() ) );
+    requireRejectedImportLeavesUsable( makeIndex( 0 ) );
+}
+
+
+void
 testSeekingWithBgzfIndex( const std::vector<uint8_t>& compressed,
                           const std::vector<uint8_t>& indexData,
                           const std::vector<char>&    expected )
@@ -964,6 +1105,8 @@ main( int    argc,
     testSeekingToStartVerifiesChecksum( testsFolder / "base64-256KiB.gz",
                                         testsFolder / "base64-256KiB.gz.index" );
     testImportIndexRequiresFirstCheckpointAtZero();
+    testImportIndexRejectsNonIncreasingCompressedOffsets();
+    testImportIndexRejectsInvalidCompressedSizes( testsFolder );
     testSeekingWithBgzfIndex(
         readFile<std::vector<uint8_t> >( testsFolder / "base64-256KiB.bgz" ),
         readFile<std::vector<uint8_t> >( testsFolder / "base64-256KiB.bgz.gzi" ),

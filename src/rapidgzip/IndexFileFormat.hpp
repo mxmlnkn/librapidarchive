@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <climits>
 #include <cstdio>
 #include <deque>
 #include <functional>
@@ -163,6 +164,67 @@ public:
 
     bool hasLineOffsets{ false };
     NewlineFormat newlineFormat{ NewlineFormat::LINE_FEED };
+
+    /**
+     * Check invariants shared by all index consumers so that callers may assume them afterwards.
+     * An empty index is a no-op, matching the readers treating it as "no index".
+     *
+     * @param archiveSize Optional known compressed archive size to compare compressedSizeInBytes against.
+     */
+    void
+    validate( const std::optional<uintmax_t> archiveSize = std::nullopt ) const
+    {
+        if ( checkpoints.empty() ) {
+            return;
+        }
+        if ( !windows ) {
+            throw std::invalid_argument( "Index window map must be set for non-empty checkpoints!" );
+        }
+        if ( compressedSizeInBytes == std::numeric_limits<uint64_t>::max() ) {
+            throw std::invalid_argument( "Index compressed size is not set!" );
+        }
+        if ( uncompressedSizeInBytes == std::numeric_limits<uint64_t>::max() ) {
+            throw std::invalid_argument( "Index uncompressed size is not set!" );
+        }
+        if ( archiveSize && ( compressedSizeInBytes > *archiveSize ) ) {
+            throw std::invalid_argument( "Index compressed size is larger than the input file!" );
+        }
+        if ( compressedSizeInBytes > std::numeric_limits<uint64_t>::max() / CHAR_BIT ) {
+            throw std::invalid_argument( "Index compressed size does not fit into a 64-bit bit offset!" );
+        }
+        if ( checkpoints.front().uncompressedOffsetInBytes != 0 ) {
+            throw std::invalid_argument( "The first index checkpoint must start at uncompressed offset 0!" );
+        }
+
+        const auto compressedEndInBits = compressedSizeInBytes * CHAR_BIT;
+        for ( size_t i = 0; i < checkpoints.size(); ++i ) {
+            const auto& checkpoint = checkpoints[i];
+            if ( checkpoint.compressedOffsetInBits > compressedEndInBits ) {
+                throw std::invalid_argument( "Index checkpoint is after the compressed file end!" );
+            }
+            if ( checkpoint.uncompressedOffsetInBytes > uncompressedSizeInBytes ) {
+                throw std::invalid_argument( "Index checkpoint is after the uncompressed file end!" );
+            }
+            if ( i > 0 ) {
+                const auto& previous = checkpoints[i - 1];
+                if ( checkpoint.compressedOffsetInBits <= previous.compressedOffsetInBits ) {
+                    throw std::invalid_argument( "Index checkpoints must be sorted by compressed offsets!" );
+                }
+                if ( checkpoint.uncompressedOffsetInBytes < previous.uncompressedOffsetInBytes ) {
+                    throw std::invalid_argument( "Index checkpoints must be sorted by uncompressed offsets!" );
+                }
+                if ( hasLineOffsets && ( checkpoint.lineOffset < previous.lineOffset ) ) {
+                    throw std::invalid_argument( "Index checkpoints must be sorted by line offsets!" );
+                }
+            }
+        }
+
+        if ( ( checkpoints.back().compressedOffsetInBits == compressedEndInBits )
+             && ( checkpoints.back().uncompressedOffsetInBytes != uncompressedSizeInBytes ) )
+        {
+            throw std::invalid_argument( "Index has contradicting information for the file end information!" );
+        }
+    }
 
     [[nodiscard]] constexpr bool
     operator==( const GzipIndex& other ) const
