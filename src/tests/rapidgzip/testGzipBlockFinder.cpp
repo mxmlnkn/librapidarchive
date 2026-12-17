@@ -386,9 +386,7 @@ main( int    argc,
                                     binaryFilePath.begin() + static_cast<std::string::difference_type>( lastSlash ) );
     }
     const auto testsFolder =
-        static_cast<std::filesystem::path>(
-            findParentFolderContaining( binaryFolder, "src/tests/data/random-128KiB.bgz" )
-        ) / "src" / "tests" / "data";
+        findParentFolderContaining( binaryFolder, "src/tests/data/random-128KiB.bgz" ) / "src" / "tests" / "data";
 
     /* Note that rapidgzip --analyze shows the real offset to be 199507 but depending on the preceding bits
      * the range can go all the way back to the last byte boundary. In this case it goes back 1 bit. */

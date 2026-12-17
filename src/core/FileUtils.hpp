@@ -432,16 +432,16 @@ readFile( const std::string& fileName )
  * https://opensource.apple.com/source/xnu/xnu-2050.7.9/EXTERNAL_HEADERS/AvailabilityMacros.h.auto.html */
 #if !defined(__APPLE_CC__ ) || ( defined(MAC_OS_X_VERSION_MIN_REQUIRED) \
     && MAC_OS_X_VERSION_MIN_REQUIRED >= MAC_OS_X_VERSION_10_15 )
-[[nodiscard]] inline std::string
-findParentFolderContaining( const std::string& folder,
-                            const std::string& relativeFilePath )
+[[nodiscard]] inline std::filesystem::path
+findParentFolderContaining( const std::filesystem::path& folder,
+                            const std::filesystem::path& relativeFilePath )
 {
     auto parentFolder = std::filesystem::absolute( folder );
     while ( !parentFolder.empty() )
     {
         const auto filePath = parentFolder / relativeFilePath;
         if ( std::filesystem::exists( filePath ) ) {
-            return parentFolder.string();
+            return parentFolder;
         }
 
         if ( parentFolder.parent_path() == parentFolder ) {

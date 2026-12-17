@@ -1173,9 +1173,7 @@ main( int    argc,
                                     binaryFilePath.begin() + static_cast<std::string::difference_type>( lastSlash ) );
     }
     const auto testsFolder =
-        static_cast<std::filesystem::path>(
-            findParentFolderContaining( binaryFolder, "src/tests/data/base64-256KiB.bgz" )
-        ) / "src" / "tests" / "data";
+        findParentFolderContaining( binaryFolder, "src/tests/data/base64-256KiB.bgz" ) / "src" / "tests" / "data";
 
     testGzipHeaderFieldCapture();
     testGzipHeaderFieldCaptureFromFile( testsFolder );

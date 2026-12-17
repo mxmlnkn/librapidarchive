@@ -155,9 +155,7 @@ main( int    argc,
         binaryFolder = binaryFilePath.substr( 0, lastSlash );
     }
     const auto dataFolder =
-        std::filesystem::path(
-            findParentFolderContaining( binaryFolder, "src/tests/data/base64-256KiB.bgz" )
-        ) / "src" / "tests" / "data";
+        findParentFolderContaining( binaryFolder, "src/tests/data/base64-256KiB.bgz" ) / "src" / "tests" / "data";
 
     testMalformedBzip2( dataFolder, "bzip2-read-selectors-overread.bz2" );
     testMalformedBzip2( dataFolder, "bzip2-block-finder-false-positive.bz2" );

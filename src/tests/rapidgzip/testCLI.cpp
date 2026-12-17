@@ -1082,9 +1082,7 @@ main( int    argc,
         binaryFolder = ".";
     }
     const auto rootFolder =
-        static_cast<std::filesystem::path>(
-            findParentFolderContaining( binaryFolder, "src/tests/data/base64-256KiB.bgz" )
-        ) / "src" / "tests" / "data";
+        findParentFolderContaining( binaryFolder, "src/tests/data/base64-256KiB.bgz" ) / "src" / "tests" / "data";
 
     testLineRanges( rootFolder, /* with imported index */ true );
     testLineRanges( rootFolder, /* with imported index */ false );

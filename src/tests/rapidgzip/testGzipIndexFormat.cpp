@@ -633,9 +633,7 @@ main( int    argc,
         binaryFolder = ".";
     }
     const auto rootFolder =
-        static_cast<std::filesystem::path>(
-            findParentFolderContaining( binaryFolder, "src/tests/data/base64-256KiB.bgz" )
-        ) / "src" / "tests" / "data";
+        findParentFolderContaining( binaryFolder, "src/tests/data/base64-256KiB.bgz" ) / "src" / "tests" / "data";
 
     using namespace std::string_literals;
     testIndexReadWrite( rootFolder / "base64-256KiB.gz",

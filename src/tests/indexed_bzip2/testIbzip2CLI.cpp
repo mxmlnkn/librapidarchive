@@ -528,9 +528,7 @@ main( int    argc,
         binaryFolder = ".";
     }
     const auto dataFolder =
-        std::filesystem::path(
-            findParentFolderContaining( binaryFolder, "src/tests/data/base64-256KiB.bz2" )
-        ) / "src" / "tests" / "data";
+        findParentFolderContaining( binaryFolder, "src/tests/data/base64-256KiB.bz2" ) / "src" / "tests" / "data";
 
     testOssAttributions();
     testCount( dataFolder );

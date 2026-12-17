@@ -743,9 +743,7 @@ main( int    argc,
                                     binaryFilePath.begin() + static_cast<std::string::difference_type>( lastSlash ) );
     }
     const auto testFolder =
-        static_cast<std::filesystem::path>(
-            findParentFolderContaining( binaryFolder, "src/tests/data/random-128KiB.gz" )
-        ) / "src" / "tests" / "data";
+        findParentFolderContaining( binaryFolder, "src/tests/data/random-128KiB.gz" ) / "src" / "tests" / "data";
 
     testDirectFileReadingBitReaderBug( testFolder / "random-128KiB.gz" );
 
