@@ -660,6 +660,29 @@ def testNonUtf8StringPath():
                 assert reader.read() == contents
 
 
+def testUnicodeStringPath():
+    contents = b'unicode path test\n' * 1000
+    with tempfile.TemporaryDirectory() as temporaryDirectory:
+        unicodeDirectory = os.path.join(temporaryDirectory, 'unicode-\u00e4-\u76ee\u5f55')
+        os.makedirs(unicodeDirectory, exist_ok=True)
+        compressedFiles = [
+            ('test-\u00e4.gz', gzip.compress(contents), lambda path: RapidgzipFile(path, parallelization=1)),
+            ('test-\u00e4.bz2', bz2.compress(contents), lambda path: IndexedBzip2File(path, parallelization=1)),
+            (
+                'test-\u00e4-parallel.bz2',
+                bz2.compress(contents),
+                lambda path: IndexedBzip2File(path, parallelization=2),
+            ),
+        ]
+        for fileName, compressed, openReader in compressedFiles:
+            path = os.path.join(unicodeDirectory, fileName)
+            with open(path, 'wb') as file:
+                file.write(compressed)
+            for pathArgument in (path, Path(path), PathLikeOnly(path)):
+                with openReader(pathArgument) as reader:
+                    assert reader.read() == contents
+
+
 def testCliNonUtf8Arg():
     if sys.platform == 'win32':
         return
@@ -1049,6 +1072,7 @@ if __name__ == '__main__':
     testIndexedBzip2BytesPath()
     testPathLikeOnlyObjects()
     testNonUtf8StringPath()
+    testUnicodeStringPath()
     testCliNonUtf8Arg()
     testEmbeddedNullInPathIsRejected()
     testZlibCannotBeDisabled()

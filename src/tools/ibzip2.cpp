@@ -248,7 +248,7 @@ ibzip2CLI( int argc, char const* const* argv )
         argumentsOptions.openAdditionalFiles =
             [&compressedOffsetsFile, &compressedOffsetsFilePath] ( Arguments& args )
             {
-                compressedOffsetsFile.emplace( compressedOffsetsFilePath,
+                compressedOffsetsFile.emplace( pathFromString( compressedOffsetsFilePath ),
                                                /* useStderr */ args.primaryOutputIsStdout() );
                 return true;
             };

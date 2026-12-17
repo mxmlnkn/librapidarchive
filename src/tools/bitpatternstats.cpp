@@ -264,10 +264,10 @@ constexpr size_t MAX_TOTAL_TABLE_BYTES{ 1U << 30U };
 
 
 std::vector<size_t>
-countBitPatterns( const std::string& filePath,
-                  unsigned int       patternLength,
-                  size_t             offset = 0,
-                  size_t             size = std::numeric_limits<size_t>::max() )
+countBitPatterns( const std::filesystem::path& filePath,
+                  unsigned int                 patternLength,
+                  size_t                       offset = 0,
+                  size_t                       size = std::numeric_limits<size_t>::max() )
 {
     if ( patternLength > MAX_PATTERN_BITS ) {
         throw std::invalid_argument( "Pattern to search for longer than " + std::to_string( MAX_PATTERN_BITS )
@@ -322,7 +322,7 @@ runBitPatternStats( int    argc,
         return 0;
     }
 
-    const auto filePath = parsedArgs["input"].as<std::string>();
+    const auto filePath = pathFromString( parsedArgs["input"].as<std::string>() );
     const auto bitsPerPattern = parsedArgs["pattern-bits"].as<unsigned int>();
     if ( bitsPerPattern > MAX_PATTERN_BITS ) {
         std::cerr << "Pattern length must be at most " << MAX_PATTERN_BITS

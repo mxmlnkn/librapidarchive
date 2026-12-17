@@ -104,6 +104,90 @@ struct BrokenPipeException :
 };
 
 
+#if defined( _WIN32 )
+/**
+ * Converts a path to UTF-16 for the Windows wide-character file APIs.
+ *
+ * Python encodes paths as UTF-8 on Windows, while direct CLI arguments from the C runtime are in the
+ * active ANSI code page. Valid UTF-8 is therefore tried first and ANSI is used as a fallback.
+ */
+[[nodiscard]] inline std::wstring
+pathToWide( const std::string& filePath )
+{
+    if ( filePath.find( '\0' ) != std::string::npos ) {
+        throw std::invalid_argument( "Embedded null byte in file path!" );
+    }
+    if ( filePath.empty() ) {
+        return {};
+    }
+    if ( filePath.size() > static_cast<size_t>( std::numeric_limits<int>::max() ) ) {
+        throw std::invalid_argument( "File path is too long!" );
+    }
+
+    const auto convert =
+        [&filePath] ( const UINT codePage, const DWORD flags ) -> std::wstring
+        {
+            const auto length = MultiByteToWideChar( codePage, flags, filePath.data(),
+                                                     static_cast<int>( filePath.size() ), nullptr, 0 );
+            if ( length <= 0 ) {
+                return {};
+            }
+            std::wstring result( static_cast<size_t>( length ), L'\0' );
+            if ( MultiByteToWideChar( codePage, flags, filePath.data(), static_cast<int>( filePath.size() ),
+                                      result.data(), length ) != length ) {
+                return {};
+            }
+            return result;
+        };
+
+    auto result = convert( CP_UTF8, MB_ERR_INVALID_CHARS );
+    if ( !result.empty() ) {
+        return result;
+    }
+    result = convert( CP_ACP, 0 );
+    if ( result.empty() ) {
+        throw std::invalid_argument( "Could not convert file path to UTF-16!" );
+    }
+    return result;
+}
+#endif
+
+
+[[nodiscard]] inline std::filesystem::path
+pathFromString( const std::string& filePath )
+{
+#if defined( _WIN32 )
+    return std::filesystem::path( pathToWide( filePath ) );
+#else
+    return std::filesystem::path( filePath );
+#endif
+}
+
+
+[[nodiscard]] inline std::string
+pathToUtf8( const std::filesystem::path& filePath )
+{
+#if defined( _WIN32 )
+#if defined( __cpp_char8_t )
+    const auto u8Path = filePath.u8string();
+    return std::string( u8Path.begin(), u8Path.end() );
+#else
+    return filePath.u8string();
+#endif
+#else
+    return filePath.string();
+#endif
+}
+
+
+[[nodiscard]] inline bool
+pathContainsNullByte( const std::filesystem::path& filePath )
+{
+    using PathChar = std::filesystem::path::value_type;
+    return filePath.native().find( PathChar{ 0 } ) != std::filesystem::path::string_type::npos;
+}
+
+
 #ifdef _MSC_VER
 [[nodiscard]] inline bool
 stdinHasInput()
@@ -321,11 +405,15 @@ make_unique_file_ptr( const std::filesystem::path& filePath,
     if ( ( mode == nullptr ) || filePath.empty() ) {
         return {};
     }
-    const auto pathString = filePath.string();
-    if ( pathString.find( '\0' ) != std::string::npos ) {
+    if ( pathContainsNullByte( filePath ) ) {
         throw std::invalid_argument( "Embedded null byte in file path!" );
     }
-    return make_unique_file_ptr( std::fopen( pathString.c_str(), mode ) );  // NOLINT
+#if defined( _WIN32 )
+    const std::wstring wideMode( mode, mode + std::strlen( mode ) );
+    return make_unique_file_ptr( _wfopen( filePath.c_str(), wideMode.c_str() ) );  // NOLINT
+#else
+    return make_unique_file_ptr( std::fopen( filePath.c_str(), mode ) );  // NOLINT
+#endif
 }
 
 
@@ -359,11 +447,10 @@ throwingOpen( const std::filesystem::path& filePath,
         throw std::invalid_argument( "Mode must be a C-String and not null!" );
     }
 
-    const auto pathString = filePath.string();
     auto file = make_unique_file_ptr( filePath, mode );
     if ( file == nullptr ) {
         std::stringstream msg;
-        msg << "Opening file '" << pathString << "' with mode '" << mode << "' failed!";
+        msg << "Opening file '" << pathToUtf8( filePath ) << "' with mode '" << mode << "' failed!";
         throw std::invalid_argument( std::move( msg ).str() );
     }
 
@@ -968,8 +1055,8 @@ public:
         m_writingToStdout( filePath.empty() && !useStderr ),
         m_writingToStandardStream( filePath.empty() )
     {
-        const auto pathString = filePath.string();
-        if ( !filePath.empty() && ( pathString.find( '\0' ) != std::string::npos ) ) {
+        const auto pathString = pathToUtf8( filePath );
+        if ( !filePath.empty() && pathContainsNullByte( filePath ) ) {
             throw std::invalid_argument( "Embedded null byte in file path!" );
         }
         if ( filePath.empty() ) {
@@ -990,7 +1077,7 @@ public:
                  * can be relatively slow compared to the decoding speed and memory bandwidth! Note that std::fopen
                  * would open a file with O_TRUNC, deallocating all its contents before it has to be reallocated. */
             #if defined( _WIN32 )
-                m_fileDescriptor = _open( pathString.c_str(), _O_WRONLY | _O_BINARY );  // NOLINT
+                m_fileDescriptor = _wopen( filePath.c_str(), _O_WRONLY | _O_BINARY );  // NOLINT
             #else
                 m_fileDescriptor = ::open( filePath.c_str(), O_WRONLY );  // NOLINT
             #endif

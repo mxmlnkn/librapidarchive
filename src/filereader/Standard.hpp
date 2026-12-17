@@ -35,7 +35,7 @@ public:
     StandardFileReader( const std::filesystem::path& filePath ) :
         m_file( throwingOpen( filePath, "rb" ) ),
         m_fileDescriptor( ::fileno( fp() ) ),
-        m_filePath( filePath.string() ),
+        m_filePath( pathToUtf8( filePath ) ),
         m_seekable( determineSeekable( m_fileDescriptor ) ),
         m_fileSizeBytes( m_seekable ? std::filesystem::file_size( filePath ) : 0 )
     {
@@ -44,7 +44,7 @@ public:
 
     explicit
     StandardFileReader( const std::string& filePath ) :
-        StandardFileReader( std::filesystem::path( filePath ) )
+        StandardFileReader( pathFromString( filePath ) )
     {}
 
     /* Add this to avoid ambiguity for const char*, which would otherwise be the case with only

@@ -47,13 +47,16 @@ parseInputPath( const cxxopts::ParseResult& parsedArgs )
         if ( inputFilePath == "-" ) {
             inputFilePath.clear();
         }
-        if ( !inputFilePath.empty() && std::filesystem::is_directory( inputFilePath ) ) {
-            std::cerr << "Input path must not be a directory: " << inputFilePath << "\n";
-            return std::nullopt;
-        }
-        if ( !inputFilePath.empty() && !std::filesystem::exists( inputFilePath ) ) {
-            std::cerr << "Input file could not be found! Specified path: " << inputFilePath << "\n";
-            return std::nullopt;
+        if ( !inputFilePath.empty() ) {
+            const auto inputPath = pathFromString( inputFilePath );
+            if ( std::filesystem::is_directory( inputPath ) ) {
+                std::cerr << "Input path must not be a directory: " << inputFilePath << "\n";
+                return std::nullopt;
+            }
+            if ( !std::filesystem::exists( inputPath ) ) {
+                std::cerr << "Input file could not be found! Specified path: " << inputFilePath << "\n";
+                return std::nullopt;
+            }
         }
     }
 
@@ -85,7 +88,7 @@ deduceOutputPath( const std::string&                   inputFilePath,
                              inputFilePath.end() - static_cast<std::string::difference_type>( suffix.size() ) );
             /* An input named exactly like the suffix would otherwise deduce an empty path or the containing
              * directory and silently discard the output. Fall back to the naming used for an unknown suffix. */
-            if ( !deducedPath.empty() && !std::filesystem::path( deducedPath ).filename().empty() ) {
+            if ( !deducedPath.empty() && !pathFromString( deducedPath ).filename().empty() ) {
                 return deducedPath;
             }
         }
@@ -117,26 +120,28 @@ pathsReferToSameFile( const std::string& firstPath,
     }
 
     try {
+        const auto firstFsPath = pathFromString( firstPath );
+        const auto secondFsPath = pathFromString( secondPath );
         std::error_code error;
-        const auto firstExists = std::filesystem::exists( firstPath, error );
+        const auto firstExists = std::filesystem::exists( firstFsPath, error );
         error.clear();
-        const auto secondExists = std::filesystem::exists( secondPath, error );
+        const auto secondExists = std::filesystem::exists( secondFsPath, error );
         if ( firstExists && secondExists ) {
             error.clear();
-            return std::filesystem::equivalent( firstPath, secondPath, error ) && !error;
+            return std::filesystem::equivalent( firstFsPath, secondFsPath, error ) && !error;
         }
         if ( firstExists != secondExists ) {
             return false;
         }
 
-        auto firstCanonical = std::filesystem::weakly_canonical( firstPath, error );
+        auto firstCanonical = std::filesystem::weakly_canonical( firstFsPath, error );
         if ( error ) {
-            firstCanonical = std::filesystem::absolute( firstPath );
+            firstCanonical = std::filesystem::absolute( firstFsPath );
         }
         error.clear();
-        auto secondCanonical = std::filesystem::weakly_canonical( secondPath, error );
+        auto secondCanonical = std::filesystem::weakly_canonical( secondFsPath, error );
         if ( error ) {
-            secondCanonical = std::filesystem::absolute( secondPath );
+            secondCanonical = std::filesystem::absolute( secondFsPath );
         }
         return firstCanonical.lexically_normal() == secondCanonical.lexically_normal();
     } catch ( const std::exception& ) {
@@ -167,7 +172,7 @@ checkOutputPathsAreDistinct( const std::vector<std::string>& outputPaths )
 checkOutputFileWritable( const std::string& outputFilePath,
                          const bool         force )
 {
-    if ( force || ( outputFilePath == "/dev/null" ) || !std::filesystem::exists( outputFilePath ) ) {
+    if ( force || ( outputFilePath == "/dev/null" ) || !std::filesystem::exists( pathFromString( outputFilePath ) ) ) {
         return true;
     }
 
@@ -476,11 +481,12 @@ openOutputFiles( Arguments&                  args,
     std::optional<std::string> indexLoadPath;
     if ( parsedArgs.count( "import-index" ) > 0 ) {
         indexLoadPath = parsedArgs["import-index"].as<std::string>();
-        if ( !std::filesystem::exists( *indexLoadPath ) ) {
+        const auto indexLoadFsPath = pathFromString( *indexLoadPath );
+        if ( !std::filesystem::exists( indexLoadFsPath ) ) {
             std::cerr << "The index to import was not found: " << *indexLoadPath << "\n";
             return false;
         }
-        args.indexLoadFile = std::make_unique<StandardFileReader>( *indexLoadPath );
+        args.indexLoadFile = std::make_unique<StandardFileReader>( indexLoadFsPath );
     }
 
     /* --export-index */
@@ -554,10 +560,10 @@ openOutputFiles( Arguments&                  args,
 
     if ( writeOutput ) {
         if ( args.writeToStdOut || ( args.outputFilePath.empty() && args.inputFilePath.empty() ) ) {
-            args.stdoutFile = std::make_unique<OutputFile>( /* empty path implies stdout */ "" );
+            args.stdoutFile = std::make_unique<OutputFile>( std::filesystem::path{} );
         }
         if ( !args.outputFilePath.empty() ) {
-            args.outputFile = std::make_unique<OutputFile>( args.outputFilePath );
+            args.outputFile = std::make_unique<OutputFile>( pathFromString( args.outputFilePath ) );
         }
     }
 
@@ -565,7 +571,7 @@ openOutputFiles( Arguments&                  args,
         const auto useStderr = options.indexSaveToStderrWhenStdoutFile
                                ? static_cast<bool>( args.stdoutFile )
                                : args.primaryOutputIsStdout();
-        args.indexSaveFile.emplace( *indexSavePath, useStderr );
+        args.indexSaveFile.emplace( pathFromString( *indexSavePath ), useStderr );
     }
 
     if ( options.openAdditionalFiles && !options.openAdditionalFiles( args ) ) {
