@@ -315,13 +315,17 @@ make_unique_file_ptr( std::FILE* file )
 
 
 inline unique_file_ptr
-make_unique_file_ptr( char const* const filePath,
-                      char const* const mode )
+make_unique_file_ptr( const std::filesystem::path& filePath,
+                      char const* const            mode )
 {
-    if ( ( filePath == nullptr ) || ( mode == nullptr ) || ( std::strlen( filePath ) == 0 ) ) {
+    if ( ( mode == nullptr ) || filePath.empty() ) {
         return {};
     }
-    return make_unique_file_ptr( std::fopen( filePath, mode ) );  // NOLINT
+    const auto pathString = filePath.string();
+    if ( pathString.find( '\0' ) != std::string::npos ) {
+        throw std::invalid_argument( "Embedded null byte in file path!" );
+    }
+    return make_unique_file_ptr( std::fopen( pathString.c_str(), mode ) );  // NOLINT
 }
 
 
@@ -373,7 +377,7 @@ throwingOpen( const std::filesystem::path& filePath,
     }
 
     const auto pathString = filePath.string();
-    auto file = make_unique_file_ptr( getCleanCStr( pathString ), mode );
+    auto file = make_unique_file_ptr( filePath, mode );
     if ( file == nullptr ) {
         std::stringstream msg;
         msg << "Opening file '" << pathString << "' with mode '" << mode << "' failed!";
@@ -1008,7 +1012,7 @@ public:
             }
 
             if ( m_fileDescriptor == -1 ) {
-                m_outputFile = make_unique_file_ptr( filePathCString, "wb" );
+                m_outputFile = make_unique_file_ptr( std::filesystem::path( filePathCString ), "wb" );
                 if ( !m_outputFile ) {
                     std::cerr << "Could not open output file: " << filePath << " for writing!\n";
                     throw std::runtime_error( "File could not be opened." );
