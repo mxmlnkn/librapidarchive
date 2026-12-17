@@ -351,23 +351,6 @@ make_unique_file_ptr( int         fileDescriptor,
 }
 
 
-/**
- * @return @p filePath as a C string, or throw if it contains a NUL byte.
- *
- * std::string can hold NUL bytes, but path APIs taking a C string silently truncate at the first NUL.
- * Check before any such conversion so a validated path cannot select a different file.
- * The returned pointer is valid only as long as @p filePath is alive.
- */
-[[nodiscard]] inline const char*
-getCleanCStr( const std::string& filePath )
-{
-    if ( filePath.find( '\0' ) != std::string::npos ) {
-        throw std::invalid_argument( "Embedded null byte in file path!" );
-    }
-    return filePath.c_str();
-}
-
-
 inline unique_file_ptr
 throwingOpen( const std::filesystem::path& filePath,
               const char*                  mode )
@@ -980,12 +963,15 @@ class OutputFile
 {
 public:
     explicit
-    OutputFile( const std::string& filePath,
-                const bool         useStderr = false ) :
+    OutputFile( const std::filesystem::path& filePath,
+                const bool                   useStderr = false ) :
         m_writingToStdout( filePath.empty() && !useStderr ),
         m_writingToStandardStream( filePath.empty() )
     {
-        const auto* const filePathCString = getCleanCStr( filePath );
+        const auto pathString = filePath.string();
+        if ( !filePath.empty() && ( pathString.find( '\0' ) != std::string::npos ) ) {
+            throw std::invalid_argument( "Embedded null byte in file path!" );
+        }
         if ( filePath.empty() ) {
         #ifdef _WIN32
             m_fileDescriptor = _fileno( useStderr ? stderr : stdout );
@@ -1004,17 +990,17 @@ public:
                  * can be relatively slow compared to the decoding speed and memory bandwidth! Note that std::fopen
                  * would open a file with O_TRUNC, deallocating all its contents before it has to be reallocated. */
             #if defined( _WIN32 )
-                m_fileDescriptor = _open( filePathCString, _O_WRONLY | _O_BINARY );  // NOLINT
+                m_fileDescriptor = _open( pathString.c_str(), _O_WRONLY | _O_BINARY );  // NOLINT
             #else
-                m_fileDescriptor = ::open( filePathCString, O_WRONLY );  // NOLINT
+                m_fileDescriptor = ::open( filePath.c_str(), O_WRONLY );  // NOLINT
             #endif
                 m_ownedFd = unique_file_descriptor( m_fileDescriptor );
             }
 
             if ( m_fileDescriptor == -1 ) {
-                m_outputFile = make_unique_file_ptr( std::filesystem::path( filePathCString ), "wb" );
+                m_outputFile = make_unique_file_ptr( filePath, "wb" );
                 if ( !m_outputFile ) {
-                    std::cerr << "Could not open output file: " << filePath << " for writing!\n";
+                    std::cerr << "Could not open output file: " << pathString << " for writing!\n";
                     throw std::runtime_error( "File could not be opened." );
                 }
             #if defined( _WIN32 )
