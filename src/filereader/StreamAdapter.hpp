@@ -1,5 +1,6 @@
 #pragma once
 
+#include <limits>
 #include <ostream>
 #include <vector>
 
@@ -139,9 +140,9 @@ protected:
             if ( bufferSize == 0 ) {
                 /* The underlying file position is the logical position because the get area is empty. */
                 if ( offset == 0 ) {
-                    return m_file->tell();
+                    return toPosition( m_file->tell() );
                 }
-                return static_cast<pos_type>( m_file->seek( offset, SEEK_CUR ) );
+                return toPosition( m_file->seek( offset, SEEK_CUR ) );
             }
 
             const auto bufferPosition = static_cast<long long int>( gptr() - eback() );
@@ -154,7 +155,7 @@ protected:
                 setg( /* begin */ eback(), /* current */ eback() + newPosition, /* end */ egptr() );
                 const auto tellOffset = /* file offset corresponds to past-end of buffer offset */ m_file->tell()
                                         - ( egptr() - gptr() );
-                return static_cast<pos_type>( tellOffset );
+                return toPosition( tellOffset );
             }
 
             return seekpos( m_file->tell() - ( egptr() - gptr() ) + offset, mode );
@@ -162,7 +163,7 @@ protected:
 
         /* Signal that an underflow is necessary. */
         clearGetArea();
-        return static_cast<pos_type>( m_file->seek( offset, toOrigin( anchor ) ) );
+        return toPosition( m_file->seek( offset, toOrigin( anchor ) ) );
     }
 
     /**
@@ -178,10 +179,19 @@ protected:
 
         /* Signal that an underflow is necessary. */
         clearGetArea();
-        return static_cast<pos_type>( m_file->seek( offset, SEEK_SET ) );
+        return toPosition( m_file->seek( offset, SEEK_SET ) );
     }
 
 private:
+    [[nodiscard]] static pos_type
+    toPosition( const uintmax_t offset )
+    {
+        if ( offset > static_cast<uintmax_t>( std::numeric_limits<off_type>::max() ) ) {
+            throw std::out_of_range( "File position does not fit into std::streamoff!" );
+        }
+        return static_cast<pos_type>( static_cast<off_type>( offset ) );
+    }
+
     void
     clearGetArea()
     {
