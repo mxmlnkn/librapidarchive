@@ -843,6 +843,29 @@ testSerialDecoderRawDeflateSevenPaddingBits()
 
 
 void
+testSerialDecoderRawDeflateFromGzipPayload( const std::filesystem::path& rootFolder )
+{
+    /* base64-256KiB.gz contains multiple DEFLATE blocks. Strip the gzip header and 8-byte footer to obtain
+     * the raw DEFLATE payload, whose final block ends at a bit offset rather than a byte boundary. */
+    const auto encoded = readFile<std::vector<uint8_t> >( rootFolder / "base64-256KiB.gz" );
+    const auto expected = readFile<std::vector<char> >( rootFolder / "base64-256KiB" );
+
+    gzip::BitReader bitReader( std::make_unique<BufferViewFileReader>( encoded ) );
+    const auto headerResult = gzip::readHeader( bitReader );
+    REQUIRE_EQUAL( headerResult.second, Error::NONE );
+    REQUIRE_EQUAL( bitReader.tell() % BYTE_SIZE, uintmax_t{ 0 } );
+    const auto headerSize = static_cast<size_t>( bitReader.tell() / BYTE_SIZE );
+    REQUIRE( encoded.size() > headerSize + 8 );
+
+    const std::vector<uint8_t> rawDeflate( encoded.begin() + static_cast<std::ptrdiff_t>( headerSize ),
+                                           encoded.end() - 8 );
+    const auto decoded = decodeAllWithGzipReader( rawDeflate );
+    REQUIRE_EQUAL( decoded.size(), expected.size() );
+    REQUIRE( decoded == expected );
+}
+
+
+void
 checkLongHeaderField( const std::vector<uint8_t>& header,
                       const size_t                longFieldSize )
 {
@@ -1157,6 +1180,7 @@ main( int    argc,
     testGzipHeaderFieldCapture();
     testGzipHeaderFieldCaptureFromFile( testsFolder );
     testSerialDecoderRawDeflateSevenPaddingBits();
+    testSerialDecoderRawDeflateFromGzipPayload( testsFolder );
     testZlibHeaderWindowSize();
     testSerialDecoderZlibAdler32( testsFolder );
     testSerialDecoderTrailingZeroPadding( testsFolder );
