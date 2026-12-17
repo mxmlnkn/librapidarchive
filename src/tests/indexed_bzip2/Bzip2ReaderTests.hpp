@@ -166,7 +166,7 @@ testDecodingBz2ForFirstTime( const std::string& decodedTestFilePath,
                              const std::string& encodedTestFilePath,
                              const size_t       parallelization )
 {
-    const auto decodedFileSize = fileSize( decodedTestFilePath );
+    const auto decodedFileSize = std::filesystem::file_size( decodedTestFilePath );
     std::cerr << "Decoded file size: " << decodedFileSize << "\n";
 
     std::ifstream decodedFile( decodedTestFilePath, std::ios_base::in | std::ios_base::binary );

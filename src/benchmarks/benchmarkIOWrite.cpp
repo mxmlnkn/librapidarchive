@@ -187,9 +187,10 @@ void
 checkFileSize( const std::string& filePath,
                const size_t       size )
 {
-    if ( fileSize( filePath ) != size ) {
+    if ( std::filesystem::file_size( filePath ) != size ) {
         std::stringstream message;
-        message << "File has different size than expected! Got file size: " << formatBytes( fileSize( filePath ) )
+        message << "File has different size than expected! Got file size: "
+                << formatBytes( std::filesystem::file_size( filePath ) )
                 << ", expected: " << formatBytes( size )  << "\n";
         throw std::runtime_error( std::move( message ).str() );
     }

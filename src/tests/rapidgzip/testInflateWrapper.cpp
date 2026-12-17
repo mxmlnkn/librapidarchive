@@ -1198,7 +1198,7 @@ testInflateWrapper( const std::filesystem::path& rootFolder )
         for ( const auto* const fileName : GZIP_FILE_NAMES ) {
             std::cerr << "Testing with " << fileName + extension << "\n";
             const auto compressedFilePath = rootFolder / ( fileName + extension );
-            if ( fileSize( compressedFilePath ) == 0 ) {
+            if ( std::filesystem::file_size( compressedFilePath ) == 0 ) {
                 continue;
             }
 

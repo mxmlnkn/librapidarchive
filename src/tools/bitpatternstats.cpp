@@ -347,7 +347,7 @@ runBitPatternStats( int    argc,
     }
 
     std::list<std::future<std::vector<size_t> > > results;
-    const auto sizeInBits = fileSize( filePath ) * CHAR_BIT;
+    const auto sizeInBits = std::filesystem::file_size( filePath ) * CHAR_BIT;
     const auto sizePerChunk = ceilDiv( sizeInBits, parallelism );
     size_t offset = 0;
     for ( auto i = 0U; i < parallelism; ++i, offset += sizePerChunk ) {

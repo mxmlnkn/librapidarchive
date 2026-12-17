@@ -193,13 +193,6 @@ fileExists( const std::string& filePath )
 
 
 inline uintmax_t
-fileSize( const std::string& filePath )
-{
-    return std::filesystem::file_size( filePath );
-}
-
-
-inline uintmax_t
 filePosition( std::FILE* file )
 {
     if ( file == nullptr ) {
@@ -432,7 +425,7 @@ template<typename Container = std::vector<char> >
 [[nodiscard]] Container
 readFile( const std::string& fileName )
 {
-    Container contents( fileSize( fileName ) );
+    Container contents( std::filesystem::file_size( fileName ) );
     const auto file = throwingOpen( fileName, "rb" );
     const auto nBytesRead = std::fread( contents.data(), sizeof( contents[0] ), contents.size(), file.get() );
 
@@ -475,13 +468,6 @@ throwingOpen( const std::filesystem::path& filePath,
               const char*                  mode )
 {
     return throwingOpen( filePath.string(), mode );
-}
-
-
-inline uintmax_t
-fileSize( const std::filesystem::path& filePath )
-{
-    return fileSize( filePath.string() );
 }
 
 
@@ -1032,7 +1018,7 @@ public:
         } else {
             if ( fileExists( filePath ) ) {
                 try {
-                    m_oldOutputFileSize = fileSize( filePath );
+                    m_oldOutputFileSize = std::filesystem::file_size( filePath );
                 } catch ( const std::filesystem::filesystem_error& ) {
                     /* This happens, e.g., when trying to write to /dev/null. */
                 }

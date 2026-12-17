@@ -125,7 +125,7 @@ void
 testSeekBeforeOffsetCompletion( const std::string& decodedTestFilePath,
                                 const std::string& encodedTestFilePath )
 {
-    const auto decodedFileSize = fileSize( decodedTestFilePath );
+    const auto decodedFileSize = std::filesystem::file_size( decodedTestFilePath );
     std::cerr << "Decoded file size: " << decodedFileSize << "\n";
 
     const auto blockOffsets =

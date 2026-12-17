@@ -184,7 +184,7 @@ testSerialDecoder( std::filesystem::path const& decodedFilePath,
     std::vector<char> decodedBuffer( bufferSize );
     std::vector<char> buffer( bufferSize );
 
-    const auto decodeFileSize = fileSize( decodedFilePath );
+    const auto decodeFileSize = std::filesystem::file_size( decodedFilePath );
     std::ifstream decodedFile( decodedFilePath, std::ios_base::in | std::ios_base::binary );
 
     GzipReader gzipReader( std::make_unique<StandardFileReader>( encodedFilePath ) );
@@ -231,7 +231,7 @@ testSerialDecoder( std::filesystem::path const& decodedFilePath,
         totalBytesDecoded += buffer.size();
     }
 
-    REQUIRE_EQUAL( totalBytesDecoded, fileSize( decodedFilePath ) );
+    REQUIRE_EQUAL( totalBytesDecoded, std::filesystem::file_size( decodedFilePath ) );
     std::cerr << "Decoded " << encodedFilePath.filename() << " with buffer size " << bufferSize << "\n";
 }
 
@@ -249,7 +249,7 @@ testTwoStagedDecoding( const std::string& encodedFilePath,
     decompressed.resize( firstBlockSize );
     /* empty.migz and empty.pgzf are 0B and actually invalid gzip files, but except
      * for this check everything works, so why not test with them. */
-    if ( fileSize( encodedFilePath ) > 0 ) {
+    if ( std::filesystem::file_size( encodedFilePath ) > 0 ) {
         REQUIRE( gzipReader.currentPoint() == StoppingPoint::END_OF_BLOCK );
     }
 

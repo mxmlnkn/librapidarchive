@@ -179,7 +179,7 @@ testParallelDecoder( const std::filesystem::path& encoded,
                      const std::filesystem::path& index = {} )
 {
     /* Happens for empty.migz and empty.pgzf */
-    if ( fileSize( encoded ) == 0 ) {
+    if ( std::filesystem::file_size( encoded ) == 0 ) {
         return;
     }
 
@@ -1083,7 +1083,7 @@ testWindowPruningSimpleBase64Compression( const TemporaryDirectory& tmpFolder,
     const auto filePath = std::filesystem::absolute( tmpFolder.path() / "random-base64" ).string();
     createRandomBase64( filePath, 1_Mi );
     const auto compressedFilePath = encodeTestFile( filePath, tmpFolder, command + " --force" );
-    const auto compressedFileSize = fileSize( compressedFilePath );
+    const auto compressedFileSize = std::filesystem::file_size( compressedFilePath );
 
     {
         ParallelGzipReader reader( std::make_unique<StandardFileReader>( compressedFilePath ), 0, 256_Ki );

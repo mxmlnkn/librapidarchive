@@ -1116,7 +1116,7 @@ bufferFile( const std::string& fileName,
             size_t             bytesToBuffer = std::numeric_limits<size_t>::max() )
 {
     const auto file = throwingOpen( fileName, "rb" );
-    BufferedFileReader::AlignedBuffer buffer( std::min( fileSize( fileName ), bytesToBuffer ), 0 );
+    BufferedFileReader::AlignedBuffer buffer( std::min( std::filesystem::file_size( fileName ), bytesToBuffer ), 0 );
     const auto nElementsReadFromFile = std::fread( buffer.data(), sizeof( buffer[0] ), buffer.size(), file.get() );
     buffer.resize( nElementsReadFromFile );
     return buffer;
@@ -1169,7 +1169,8 @@ benchmarkGzip( const std::string& fileName )
     if ( isBgzfFile ) {
         const auto [blockCandidates, durations] =
             benchmarkFunction<10>( [fileName] () { return findWithBlockFinder<blockfinder::Bgzf>( fileName ); } );
-        std::cout << "[findBgzStreams] " << formatBandwidth( durations, fileSize( fileName ) ) << "\n";
+        std::cout << "[findBgzStreams] "
+                  << formatBandwidth( durations, std::filesystem::file_size( fileName ) ) << "\n";
         std::cout << "    Block candidates (" << blockCandidates.size() << "): " << blockCandidates << "\n\n";
     }
 
@@ -1178,7 +1179,8 @@ benchmarkGzip( const std::string& fileName )
             [fileName] () {
                 return findWithBlockFinder<blockfinder::PigzStringView>( fileName );
             } );
-        std::cout << "[findPigzFlushPoints] " << formatBandwidth( durations, fileSize( fileName ) ) << "\n";
+        std::cout << "[findPigzFlushPoints] "
+                  << formatBandwidth( durations, std::filesystem::file_size( fileName ) ) << "\n";
         std::cout << "    Block candidates (" << blockCandidates.size() << "): " << blockCandidates << "\n\n";
     }
 

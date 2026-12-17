@@ -697,7 +697,7 @@ testDecodeBlockWithInflateWrapperWithFiles( const std::filesystem::path& testFol
         for ( const auto* const fileName : GZIP_FILE_NAMES ) {
             std::cerr << "Testing decodeChunkWithInflateWrapper with " << fileName + extension << "\n";
             const auto filePath = ( testFolder / ( fileName + extension ) ).string();
-            if ( fileSize( filePath ) == 0 ) {
+            if ( std::filesystem::file_size( filePath ) == 0 ) {
                 continue;
             }
 

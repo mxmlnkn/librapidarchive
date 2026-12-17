@@ -35,8 +35,8 @@ testIndexRead( const std::filesystem::path& compressedPath,
                                 /* This second argument is necessary when reading gztool indexes! */
                                 std::make_unique<StandardFileReader>( compressedPath ) );
 
-    REQUIRE_EQUAL( index.compressedSizeInBytes, fileSize( compressedPath ) );
-    REQUIRE_EQUAL( index.uncompressedSizeInBytes, fileSize( uncompressedPath ) );
+    REQUIRE_EQUAL( index.compressedSizeInBytes, std::filesystem::file_size( compressedPath ) );
+    REQUIRE_EQUAL( index.uncompressedSizeInBytes, std::filesystem::file_size( uncompressedPath ) );
 
     REQUIRE_EQUAL( index.checkpointSpacing, expectedCheckpointSpacing );
     REQUIRE_EQUAL( index.checkpoints.size(), expectedCheckpointCount );
