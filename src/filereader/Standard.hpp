@@ -32,21 +32,19 @@ class StandardFileReader :
 {
 public:
     explicit
-    StandardFileReader( std::string filePath ) :
+    StandardFileReader( const std::filesystem::path& filePath ) :
         m_file( throwingOpen( filePath, "rb" ) ),
         m_fileDescriptor( ::fileno( fp() ) ),
-        m_filePath( std::move( filePath ) ),
+        m_filePath( filePath.string() ),
         m_seekable( determineSeekable( m_fileDescriptor ) ),
-        m_fileSizeBytes( m_seekable ? std::filesystem::file_size( m_filePath ) : 0 )
+        m_fileSizeBytes( m_seekable ? std::filesystem::file_size( filePath ) : 0 )
     {
         init();
     }
 
-#if !defined(__APPLE_CC__ ) || ( defined(MAC_OS_X_VERSION_MIN_REQUIRED) \
-    && MAC_OS_X_VERSION_MIN_REQUIRED >= MAC_OS_X_VERSION_10_15 )
     explicit
-    StandardFileReader( const std::filesystem::path& filePath ) :
-        StandardFileReader( filePath.string() )
+    StandardFileReader( const std::string& filePath ) :
+        StandardFileReader( std::filesystem::path( filePath ) )
     {}
 
     /* Add this to avoid ambiguity for const char*, which would otherwise be the case with only
@@ -55,7 +53,6 @@ public:
     StandardFileReader( const char* filePath ) :
         StandardFileReader( std::string( filePath ) )
     {}
-#endif
 
     explicit
     StandardFileReader( int fileDescriptor ) :
