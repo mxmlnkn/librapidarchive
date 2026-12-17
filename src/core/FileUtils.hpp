@@ -365,17 +365,18 @@ getCleanCStr( const std::string& filePath )
 
 
 inline unique_file_ptr
-throwingOpen( const std::string& filePath,
-              const char*        mode )
+throwingOpen( const std::filesystem::path& filePath,
+              const char*                  mode )
 {
     if ( mode == nullptr ) {
         throw std::invalid_argument( "Mode must be a C-String and not null!" );
     }
 
-    auto file = make_unique_file_ptr( getCleanCStr( filePath ), mode );
+    const auto pathString = filePath.string();
+    auto file = make_unique_file_ptr( getCleanCStr( pathString ), mode );
     if ( file == nullptr ) {
         std::stringstream msg;
-        msg << "Opening file '" << filePath << "' with mode '" << mode << "' failed!";
+        msg << "Opening file '" << pathString << "' with mode '" << mode << "' failed!";
         throw std::invalid_argument( std::move( msg ).str() );
     }
 
@@ -451,14 +452,6 @@ findParentFolderContaining( const std::filesystem::path& folder,
     }
 
     return {};
-}
-
-
-inline unique_file_ptr
-throwingOpen( const std::filesystem::path& filePath,
-              const char*                  mode )
-{
-    return throwingOpen( filePath.string(), mode );
 }
 
 
