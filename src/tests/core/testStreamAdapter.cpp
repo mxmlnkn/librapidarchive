@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -148,6 +149,33 @@ testRelativeSeekWithEmptyBuffer( const std::vector<char>& fileContents )
 }
 
 
+void
+testOverflowingRelativeSeek( const std::vector<char>& fileContents )
+{
+    for ( const auto offset : { std::numeric_limits<std::streamoff>::max(),
+                                std::numeric_limits<std::streamoff>::lowest() } ) {
+        FileReaderStream fileStream( std::make_unique<BufferViewFileReader>( fileContents ) );
+        char byte{ 0 };
+        fileStream.read( &byte, 1 );
+        REQUIRE_EQUAL( byte, fileContents[0] );
+
+        bool threw{ false };
+        try {
+            fileStream.seekg( offset, std::ios_base::cur );
+        } catch ( const std::exception& ) {
+            threw = true;
+        }
+        REQUIRE( threw || fileStream.fail() );
+
+        fileStream.clear();
+        fileStream.seekg( 0 );
+        REQUIRE_EQUAL( static_cast<size_t>( fileStream.tellg() ), size_t( 0 ) );
+        fileStream.read( &byte, 1 );
+        REQUIRE_EQUAL( byte, fileContents[0] );
+    }
+}
+
+
 int
 main()
 {
@@ -167,6 +195,7 @@ main()
     FileReaderStream fileStream( std::make_unique<BufferViewFileReader>( tmpFileContents ) );
     testFileStream( tmpFileContentsString, fileStream );
     testRelativeSeekWithEmptyBuffer( tmpFileContents );
+    testOverflowingRelativeSeek( tmpFileContents );
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";
 

@@ -136,7 +136,7 @@ protected:
          * clear the buffer in general. */
         if ( anchor == std::ios_base::cur ) {
             /* Check if we can simply seek inside the buffer. */
-            const auto bufferSize = static_cast<long long int>( egptr() - eback() );
+            const auto bufferSize = static_cast<off_type>( egptr() - eback() );
             if ( bufferSize == 0 ) {
                 /* The underlying file position is the logical position because the get area is empty. */
                 if ( offset == 0 ) {
@@ -145,20 +145,46 @@ protected:
                 return toPosition( m_file->seek( offset, SEEK_CUR ) );
             }
 
-            const auto bufferPosition = static_cast<long long int>( gptr() - eback() );
-            const auto newPosition = bufferPosition + offset;
+            const auto bufferPosition = static_cast<off_type>( gptr() - eback() );
             /* It is allowed to seek at the end of the buffer. In that case, the next read call should simply
              * trigger underflow. However, it is not allowed to seek even further past the end of the buffer!
              * This <= bufferSize comparison instead of < also allows to handle tellg with an empty buffer,
              * e.g., before the first read, more gracefully. */
-            if ( ( newPosition >= 0 ) && ( newPosition <= bufferSize ) ) {
-                setg( /* begin */ eback(), /* current */ eback() + newPosition, /* end */ egptr() );
-                const auto tellOffset = /* file offset corresponds to past-end of buffer offset */ m_file->tell()
-                                        - ( egptr() - gptr() );
-                return toPosition( tellOffset );
+            if ( offset >= 0 ) {
+                const auto addition = static_cast<uintmax_t>( offset );
+                if ( addition <= static_cast<uintmax_t>( bufferSize - bufferPosition ) ) {
+                    const auto newPosition = bufferPosition + static_cast<off_type>( addition );
+                    setg( /* begin */ eback(), /* current */ eback() + newPosition, /* end */ egptr() );
+                    return toPosition( logicalPosition() );
+                }
+            } else {
+                const auto magnitude = static_cast<uintmax_t>( -( offset + 1 ) ) + 1;
+                if ( magnitude <= static_cast<uintmax_t>( bufferPosition ) ) {
+                    setg( /* begin */ eback(),
+                          /* current */ gptr() - static_cast<off_type>( magnitude ),
+                          /* end */ egptr() );
+                    return toPosition( logicalPosition() );
+                }
             }
 
-            return seekpos( m_file->tell() - ( egptr() - gptr() ) + offset, mode );
+            const auto currentPosition = logicalPosition();
+            uintmax_t targetPosition = 0;
+            if ( offset >= 0 ) {
+                const auto addition = static_cast<uintmax_t>( offset );
+                if ( addition > std::numeric_limits<uintmax_t>::max() - currentPosition ) {
+                    throw std::out_of_range( "Relative seek offset overflows uintmax_t!" );
+                }
+                targetPosition = currentPosition + addition;
+            } else {
+                const auto magnitude = static_cast<uintmax_t>( -( offset + 1 ) ) + 1;
+                if ( magnitude > currentPosition ) {
+                    throw std::invalid_argument( "Cannot seek before the start of the file!" );
+                }
+                targetPosition = currentPosition - magnitude;
+            }
+
+            clearGetArea();
+            return toPosition( m_file->seekTo( targetPosition ) );
         }
 
         /* Signal that an underflow is necessary. */
@@ -190,6 +216,15 @@ private:
             throw std::out_of_range( "File position does not fit into std::streamoff!" );
         }
         return static_cast<pos_type>( static_cast<off_type>( offset ) );
+    }
+
+    [[nodiscard]] uintmax_t
+    logicalPosition() const
+    {
+        /* The underlying reader is positioned at the end of the buffer. */
+        const auto remainingInBuffer = static_cast<uintmax_t>( egptr() - gptr() );
+        const auto filePosition = m_file->tell();
+        return filePosition >= remainingInBuffer ? filePosition - remainingInBuffer : 0;
     }
 
     void
