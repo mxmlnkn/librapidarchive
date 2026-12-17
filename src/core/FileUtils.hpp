@@ -413,22 +413,6 @@ fdFilePath( int fileDescriptor )
 }
 
 
-template<typename Container = std::vector<char> >
-[[nodiscard]] Container
-readFile( const std::string& fileName )
-{
-    Container contents( std::filesystem::file_size( fileName ) );
-    const auto file = throwingOpen( fileName, "rb" );
-    const auto nBytesRead = std::fread( contents.data(), sizeof( contents[0] ), contents.size(), file.get() );
-
-    if ( nBytesRead != contents.size() ) {
-        throw std::logic_error( "Did read less bytes than file is large!" );
-    }
-
-    return contents;
-}
-
-
 /* Missing std::filesystem::path support in wheels.
  * https://opensource.apple.com/source/xnu/xnu-2050.7.9/EXTERNAL_HEADERS/AvailabilityMacros.h.auto.html */
 #if !defined(__APPLE_CC__ ) || ( defined(MAC_OS_X_VERSION_MIN_REQUIRED) \
@@ -459,7 +443,13 @@ template<typename Container = std::vector<char> >
 [[nodiscard]] Container
 readFile( const std::filesystem::path& filePath )
 {
-    return readFile<Container>( filePath.string() );
+    Container contents( std::filesystem::file_size( filePath ) );
+    const auto file = throwingOpen( filePath, "rb" );
+    const auto nBytesRead = std::fread( contents.data(), sizeof( contents[0] ), contents.size(), file.get() );
+    if ( nBytesRead != contents.size() ) {
+        throw std::logic_error( "Did read less bytes than file is large!" );
+    }
+    return contents;
 }
 #endif
 
