@@ -878,6 +878,27 @@ testPrefetchingAfterSplit()
 
 
 void
+testEmptyFunctorReadAtEof( const std::filesystem::path& dataFolder )
+{
+    constexpr auto STREAM_SIZE = size_t( 32768 );
+    constexpr auto SEEK_OFFSET = size_t( 16384 );
+    const auto compressed = readFile<std::vector<uint8_t> >( dataFolder / "base64-32KiB.gz" );
+
+    rapidgzip::ParallelGzipReader<rapidgzip::ChunkData> reader(
+        std::make_unique<BufferViewFileReader>( compressed ), /* parallelization */ 2, /* chunk size */ 16_Ki );
+    REQUIRE_EQUAL( reader.read( -1, nullptr, std::numeric_limits<size_t>::max() ), STREAM_SIZE );
+    REQUIRE_EQUAL( reader.read( -1, nullptr, std::numeric_limits<size_t>::max() ), size_t( 0 ) );
+    REQUIRE( reader.eof() );
+    REQUIRE_EQUAL( reader.tell(), STREAM_SIZE );
+
+    REQUIRE_EQUAL( reader.seek( SEEK_OFFSET ), uintmax_t( SEEK_OFFSET ) );
+    REQUIRE_EQUAL( reader.read( -1, nullptr, std::numeric_limits<size_t>::max() ), STREAM_SIZE - SEEK_OFFSET );
+    REQUIRE_EQUAL( reader.read( -1, nullptr, std::numeric_limits<size_t>::max() ), size_t( 0 ) );
+    REQUIRE( reader.eof() );
+}
+
+
+void
 testMultiThreadedUsage()
 {
     static constexpr size_t DATA_SIZE = LARGE_TEST_SIZE;
@@ -2477,6 +2498,7 @@ main( int    argc,
     testNoSubchunkSplittingWithoutIndex();
     testDynamicChunkSchedule();
     testPrefetchingAfterSplit();
+    testEmptyFunctorReadAtEof( rootFolder );
     testCachedChunkReuseAfterSplit();
     testClearCacheWithInFlightMarkerReplacements();
     testGatherLineOffsetsWithoutIndex( rootFolder );

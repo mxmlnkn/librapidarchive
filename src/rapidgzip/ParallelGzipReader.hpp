@@ -571,10 +571,10 @@ public:
          * Specify a dummy functor if that is not desired. */
         if ( !writeFunctor && m_blockMap->finalized() ) {
             const auto oldOffset = tell();
-            const auto newOffset = seek( nBytesToRead > static_cast<size_t>( std::numeric_limits<long long int>::max() )
-                                         ? std::numeric_limits<long long int>::max()
-                                         : nBytesToRead,
-                                         SEEK_CUR );
+            const auto remainingBytes = static_cast<uintmax_t>( m_blockMap->back().second ) - oldOffset;
+            const auto newOffset = nBytesToRead >= remainingBytes
+                                   ? seek( 0, SEEK_END )
+                                   : seek( static_cast<long long int>( nBytesToRead ), SEEK_CUR );
             return newOffset - oldOffset;
         }
 
