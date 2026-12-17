@@ -51,7 +51,7 @@ parseInputPath( const cxxopts::ParseResult& parsedArgs )
             std::cerr << "Input path must not be a directory: " << inputFilePath << "\n";
             return std::nullopt;
         }
-        if ( !inputFilePath.empty() && !fileExists( inputFilePath ) ) {
+        if ( !inputFilePath.empty() && !std::filesystem::exists( inputFilePath ) ) {
             std::cerr << "Input file could not be found! Specified path: " << inputFilePath << "\n";
             return std::nullopt;
         }
@@ -167,7 +167,7 @@ checkOutputPathsAreDistinct( const std::vector<std::string>& outputPaths )
 checkOutputFileWritable( const std::string& outputFilePath,
                          const bool         force )
 {
-    if ( force || ( outputFilePath == "/dev/null" ) || !fileExists( outputFilePath ) ) {
+    if ( force || ( outputFilePath == "/dev/null" ) || !std::filesystem::exists( outputFilePath ) ) {
         return true;
     }
 
@@ -476,7 +476,7 @@ openOutputFiles( Arguments&                  args,
     std::optional<std::string> indexLoadPath;
     if ( parsedArgs.count( "import-index" ) > 0 ) {
         indexLoadPath = parsedArgs["import-index"].as<std::string>();
-        if ( !fileExists( *indexLoadPath ) ) {
+        if ( !std::filesystem::exists( *indexLoadPath ) ) {
             std::cerr << "The index to import was not found: " << *indexLoadPath << "\n";
             return false;
         }

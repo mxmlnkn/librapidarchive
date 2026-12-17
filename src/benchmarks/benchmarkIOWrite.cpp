@@ -116,7 +116,7 @@ openFile( const std::string&       filePath,
 {
     /* ftruncate( fd, 0 ) is not sufficient!!! At least not without closing and reopening the file it seems!
      * It will still yield the same results as a preallocated file! */
-    if ( fileExists( filePath ) ) {
+    if ( std::filesystem::exists( filePath ) ) {
         std::filesystem::remove( filePath );
     }
 
@@ -209,7 +209,7 @@ benchmarkFileCreation( const std::string& filePath,
     for ( const auto size : { 128_Mi, 512_Mi, 1_Gi, 2_Gi, 4_Gi } ) {
         const auto times = repeatBenchmarks(
             [&filePath, size, &createFile, &name] {
-                if ( fileExists( filePath ) ) {
+                if ( std::filesystem::exists( filePath ) ) {
                     std::filesystem::remove( filePath );
                 }
 
@@ -470,7 +470,7 @@ mmapFile( const std::string& filePath,
           const size_t       subdivisions,
           const bool         dedicatedFd )
 {
-    if ( fileExists( filePath ) ) {
+    if ( std::filesystem::exists( filePath ) ) {
         std::filesystem::remove( filePath );
     }
 
@@ -778,7 +778,7 @@ benchmarkWriteParallelFiles( const std::string&       filePath,
 
         for ( size_t i = 0; i < threadCount; ++i ) {
             const auto subFilePath = filePath + "." + std::to_string( i );
-            if ( fileExists( subFilePath ) ) {
+            if ( std::filesystem::exists( subFilePath ) ) {
                 std::filesystem::remove( subFilePath );
             }
         }

@@ -183,15 +183,6 @@ originToString( int origin )
 }
 
 
-inline bool
-fileExists( const std::string& filePath )
-{
-    std::error_code error;
-    const auto exists = std::filesystem::exists( filePath, error );
-    return exists && !error;
-}
-
-
 inline uintmax_t
 filePosition( std::FILE* file )
 {
@@ -1016,7 +1007,7 @@ public:
             m_fileDescriptor = ::fileno( useStderr ? stderr : stdout );
         #endif
         } else {
-            if ( fileExists( filePath ) ) {
+            if ( std::filesystem::exists( filePath ) ) {
                 try {
                     m_oldOutputFileSize = std::filesystem::file_size( filePath );
                 } catch ( const std::filesystem::filesystem_error& ) {

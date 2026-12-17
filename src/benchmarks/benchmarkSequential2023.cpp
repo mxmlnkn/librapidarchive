@@ -969,7 +969,7 @@ benchmarkWrite( const std::string&       filePath,
 {
     /* ftruncate( fd, 0 ) is not sufficient!!! At least not without closing and reopening the file it seems!
      * It will still yield the same results as a preallocated file! */
-    if ( fileExists( filePath ) ) {
+    if ( std::filesystem::exists( filePath ) ) {
         std::filesystem::remove( filePath );
     }
     unique_file_descriptor ufd( ::open( filePath.c_str(), O_WRONLY | O_CREAT, S_IRUSR | S_IWUSR ) );
@@ -1008,7 +1008,7 @@ benchmarkWrite()
 
     std::cout << "[Write to File] Output bandwidth : " << formatBandwidth( times, data.size() ) << "\n";
 
-    if ( fileExists( filePath ) ) {
+    if ( std::filesystem::exists( filePath ) ) {
         std::filesystem::remove( filePath );
     }
 }

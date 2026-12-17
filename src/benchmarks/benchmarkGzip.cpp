@@ -565,7 +565,7 @@ main( int    argc,
         return 1;
     }
 
-    if ( !fileExists( argv[1] ) ) {
+    if ( !std::filesystem::exists( argv[1] ) ) {
         std::cerr << "Could not find specified file: " << argv[1] << "\n";
         return 2;
     }

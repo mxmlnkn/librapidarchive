@@ -874,7 +874,7 @@ testCompression( const std::filesystem::path& rootFolder )
         callRapidgzip( { "-z", "-f", "-P", "2", "--block-size", "32",
                          "-o", bgzPath.string(), inputPath.string() } ),
         0 );
-    REQUIRE( fileExists( bgzPath.string() ) );
+    REQUIRE( std::filesystem::exists( bgzPath.string() ) );
     REQUIRE_EQUAL( callRapidgzip( { "-d", "-f", "-o", outPath.string(), bgzPath.string() } ), 0 );
     REQUIRE( readFile<std::vector<uint8_t> >( outPath ) == input );
 
@@ -883,7 +883,7 @@ testCompression( const std::filesystem::path& rootFolder )
     REQUIRE_EQUAL(
         callRapidgzip( { "-z", "-f", "-P", "1", "--io-read-method", "locked-read", copyPath.string() } ),
         0 );
-    REQUIRE( fileExists( copyPath.string() + ".bgz" ) );
+    REQUIRE( std::filesystem::exists( copyPath.string() + ".bgz" ) );
     REQUIRE_EQUAL( callRapidgzip( { "-d", "-f", "-o", outPath.string(), copyPath.string() + ".bgz" } ), 0 );
     REQUIRE( readFile<std::vector<uint8_t> >( outPath ) == input );
 
