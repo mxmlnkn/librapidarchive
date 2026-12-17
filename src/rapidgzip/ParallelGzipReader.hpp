@@ -770,6 +770,11 @@ public:
      * a shared pointer to the WindowMap, which is not to be modified. Making GzipIndex const forces
      * the caller to deep clone the index and WindowMap for, e.g., the setBlockOffsets API, which
      * destructively moves from the WindowMap.
+     *
+     * The returned window map is shared with this reader rather than copied. It is intended for
+     * short-lived use such as exporting or handing to another reader. Retaining the returned index
+     * across further calls on this reader is not supported as a stable snapshot; call clone() first.
+     * Window maps change rarely and supporting async sharing of the returned pointer is not intended.
      */
     // NOLINTNEXTLINE(readability-const-return-type)
     [[nodiscard]] const GzipIndex
