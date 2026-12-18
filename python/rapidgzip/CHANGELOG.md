@@ -1,3 +1,117 @@
+# Version 0.17.0 built on 2026-12-18
+
+## Features
+
+ - Add parallel BGZF compression to the CLI with configurable block size, compression level, worker count, and zlib
+   or ISA-L backends. (84e4f7775, 24596fd72, 94a7c5d32)
+ - Add runtime inflate backend selection to the library and `--inflate-backend` to the CLI.
+   This is mostly interesting for benchmarking. (1ccd37ecb)
+ - Add `--max-decompressed-chunk-size`. It accepts absolute sizes and `<N>x` compression-ratio multipliers.
+   (bf4c8f460, 376ff9efa, 9707f1f85)
+ - Make vmsplice a runtime `--vmsplice`/`--no-vmsplice` option with opt-in build support.
+   (84f9f7a83, bc790fe9d)
+ - Add `--analyze-features` and min/quartile statistics to the analyzer output. (ab5c874d2, 5d869d0ff)
+ - Split allocation, copy, and marker timings in verbose chunk profiles. (6ec9e49f8)
+ - Print peak RSS and rpmalloc statistics in verbose mode. (8dfe9a4b0, 698ea2b3f)
+ - All features from indexed_bzip2 2.0.0, 2.0.1, and 2.1.0.
+
+## Performance
+
+ - Fall back to ISA-L as soon as the previous chunk finishes: up to 2x faster (FASTQ -P 2 +106%, Silesia -P 2 +35%).
+   (f540c6234)
+ - Publish valid chunk windows asynchronously: +13% bandwidth on CTU-13 at -P 2. (33837edb4)
+ - Adapt gzip chunk spacing to the compression ratio: 1.44-1.55x faster on CTU-13 and preemptive stops
+   (configurable with `--max-decompressed-chunk-size`) drop from 767 to 20-160. (03b185053)
+ - Skip subchunk splitting when no index is kept to reduce overhead in window sparsity and compression. (9a7ae87a4)
+ - Shrink markers at the chunk-size limit instead of exceeding the decompressed chunk limit. (2c131d3b6)
+ - Skip the chunk pipeline for single-worker CLI decoding: up to 2.1x faster at -P 1. (7e094b23c)
+ - Decode stored deflate blocks directly. (047f9797a)
+ - Speed up back-references with periodic chunk copies (9.2x on periodic data), word-wise marker scans, and
+   inline copies for short matches (up to 7% faster on text). (705d7cb57, ac7394018, fe4c5d3ce)
+ - Conflate marker-window initialization and find the last copied marker with a bit scan: up to 1.7x faster
+   initialization and 5-6% fewer cycles on FASTQ. (c7cce42a3, c2c955284)
+ - Decode only symbols during sparse-window tracking and reduce sparse-window overhead: 12% fewer cycles during
+   index creation. (4834887b0, 409efc6fb, 0a5c8d6ee)
+ - Speed up deflate Huffman decoding: up to 2.1x with packed literals under GCC 16, 1.66x for fixed-Huffman
+   blocks, and 5x faster reversed-bit table construction. (e332705f4, 14a24846a, 88d5e3e86, ca98657e3)
+ - Use PCLMULQDQ folding for CRC32: 3.6x faster CRC32 (4.35 -> 15.5 GB/s) and 5-7% faster gzip decoding.
+   (62760d5e5)
+ - Compress seek windows with ISA-L zlib: 7-8x faster window compression. (d523b8b85)
+ - Add AVX2, AVX-512, and NEON newline counting kernels: about 2x faster (11 -> 22 GB/s). (aeccccbe8)
+ - Vectorize marker replacement: 2-3x faster marker replacement and up to 16% higher bandwidth.
+   (6755a5210, fe1cc08b3, 9ff46edff, d3050297e)
+ - Remove `std::function` from code-length decoding. (c75f003aa)
+ - Avoid copying unused gzip header fields. (5c849681c)
+ - All performance improvements from indexed_bzip2 2.0.0, 2.0.1, and 2.1.0.
+
+## API
+
+ - Rename `applyWindow` to `replaceMarkers` and `applyWindowAndPostProcess`. (b201ce642)
+ - Return `std::nullopt` from `GzipReader::size()` when the size is unknown. (ee5bc59f9)
+ - All API changes from indexed_bzip2 2.0.0, 2.0.1, and 2.1.0.
+
+## Fixes
+
+ - Improve support on 32-bit systems and for large files in gzip readers and indexes.
+   (d3655a01c, 6fb45e25e, 952489be3, 27b15e1f3, f876134d0, 0cf82f2ce, d2a910cba)
+ - Verify BGZF checksums correctly beyond 4 GiB. (753e179fb)
+ - Improve support on big-endian hosts for gzip indexes and decoding.
+   (318f7f372, 9e3fa3395, d53ae139f, 2f485adff, a9b5ab17f)
+ - Fix MSVC C++20 builds, use unaligned vector moves on MinGW, and use binary mode for stdin and stdout.
+   (0e160b1ea, b99cf8de3, fb8d4f594)
+ - Reject streams truncated in the middle of deflate. (638577f6e)
+ - Report incomplete gzip headers as EOF and return errors for truncated headers. (91402e7e9, ac1254a52)
+ - Harden gzip header parsing against overlong fields, large allocations, and truncated metadata.
+   (723df728e, 19ccacfa1, 3f8445291, 38a55eefb)
+ - Accept valid stored-block and raw-DEFLATE padding and handle truncated stored blocks and initial window sizes
+   correctly. (e7d80e8f2, bea27c6ca, 193a9d8e8, 156932f02, 2458ecf8b)
+ - Harden custom deflate decoding against reserved symbols and malformed input. (a1968ede1, 7ac13c633, 0b9861bfd)
+ - Fix zlib window-size header overflow and reject sizes that do not fit zlib or ISA-L `uInt`.
+   (ff36d1583, 779a333e6)
+ - Fix `rapidgzip --analyze` for zero padding, unknown input sizes, multiple streams, and Adler-32/CRC32
+   verification. (3fa3289f7, 79a079ce6, 0aed573df, 20f0a092d, b56254874)
+ - Escape non-printable strings in analyzer output. (e25f064e0)
+ - Harden gzip index validation and reject malformed checkpoints, window maps, and optional index fields.
+   (78bcbc8ad, 6321b4162, 898207344, 77f0cafcf, db9a849c6, 02cffbb50)
+ - Fix BGZF index handling and consume every stored checkpoint record. (ed8b29ca0, 3c9c43d28)
+ - Add the missing window for the first BGZF checkpoint. (38f09e579)
+ - Fix gztool index writing and validate checkpoints. (553990558, 02827587c)
+ - Make `ParallelGzipReader` index import atomic and avoid deadlocks and stale line offsets on re-import.
+   (f304db544, 17b626bf5, 33eb38772)
+ - Handle an empty confirmed block-offset list in `GzipBlockFinder`. (6daa7097b)
+ - Key marker replacements by chunk identity and clear caches consistently. (73d2aaaed, 67939f6c1, f35cb8f57)
+ - Fix gzip chunk state for exact custom chunks, hard failures, periodic window checks, and first speculative
+   failures. (083722209, ca9b3ef38, fbe5bc3e0, 1c2fbd39f)
+ - Reject use of `ParallelGzipReader` after close and fix stream-end and SinglePass buffer handling.
+   (f8e28a11b, e0fe471fe, f9396c7b5)
+ - Allow gathering line offsets without an index and for blocks without newlines. (cae686afc, 8a6243cb2)
+ - Reject marker output instead of dropping it and position `GzipReader` at EOF after seeking to the end.
+   (ce3631758, 8d18bc8e6)
+ - Fix newline-count diagnostics and ISA-L timings in profiles. (05689b86f, 33a83cc29)
+ - Fix vmsplice output handling, including page lifetimes, pipe tracking, and fallback writes.
+   (4292e6ec3, b13fd98f1, 75b057fca, 33614a31a, 2ef2d0f9d, d00d5d62c)
+ - Validate chunk sizes, range offsets, vmsplice, and inflate backend before opening output files.
+   (04371d279, d122ab794)
+ - Write rapidgzip counts to stderr when decompressing to stdout. (ed088c93d)
+ - Avoid overflow when computing the window compression ratio. (0a5ea8439)
+ - Decode data during `--test` instead of only seeking. (3e05d099f)
+ - Loop over 64-bit reads in the rapidgzip CLI and fall back for bzip2 inputs. (ce09b0944)
+ - Propagate exceptions from Python deflate CRC setters. (02057b5eb)
+ - Fix worker-thread stack overflows when decoding with the inflate wrappers or sparse-window tracking by
+   keeping the large decoder states on the heap. This crashed on musl's 128 KiB default thread stack. (a4216dc39)
+ - Fix crashes on PyPy when worker threads first enter Python for file-like objects by avoiding thread-state
+   queries before the thread is attached. (e6f661e90)
+ - All fixes from indexed_bzip2 2.0.0, 2.0.1, and 2.1.0.
+
+## Build System
+
+ - Add configurable PIE and `-fcf-protection` handling for LoongArch64.
+   (808f9293a, 0d5187369, bac5f24f2, 9143b134b)
+ - Reject disabling the zlib backend in Python builds. (ff56d6244)
+ - Disable ISA-L on macOS. (50e640653)
+ - All build changes from indexed_bzip2 2.0.0, 2.0.1, and 2.1.0.
+
+
 # Version 0.16.2 built on 2026-11-07
 
 ## Features
