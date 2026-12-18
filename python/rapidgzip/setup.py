@@ -491,7 +491,7 @@ class Build(build_ext):
             "NDEBUG": None,
             # https://github.com/mjansson/rpmalloc/issues/297#issuecomment-3171952804
             "ENABLE_OVERRIDE": "0",
-            "WITH_PYTHON_SUPPORT": "0",
+            "WITH_PYTHON_SUPPORT": None,
             "ZLIB_SYMBOL_PREFIX": "LIBRAPIDARCHIVE_",
             "LIBRAPIDARCHIVE_WITH_ZLIB": None,
         }

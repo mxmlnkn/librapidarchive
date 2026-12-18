@@ -22,7 +22,10 @@
 #include <filereader/SinglePass.hpp>
 #include <filereader/Standard.hpp>
 
-#include "Sandbox.hpp"
+#if !defined( WITH_PYTHON_SUPPORT ) && !defined( WITHOUT_MAIN )
+    #include "Sandbox.hpp"
+#endif
+
 #include "thirdparty.hpp"
 
 
@@ -234,9 +237,13 @@ addCommonFileOptions( cxxopts::Options&      options,
     options.add_options( "Advanced" )
     ( "io-read-method", "Option to force a certain I/O method for reading. By default, pread will be used "
                         "when possible. Possible values: pread, sequential, locked-read",
-      cxxopts::value<std::string>()->default_value( "pread" ) )
+      cxxopts::value<std::string>()->default_value( "pread" ) );
+
+#if !defined( WITH_PYTHON_SUPPORT ) && !defined( WITHOUT_MAIN )
+    options.add_options( "Advanced" )
     ( "no-sandbox", "Disable the Linux process sandbox that drops privileges and restricts file and network access. "
                     "Only use this for debugging." );
+#endif
 }
 
 
@@ -311,7 +318,9 @@ struct Arguments
     bool quiet{ false };
     bool force{ false };
     bool keep{ false };
+#if !defined( WITH_PYTHON_SUPPORT ) && !defined( WITHOUT_MAIN )
     bool sandbox{ true };
+#endif
     bool compress{ false };
     bool decompress{ false };
     bool test{ false };
@@ -390,7 +399,9 @@ parseCommonArguments( Arguments& args, const cxxopts::ParseResult& parsedArgs )
     args.force = parsedArgs["force"].as<bool>();
     args.verbose = parsedArgs["verbose"].as<bool>();
     args.quiet = parsedArgs["quiet"].as<bool>();
+#if !defined( WITH_PYTHON_SUPPORT ) && !defined( WITHOUT_MAIN )
     args.sandbox = parsedArgs.count( "no-sandbox" ) == 0;
+#endif
     args.decoderParallelism = parsedArgs["decoder-parallelism"].as<unsigned int>();
 
     args.countBytes = parsedArgs.count( "count" ) > 0;
@@ -459,6 +470,7 @@ applyIoReadMethod( Arguments&                  args,
 }
 
 
+#if !defined( WITH_PYTHON_SUPPORT ) && !defined( WITHOUT_MAIN )
 inline void
 installSandbox( const Arguments& args )
 {
@@ -466,6 +478,11 @@ installSandbox( const Arguments& args )
         sandbox::installIfEnabled( { {}, args.verbose, args.quiet } );
     }
 }
+#else
+inline void
+installSandbox( const Arguments& )
+{}
+#endif
 
 
 /**
