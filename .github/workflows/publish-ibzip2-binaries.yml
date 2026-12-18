@@ -12,9 +12,10 @@ jobs:
       fail-fast: false
       matrix:
         os:
-          - name: ubuntu-latest
+          # Compile on oldest supported Ubuntu for best glibc compatibility.
+          - name: ubuntu-24.04
             artifact_suffix: 'linux-x86_64.tar.gz'
-          - name: ubuntu-26.04-arm
+          - name: ubuntu-24.04-arm
             artifact_suffix: 'linux-aarch64.tar.gz'
           - name: macos-latest
             artifact_suffix: 'darwin-aarch64.tar.gz'
@@ -41,7 +42,7 @@ jobs:
     - name: Install System Dependencies
       if: startsWith( matrix.os.name, 'ubuntu' )
       run: |
-        aptPackages="clang-22 g++ ninja-build";
+        aptPackages="clang-20 g++ ninja-build";
         sudo apt-get -y install $aptPackages || { sudo apt-get update && sudo apt-get -y install $aptPackages; }
         if [[ "${RUNNER_ARCH}" == "X64" ]]; then
             sudo apt-get -y install nasm
@@ -73,10 +74,10 @@ jobs:
         # the dependency step installs it only on X64 runners.
         EXTRA_ARGS+=( -DLIBRAPIDARCHIVE_WITH_ISAL=${{ matrix.tool.with_isal }} )
         EXTRA_ARGS+=( -DCMAKE_POSITION_INDEPENDENT_CODE=ON )
-        if command -v clang-22 &>/dev/null; then
+        if command -v clang-20 &>/dev/null; then
             # Prefer the newest compiler for code generation, as in the rapidgzip release build.
-            CC=clang-22
-            CXX=clang++-22
+            CC=clang-20
+            CXX=clang++-20
             export CC CXX
             EXTRA_ARGS+=( -DCMAKE_CXX_FLAGS='-std=c++2c' )
         fi
