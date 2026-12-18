@@ -14,7 +14,7 @@ from libcpp.unordered_map cimport unordered_map
 from libcpp.optional cimport optional
 from libcpp cimport bool
 from cpython.buffer cimport PyObject_GetBuffer, PyBuffer_Release, PyBUF_WRITABLE, PyBUF_C_CONTIGUOUS
-from cpython.bytes cimport PyBytes_AsStringAndSize, PyBytes_FromStringAndSize, PyBytes_AS_STRING
+from cpython.bytes cimport PyBytes_AsString, PyBytes_AsStringAndSize, PyBytes_FromStringAndSize
 from cpython.pyport cimport PY_SSIZE_T_MAX
 from cpython.ref cimport PyObject
 
@@ -659,7 +659,7 @@ cdef class _RapidgzipFile():
                 f"Cannot allocate {remaining} bytes for readall() because it exceeds Py_ssize_t!"
             )
         result = PyBytes_FromStringAndSize(NULL, <Py_ssize_t>remaining)
-        cdef char* data = PyBytes_AS_STRING(result)
+        cdef char* data = PyBytes_AsString(result)
         cdef uintmax_t offset = 0
         cdef uintmax_t nBytesRead = 0
         while offset < remaining:
