@@ -181,7 +181,7 @@ ibzip2CLI( int argc, char const* const* argv )
 
     const auto informationalExitCode = handleInformationalAction(
         parsedArgs, "indexed_bzip2",
-        "ibzip2, CLI to the indexed and seekable bzip2 decoding library indexed-bzip2 version 2.0.1\n",
+        "ibzip2, CLI to the indexed and seekable bzip2 decoding library indexed-bzip2 version 2.1.0\n",
         std::array{
             thirdparty::CXXOPTS,
         #ifdef LIBRAPIDARCHIVE_WITH_BZIP2_COMPRESSION

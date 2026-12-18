@@ -1,3 +1,64 @@
+# Version 2.1.0 built on 2026-12-18
+
+## Features
+
+ - Add `--io-read-method` to `ibzip2`. (d71a26df3, 7479b983d)
+ - Harden the Linux CLI with process hardening, a seccomp syscall denylist, and Landlock filesystem confinement.
+   Add `--no-sandbox` for debugging. (9a7aa431d, 8a5f93ad3, cd7fa891d, 95ca2ad14, 00f9afd86)
+ - Report per-thread busy time and fill factor in block-fetcher verbose profiles. (f2831ccf1)
+ - Accept generic `os.PathLike` objects for file paths in the Python wrappers. (9ce65af40)
+
+## Performance
+
+ - Replace block-fetcher future polling with `ThreadPool::waitForAnyCompletion`. (be306d889)
+ - Spawn enough thread-pool workers for queued tasks to avoid serializing decoding. (24289f103)
+ - Forward automatic finder parallelism in `ibzip2` without an 8-thread cap. (74680901c)
+ - Cap physical-core counting by the affinity mask. (2f4206a3c)
+
+## Fixes
+
+ - Improve support on 32-bit systems and for large files. (75a379d2b, 987c2973f, 7ed99d000, 232119b56, 24a45609c)
+ - Use Unicode paths and 64-bit file APIs on native Windows. (1c80d94d4, 7fd7a3919)
+ - Improve support on big-endian hosts. (9fa9f7214, 1046ace06)
+ - Handle short reads in `BitStringFinder` and drain submitted scans before stopping the pool. (4231902b5, 46e4d8c60)
+ - Validate bzip2 indexes and accept legacy indexes ending with the EOS block. (b10fcc0ca, 37bdb592c, dbb423278)
+ - Fix bzip2 compression edge cases: bound compression sizes and fix the stream-boundary `BZh` check.
+   (f830ef97b, 42e0bca8f)
+ - Truncate partial output on failure and preserve existing files on MSVC. (160feae8f, b5ad59d55, abded6d27)
+ - Refuse output paths referring to the input or each other, and test file existence instead of just readability.
+   (fcc5f31c9, a5db6d57e, c008c16fc, a8cfbfd99)
+ - Deduce default output paths for all supported formats, not only `.gz`, and fall back to `<input>.out` when the
+   input name is exactly the compression suffix (for example `.gz`). (fa04f0722, cd49ea023)
+ - Keep informational output off structured index and offset data written to stdout. (43087cae1)
+ - Harden against overflows in ranges, file offsets, buffer sizes, and relative seeks.
+   (3f4dc143c, d0ac99faa, ad4f8a3a4, 35a4f429a, b2064c67f)
+ - Improve Python CLI argv and path forwarding: encode paths and arguments with the filesystem encoding, reject
+   embedded NUL bytes, and keep CLI argv alive. (2d3aff9bf, 78b9c7a6e, 9dac24555, 32a2d6669, a029e8d3d)
+ - Initialize parallel bzip2 readers before validation. (9753d99cc)
+ - Propagate exceptions from block-finder, SinglePass, and FileReader worker threads instead of terminating or
+   treating read errors as EOF. (f377dcfb8, cf96129b5, 82032ec7d)
+ - Release the GIL while joining block-finder and SinglePass reader threads to avoid deadlocks.
+   (c2aa162f0, 71ac63ed1)
+ - Discard queued thread-pool tasks on stop. (4fdf11b2d)
+ - Fix cache LRU eviction bookkeeping and reset the eviction strategy in `clear()`. (29559bb24, 76d9f6a2b)
+ - Fix `SinglePassFileReader` EOF, close, after-close, and lost wakeup behavior. (f5f49f750, b0e5b224c)
+ - Fix `BitReader` null-buffer skips and end-relative seeks for unknown-size streams. (bb861cdbb)
+ - Harden `SharedFileReader` lifetime and transfer on early exits. (d61bf8f4f)
+ - Fix `StreamAdapter` position validation and empty-get-area offsets. (56df63ef6, 688d207b8)
+ - Close descriptors when `fdopen` fails. (942e5d89c)
+ - Fix range parsing when an infinite range follows a line-based range in `--ranges`. (d17948ac8)
+ - Read block-fetcher statistics under the analytics mutex. (4de98174a)
+ - Handle zero and undefined uncertainty when formatting statistics. (26bab1e29)
+ - Reject zero decompressed-size mismatch in `SimpleRunLengthEncoding`. (7727281b2)
+
+## Build
+
+ - Allow Python builds to link system libsais and bzip2. (bf2dd4f12)
+ - Relax setuptools requirements and import `CompileError` from `setuptools.errors` with a distutils fallback.
+   (169d4ed18, ff56d6244)
+ - Fix macOS builds by undefining the SDK `BYTE_SIZE` macro. (7fa22632e)
+
+
 # Version 2.0.1 built on 2026-11-19
 
 ## Fixes
