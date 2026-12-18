@@ -134,16 +134,19 @@ private:
             return { /* .locked = */ wasLocked, /* .exists = */ true };
         }
 
-        /* PyPy did not have PyGILState_GetThisThreadState, so we have to use a workaround.
-         * https://github.com/pypy/pypy/issues/5302 */
         PyThreadState* threadState{ nullptr };
+        bool gilExists{ false };
     #if defined( PYPY_VERSION_NUM ) && !defined( Py_LIMITED_API )
-        threadState = _PyThreadState_UncheckedGet();
+        /* Both PyGILState_GetThisThreadState and _PyThreadState_UncheckedGet crash when called from
+         * a C thread that has not been attached to PyPy through the GILState API yet.
+         * https://github.com/pypy/pypy/issues/5302
+         * Use the unlock state tracked by this class and only query whether the GIL is held, which is safe. */
+        threadState = unlockState;
+        gilExists = ( threadState != nullptr ) || probeGILState();
     #else
         threadState = PyGILState_GetThisThreadState();
+        gilExists = threadState != nullptr;
     #endif
-
-        const auto gilExists = threadState != nullptr;
 
         if ( doLock ) {
             if ( gilExists ) {
