@@ -29,6 +29,13 @@
     #endif
 #endif
 
+/* Older Linux headers, such as the conda-forge sysroot 2.17 used for wheels, predate this
+ * seccomp return action. The value is part of the kernel ABI and newer kernels support it
+ * regardless of the userspace headers used to build the binary. */
+#ifndef SECCOMP_RET_KILL_PROCESS
+    #define SECCOMP_RET_KILL_PROCESS 0x80000000U
+#endif
+
 #endif
 
 /**
