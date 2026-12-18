@@ -15,6 +15,7 @@
 #include <cassert>
 #include <cstring>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <type_traits>
@@ -2463,7 +2464,8 @@ verifySparseWindow( gzip::BitReader&          bitReader,
                     const std::vector<bool>&  windowByteIsRequired,
                     const VectorView<uint8_t> expectedOutput )
 {
-    Block</* ENABLE_STATISTICS */ false> block;
+    const auto blockHolder = std::make_unique<Block</* ENABLE_STATISTICS */ false> >();
+    auto& block = *blockHolder;
 
     /* Check that the created sparse window is correct by setting all sparse bytes to some arbitrary canary token.
      * If not (should not happen), show a warning and fall back to a non-sparse window.
@@ -2576,42 +2578,13 @@ getUsedWindowSymbols( gzip::BitReader& bitReader )
     [[maybe_unused]] const auto oldOffset = bitReader.tell();
     size_t nBytesRead{ 0 };
 
-    /* Anonymous namespace to ensure that the 208kB deflate::Block is cleared from the stack before
-     * allocating another such block inside verifySparseWindow! */
-    if constexpr ( CHECK_CORRECTNESS ) {
-        /* Size of deflate::Block is 207616. Allocation on stack did result in a SIGBUS
-         * because of a stack overflow on MacOS:
-         * #0 rapidgzip::deflate::Block<false>::setInitialWindow
-         * #1 rapidgzip::deflate::getUsedWindowSymbols
-         * #2 rapidgzip::GzipChunk<rapidgzip::ChunkData>::determineUsedWindowSymbols
-         * #3 rapidgzip::GzipChunk<rapidgzip::ChunkData>::appendDeflateBlockBoundary
-         * #4 rapidgzip::GzipChunk<rapidgzip::ChunkData>::decodeChunkWithRapidgzip
-         * #5 rapidgzip::GzipChunk<rapidgzip::ChunkData>::decodeChunk
-         * #6 rapidgzip::GzipChunkFetcher<FetchingStrategy::FetchMultiStream, rapidgzip::ChunkData>::decodeBlock
-         * #7 rapidgzip::GzipChunkFetcher<FetchingStrategy::FetchMultiStream, rapidgzip::ChunkData>::decodeBlock
-         * #8 BlockFetcher<...>::decodeAndMeasureBlock
-         * #9 BlockFetcher<...>::submitOnDemandTask
-         * #10 decltype(std::declval<BlockFetcher<rapidgzip::GzipBlockFinder, rapidgzip::ChunkData, FetchingStrategy::FetchMultiStream>::submitOnDemandTask
-         * #11 std::__1::__packaged_task_func<BlockFetcher<rapidgzip::GzipBlockFinder, rapidgzip::ChunkData, FetchingStrategy::FetchMultiStream>::submitOnDemandTask
-         * #12 std::__1::__packaged_task_function<rapidgzip::ChunkData ()>::operator()() const future:1880
-         * #13 std::__1::packaged_task<rapidgzip::ChunkData ()>::operator()() future:1957
-         * #14 ThreadPool::PackagedTaskWrapper::SpecializedFunctor<...>::operator()()
-         * #15 ThreadPool::PackagedTaskWrapper::operator()()
-         * #16 ThreadPool::workerMain(unsigned long)
-         * [...]
-         * HOWEVER, allocation on the heap with std::make_unique leads to some weird memory leak with
-         * benchmarkIndexCompression. I cannot debug it with heaptrack because it shows only 1 GB memory usage,
-         * not the 50+ GB observerd. It seems that POSIX brk is used and this leads to some fragmentation for
-         * because it basically is only a linear allocator and can only free in LIFO order. Why exactly this
-         * happens, I have no idea. It may be a tiny memory leak or it may be some weird allocation ordering
-         * problem, especially with the heap-allocated return result ... The memory rises really fast with Clang 15,
-         * but also seems to leak, albeit much much slower, with GCC 11.
-         * It is made even harder to debug because this memory leak disappears, when enabling -fsanitize=leak, or
-         * -fsanitize=address, and even when using valgrind --tool=massif! Utter fucking garbage!
-         */
-        Block</* ENABLE_STATISTICS */ false> block;
-        block.setTrackBackreferences( true );
+    /* Size of deflate::Block is 207616. The stack allocation overflowed on macOS and musl's default thread
+     * stack of 128 KiB. Keep it on the heap, like the other large decoder states. */
+    const auto blockHolder = std::make_unique<Block</* ENABLE_STATISTICS */ false> >();
+    auto& block = *blockHolder;
+    block.setTrackBackreferences( true );
 
+    if constexpr ( CHECK_CORRECTNESS ) {
         if constexpr ( CHECK_CORRECTNESS ) {
             decompressed.resize( MAX_WINDOW_SIZE );
             std::fill( decompressed.begin(), decompressed.end(), 0 );
@@ -2664,9 +2637,6 @@ getUsedWindowSymbols( gzip::BitReader& bitReader )
     } else {
         /* The symbol stream is independent of the decoded content. Decode headers and symbols only and record
          * the back-references that reach into the previous window. No literal or back-reference copy is written. */
-        Block</* ENABLE_STATISTICS */ false> block;
-        block.setTrackBackreferences( true );
-
         for ( ; nBytesRead < MAX_WINDOW_SIZE; ) {
             const auto headerError = block.readHeader( bitReader );
             if ( headerError == Error::END_OF_FILE ) {

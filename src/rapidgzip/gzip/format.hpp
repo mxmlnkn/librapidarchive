@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <utility>
 
@@ -65,7 +66,8 @@ determineFileTypeAndOffset( const UniqueFileReader& fileReader,
     /* Try deflate last because it has the least redundancy. In the worst case, for fixed Huffman blocks,
      * it checks only 1 bit! */
     bitReader.seek( 0 );
-    deflate::Block block;
+    const auto blockHolder = std::make_unique<deflate::Block<> >();
+    auto& block = *blockHolder;
     if ( block.readHeader( bitReader ) == Error::NONE ) {
         return std::make_pair( FileType::DEFLATE, 0 );
     }

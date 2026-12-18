@@ -219,7 +219,10 @@ public:
 
         gzip::BitReader bitReader( std::move( sharedFileReader ) );
         bitReader.seek( result.encodedOffsetInBits );
-        InflateWrapper inflateWrapper( std::move( bitReader ), exactUntilOffset );
+        /* Keep the 218 KiB ISA-L / 132 KiB zlib inflate state off the worker stack because musl's default
+         * thread stack is only 128 KiB. */
+        const auto inflateWrapperHolder = std::make_unique<InflateWrapper>( std::move( bitReader ), exactUntilOffset );
+        auto& inflateWrapper = *inflateWrapperHolder;
         inflateWrapper.setWindow( initialWindow );
         inflateWrapper.setFileType( result.configuration.fileType );
 
@@ -317,7 +320,10 @@ public:
             appendDeflateBlockBoundary( result, subchunks, *bitReader, nextBlockOffset, alreadyDecoded );
         }
 
-        InflateWrapper inflateWrapper{ BitReader( *bitReader ) };
+        /* Keep the 218 KiB ISA-L / 132 KiB zlib inflate state off the worker stack because musl's default
+         * thread stack is only 128 KiB. */
+        const auto inflateWrapperHolder = std::make_unique<InflateWrapper>( BitReader( *bitReader ) );
+        auto& inflateWrapper = *inflateWrapperHolder;
         inflateWrapper.setFileType( result.configuration.fileType );
         inflateWrapper.setWindow( initialWindow );
         inflateWrapper.setStoppingPoints( static_cast<StoppingPoint>( StoppingPoint::END_OF_BLOCK |
@@ -524,7 +530,7 @@ public:
 
         /* Allocate on heap because it is ~217 kB large!
          * Allocating it once for this whole chunk should be negligible overhead. */
-        auto block = std::make_unique<deflate::Block<> >();
+        const auto block = std::make_unique<deflate::Block<> >();
         if ( initialWindow ) {
             block->setInitialWindow( *initialWindow );
         }

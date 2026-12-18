@@ -316,7 +316,9 @@ countDecompressedBytes( gzip::BitReader&&              bitReader,
     using InflateWrapper = rapidgzip::ZlibInflateWrapper;
 #endif
 
-    InflateWrapper inflateWrapper( std::move( bitReader ), std::numeric_limits<uintmax_t>::max() );
+    const auto inflateWrapperHolder = std::make_unique<InflateWrapper>(
+        std::move( bitReader ), std::numeric_limits<uintmax_t>::max() );
+    auto& inflateWrapper = *inflateWrapperHolder;
     inflateWrapper.setWindow( initialWindow );
 
     uintmax_t alreadyDecoded{ 0 };
@@ -1038,7 +1040,8 @@ readGzipIndex( UniqueFileReader               indexFile,
             using InflateWrapper = rapidgzip::ZlibInflateWrapper;
         #endif
 
-            InflateWrapper inflateWrapper( std::move( bitReader ) );
+            const auto inflateWrapperHolder = std::make_unique<InflateWrapper>( std::move( bitReader ) );
+            auto& inflateWrapper = *inflateWrapperHolder;
             inflateWrapper.setFileType( rapidgzip::FileType::ZLIB );
             inflateWrapper.setStartWithHeader( true );
 

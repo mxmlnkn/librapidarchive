@@ -8,6 +8,7 @@
 #include <iostream>
 #include <limits>
 #include <map>
+#include <memory>
 #include <numeric>
 #include <optional>
 #include <stdexcept>
@@ -377,7 +378,8 @@ analyze( UniqueFileReader        inputFile,
     const auto fileType = detectedFormat->first;
     std::optional<gzip::Header> gzipHeader;
     std::optional<zlib::Header> zlibHeader;
-    Block block;
+    const auto blockHolder = std::make_unique<Block>();
+    auto& block = *blockHolder;
     block.setTrackBackreferences( true );
 
     uintmax_t totalBytesRead = 0;
