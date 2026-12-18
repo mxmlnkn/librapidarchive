@@ -203,6 +203,8 @@ main( int    argc,
             testIndexImportExport<ParallelReaderPolicy>(
                 decodedTestFilePath.string(), encodedTestFilePath.string(), parallelization );
             testIncompleteIndexIsRejected<ParallelReaderPolicy>( encodedTestFilePath.string(), parallelization );
+            testLegacyIndexWithoutSentinelIsAccepted<ParallelReaderPolicy>(
+                decodedTestFilePath.string(), encodedTestFilePath.string(), parallelization );
             testConcatenatedStreams<ParallelReaderPolicy>(
                 decodedTestFilePath.string(), encodedTestFilePath.string(), parallelization );
         }

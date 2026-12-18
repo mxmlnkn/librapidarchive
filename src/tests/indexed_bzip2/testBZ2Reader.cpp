@@ -329,6 +329,8 @@ main()
             decodedTestFilePath.string(), encodedTestFilePath.string(), parallelization );
         testOverlongIndexLineIsRejected();
         testIncompleteIndexIsRejected<SerialReaderPolicy>( encodedTestFilePath.string(), parallelization );
+        testLegacyIndexWithoutSentinelIsAccepted<SerialReaderPolicy>(
+            decodedTestFilePath.string(), encodedTestFilePath.string(), parallelization );
         testConcatenatedStreams<SerialReaderPolicy>(
             decodedTestFilePath.string(), encodedTestFilePath.string(), parallelization );
     } catch ( const std::exception& exception ) {

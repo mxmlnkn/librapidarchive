@@ -372,13 +372,6 @@ testIncompleteIndexIsRejected( const std::string& encodedTestFilePath,
             REQUIRE( threw );
         };
 
-    /* Missing end sentinel: the last entry is the EOS block and the penultimate one is a data block. */
-    {
-        auto offsets = complete;
-        offsets.erase( std::prev( offsets.end() ) );
-        expectRejected( offsets );
-    }
-
     /* Truncated after a data block, as produced when exporting an index for only a decoded range. */
     {
         auto offsets = complete;
@@ -433,6 +426,39 @@ testIncompleteIndexIsRejected( const std::string& encodedTestFilePath,
     }
 }
 
+
+template<typename Policy>
+void
+testLegacyIndexWithoutSentinelIsAccepted( const std::string& decodedTestFilePath,
+                                          const std::string& encodedTestFilePath,
+                                          const size_t       parallelization )
+{
+    const auto expected = readFile<std::vector<char> >( decodedTestFilePath );
+    auto legacy = Policy::make( std::make_unique<StandardFileReader>( encodedTestFilePath ),
+                                parallelization )->blockOffsets();
+    REQUIRE( legacy.size() >= 3 );
+    legacy.erase( std::prev( legacy.end() ) );
+
+    {
+        auto reader = Policy::make( std::make_unique<StandardFileReader>( encodedTestFilePath ), parallelization );
+        reader->setBlockOffsets( legacy );
+        REQUIRE( reader->size().has_value() );
+        REQUIRE_EQUAL( *reader->size(), expected.size() );
+        REQUIRE( bzip2_test::readAll( *reader ) == expected );
+    }
+
+    {
+        auto reader = Policy::make( std::make_unique<StandardFileReader>( encodedTestFilePath ), parallelization );
+        reader->setBlockOffsets( legacy );
+        const auto offset = size_t{ 1234 };
+        REQUIRE_EQUAL( reader->seek( static_cast<long long int>( offset ) ), static_cast<uintmax_t>( offset ) );
+        std::array<char, 1024> buffer{};
+        const auto nBytesRead = reader->read( buffer.data(), buffer.size() );
+        REQUIRE( nBytesRead > 0 );
+        REQUIRE( std::equal( buffer.begin(), buffer.begin() + static_cast<std::ptrdiff_t>( nBytesRead ),
+                             expected.begin() + static_cast<std::ptrdiff_t>( offset ) ) );
+    }
+}
 
 inline void
 testOverlongIndexLineIsRejected()
@@ -791,17 +817,25 @@ testRejectsIndexForFirstConcatenatedStream( const std::string& encodedTestFilePa
         Policy::make( std::make_unique<BufferViewFileReader>( singleStream ), parallelization )->blockOffsets();
     REQUIRE( firstStreamOffsets.size() >= 2 );
 
-    auto reader = Policy::make( std::make_unique<BufferViewFileReader>( concatenated ), parallelization );
-    std::string message;
-    bool threw{ false };
-    try {
-        reader->setBlockOffsets( firstStreamOffsets );
-    } catch ( const std::exception& exception ) {
-        threw = true;
-        message = exception.what();
+    /* Also reject the legacy prefix form that ends with the final EOS instead of a trailing sentinel. */
+    for ( const auto withSentinel : { false, true } ) {
+        auto offsets = firstStreamOffsets;
+        if ( !withSentinel ) {
+            offsets.erase( std::prev( offsets.end() ) );
+        }
+
+        auto reader = Policy::make( std::make_unique<BufferViewFileReader>( concatenated ), parallelization );
+        std::string message;
+        bool threw{ false };
+        try {
+            reader->setBlockOffsets( offsets );
+        } catch ( const std::exception& exception ) {
+            threw = true;
+            message = exception.what();
+        }
+        REQUIRE( threw );
+        REQUIRE( message.find( "another bzip2 stream" ) != std::string::npos );
     }
-    REQUIRE( threw );
-    REQUIRE( message.find( "another bzip2 stream" ) != std::string::npos );
 }
 
 
