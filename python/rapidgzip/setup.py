@@ -34,11 +34,14 @@ except ImportError:
 #   RAPIDGZIP_BUILD_LIBSAIS
 #   RAPIDGZIP_BUILD_RPMALLOC
 #   RAPIDGZIP_BUILD_ZLIB
+#   RAPIDGZIP_BUILD_DEBUG
 # Valid values for dependencies:
 #   enable
 #   disable
 #   system
-# Not specifying and option, implies 'enable', which will use the packaged source code for each dependency.
+# Not specifying an option implies 'enable', which will use the packaged source code for each dependency.
+# RAPIDGZIP_BUILD_DEBUG accepts 'enable' or 'disable' and overrides whether debug symbols are stripped.
+# By default, abi3 wheels keep debug symbols and other wheels strip them.
 # cxxopts can not be disabled!
 # The zlib backend can not be disabled because the gzip reader requires it.
 optionsPrefix = 'RAPIDGZIP_BUILD_'
@@ -56,6 +59,14 @@ for key, value in buildConfig.items():
 withAbi3 = os.environ.get('RAPIDGZIP_ABI3', 'disable').lower() not in ('', '0', 'disable', 'off', 'false')
 abi3Version = '0x030E0000'
 abi3WheelTag = 'cp314'
+debugOption = buildConfig.get(optionsPrefix + 'DEBUG', 'enable' if withAbi3 else 'disable')
+if debugOption not in ('enable', 'disable'):
+    print(
+        f"Unrecognized option for rapidgzip debug symbols: {optionsPrefix}DEBUG={debugOption}. "
+        f"Valid values are: ['enable', 'disable']"
+    )
+    debugOption = 'enable' if withAbi3 else 'disable'
+stripDebugInfo = debugOption == 'disable'
 
 
 def getDependencyOption(key, default='enable'):
@@ -127,6 +138,7 @@ print(f"  rpmalloc: {withRpmalloc}")
 print(f"  rpmalloc statistics: {withRpmallocStatistics}")
 print(f"  cxxopts: {withCxxopts}")
 print(f"  abi3: {withAbi3}")
+print(f"  strip debug info: {stripDebugInfo}")
 
 zlib_sources = []
 if withZlibng == 'enable':
@@ -545,6 +557,9 @@ class Build(build_ext):
                     '-lwinpthread',
                     '-Wl,--no-whole-archive',
                 ]
+                if stripDebugInfo:
+                    ext.extra_compile_args += ['-g0']
+                    ext.extra_link_args += ['-Wl,-s']
                 ext.libraries = list(ext.libraries or []) + ['psapi']
 
             elif self.compiler.compiler_type == 'msvc':
@@ -593,6 +608,12 @@ class Build(build_ext):
                 # AppleClang seems to not like this flag:
                 if supportsFlag(self.compiler, '-fcf-protection=full'):
                     ext.extra_compile_args += ['-fcf-protection=full']
+                if stripDebugInfo:
+                    ext.extra_compile_args += ['-g0']
+                    if sys.platform.startswith('darwin'):
+                        ext.extra_link_args += ['-Wl,-x']
+                    else:
+                        ext.extra_link_args += ['-Wl,-s']
 
             if withLibsais == 'system':
                 ext.libraries = list(ext.libraries or []) + [

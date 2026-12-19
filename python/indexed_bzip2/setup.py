@@ -32,13 +32,24 @@ abi3WheelTag = 'cp314'
 # Valid options for dependencies:
 #   INDEXED_BZIP2_BUILD_BZIP2
 #   INDEXED_BZIP2_BUILD_LIBSAIS
+#   INDEXED_BZIP2_BUILD_DEBUG
 # Valid values for dependencies:
 #   enable
 #   system
 # Not specifying an option implies 'enable', which uses the packaged source code. 'system' links
 # the library from the build environment.
+# INDEXED_BZIP2_BUILD_DEBUG accepts 'enable' or 'disable' and overrides whether debug symbols are stripped.
+# By default, abi3 wheels keep debug symbols and other wheels strip them.
 optionsPrefix = 'INDEXED_BZIP2_BUILD_'
 buildConfig = {key: value for key, value in os.environ.items() if key.startswith(optionsPrefix)}
+debugOption = buildConfig.get(optionsPrefix + 'DEBUG', 'enable' if withAbi3 else 'disable')
+if debugOption not in ('enable', 'disable'):
+    print(
+        f"Unrecognized option for indexed_bzip2 debug symbols: {optionsPrefix}DEBUG={debugOption}. "
+        f"Valid values are: ['enable', 'disable']"
+    )
+    debugOption = 'enable' if withAbi3 else 'disable'
+stripDebugInfo = debugOption == 'disable'
 print("\nIndexed_bzip2 build options:")
 for key, value in buildConfig.items():
     print(f"  {key}={value}")
@@ -60,6 +71,7 @@ print("Final indexed_bzip2 build configuration:")
 print(f"  libsais: {withLibsais}")
 print(f"  bzip2: {withBzip2}")
 print(f"  abi3: {withAbi3}")
+print(f"  strip debug info: {stripDebugInfo}")
 
 libsais_sources = ['src/external/libsais_prefixed.c'] if withLibsais == 'enable' else []
 bzip2_sources = (
@@ -199,6 +211,9 @@ class Build(build_ext):
                     '-lwinpthread',
                     '-Wl,--no-whole-archive',
                 ]
+                if stripDebugInfo:
+                    ext.extra_compile_args += ['-g0']
+                    ext.extra_link_args += ['-Wl,-s']
 
             elif self.compiler.compiler_type == 'msvc':
                 ext.extra_compile_args = [
@@ -230,6 +245,12 @@ class Build(build_ext):
                 # AppleClang seems to not like this flag:
                 if supportsFlag(self.compiler, '-fcf-protection=full'):
                     ext.extra_compile_args += ['-fcf-protection=full']
+                if stripDebugInfo:
+                    ext.extra_compile_args += ['-g0']
+                    if sys.platform.startswith('darwin'):
+                        ext.extra_link_args += ['-Wl,-x']
+                    else:
+                        ext.extra_link_args += ['-Wl,-s']
 
                 if sys.platform.startswith('darwin') and supportsFlag(self.compiler, '-mmacosx-version-min=13.0'):
                     ext.extra_compile_args += ['-mmacosx-version-min=13.0']
