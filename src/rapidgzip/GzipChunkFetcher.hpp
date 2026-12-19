@@ -12,6 +12,7 @@
 #include <list>
 #include <memory>
 #include <mutex>
+#include <span>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -44,7 +45,7 @@ public:
     using BaseType = BlockFetcher<GzipBlockFinder, ChunkData, FetchingStrategy>;
     using SharedWindow = WindowMap::SharedWindow;
     using SharedDecompressedWindow = std::shared_ptr<const FasterVector<uint8_t> >;
-    using WindowView = VectorView<uint8_t>;
+    using WindowView = std::span<const uint8_t>;
     using BlockFinder = typename BaseType::BlockFinder;
     struct MarkerReplacement
     {

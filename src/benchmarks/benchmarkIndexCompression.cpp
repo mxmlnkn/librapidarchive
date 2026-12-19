@@ -2,6 +2,7 @@
 #include <memory>
 #include <iostream>
 #include <numeric>
+#include <span>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -20,7 +21,7 @@ using namespace rapidgzip;
 
 template<typename ResultContainer = std::vector<uint8_t> >
 [[nodiscard]] ResultContainer
-compress( const VectorView<uint8_t> toCompress )
+compress( const std::span<const uint8_t> toCompress )
 {
 #ifdef LIBRAPIDARCHIVE_WITH_ISAL
     return rapidgzip::compressWithIsal( toCompress );

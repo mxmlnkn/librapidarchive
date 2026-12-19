@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <iostream>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -46,7 +47,7 @@ testIterator( const std::vector<size_t>&     chunkSizes,
         std::vector<uint8_t> buffer( chunkSize, 0 );
 
         DecodedDataView toAppend;
-        toAppend.data[0] = VectorView<uint8_t>( { buffer.data(), buffer.size() } );
+        toAppend.data[0] = std::span<const uint8_t>( buffer.data(), buffer.size() );
         decodedData.append( toAppend );
     }
 
@@ -151,7 +152,7 @@ testGetWindow()
                 std::vector<uint8_t> buffer( size, value );
 
                 DecodedDataView toAppend;
-                toAppend.data[0] = VectorView<uint8_t>( { buffer.data(), buffer.size() } );
+                toAppend.data[0] = std::span<const uint8_t>( buffer.data(), buffer.size() );
                 decodedData.append( toAppend );
 
                 return decodedData;
@@ -254,8 +255,8 @@ testGetWindow()
                 std::vector<uint8_t> buffer( size, value );
 
                 DecodedDataView toAppend;
-                toAppend.dataWithMarkers[0] = VectorView<uint16_t>( { markersBuffer.data(), markersBuffer.size() } );
-                toAppend.data[0] = VectorView<uint8_t>( { buffer.data(), buffer.size() } );
+                toAppend.dataWithMarkers[0] = std::span<const uint16_t>( markersBuffer.data(), markersBuffer.size() );
+                toAppend.data[0] = std::span<const uint8_t>( buffer.data(), buffer.size() );
                 decodedData.append( toAppend );
 
                 return decodedData;
@@ -406,7 +407,7 @@ testReplaceMarkers()
             DecodedData data;
             for ( const auto& chunk : chunks ) {
                 DecodedDataView view;
-                view.dataWithMarkers[0] = VectorView<std::uint16_t>( chunk.data(), chunk.size() );
+                view.dataWithMarkers[0] = std::span<const std::uint16_t>( chunk.data(), chunk.size() );
                 data.append( view );
             }
             data.replaceMarkers( { windowView.data(), windowView.size() }, threshold );

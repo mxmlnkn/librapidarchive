@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <random>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -199,7 +200,7 @@ splitChunk( const size_t                      dataSize,
 
     std::vector<uint8_t> data( dataSize, 0 );
     DecodedDataView toAppend;
-    toAppend.data[0] = VectorView<uint8_t>( data.data(), data.size() );
+    toAppend.data[0] = std::span<const uint8_t>( data.data(), data.size() );
     chunk.append( toAppend );
 
     chunk.blockBoundaries = blockBoundaries;
@@ -241,7 +242,7 @@ testBlockSplit()
 
         std::vector<uint8_t> data( 1, 0 );
         DecodedDataView toAppend;
-        toAppend.data[0] = VectorView<uint8_t>( data.data(), data.size() );
+        toAppend.data[0] = std::span<const uint8_t>( data.data(), data.size() );
         chunk2.append( toAppend );
 
         chunk2.finalize( 8 );

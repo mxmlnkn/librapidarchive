@@ -4,6 +4,7 @@
 #include <cmath>
 #include <limits>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <type_traits>
 #include <vector>
@@ -93,7 +94,7 @@ struct ChunkData :
 
     using Window = CompressedVector<FasterVector<uint8_t> >;
     using SharedWindow = std::shared_ptr<const Window>;
-    using WindowView = VectorView<uint8_t>;
+    using WindowView = std::span<const uint8_t>;
 
     [[nodiscard]] size_t
     currentDecodedSize() const

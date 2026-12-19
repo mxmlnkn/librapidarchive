@@ -5,6 +5,7 @@
 #include <limits>
 #include <numeric>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <type_traits>
 #include <unordered_map>
@@ -14,7 +15,6 @@
 #include <core/common.hpp>
 #include <core/Prefetcher.hpp>
 #include <core/TestHelpers.hpp>
-#include <core/VectorView.hpp>
 
 
 using namespace rapidgzip;
@@ -1000,8 +1000,8 @@ benchmarkFetchNextAdaptive()
 using CheckStatistics = std::function<void ( BlockFetcherStatistics, /* fetching strategy */ const std::string& )>;
 
 void
-benchmarkAccessPattern( const VectorView<int>  pattern,
-                        const CheckStatistics& checkStatistics = {} )
+benchmarkAccessPattern( const std::span<const int> pattern,
+                        const CheckStatistics&     checkStatistics = {} )
 {
     if ( pattern.empty() ) {
         return;

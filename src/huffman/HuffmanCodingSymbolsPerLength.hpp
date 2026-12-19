@@ -1,9 +1,11 @@
 #pragma once
 
 #include <array>
+#include <cassert>
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <type_traits>
 
@@ -41,8 +43,8 @@ protected:
      * @note Reusing this struct by calling this method multiple times is allowed. All members will be reinitialized.
      */
     constexpr void
-    initializeSymbolsPerLength( const VectorView<BitCount>&  codeLengths,
-                                const CodeLengthFrequencies& bitLengthFrequencies )
+    initializeSymbolsPerLength( const std::span<const BitCount>& codeLengths,
+                                const CodeLengthFrequencies&     bitLengthFrequencies )
     {
         /* Calculate cumulative frequency sums to be used as offsets for each code-length
          * for the code-length-sorted alphabet vector. */
@@ -69,7 +71,7 @@ protected:
 
 public:
     [[nodiscard]] constexpr Error
-    initializeFromLengths( const VectorView<BitCount>& codeLengths )
+    initializeFromLengths( const std::span<const BitCount>& codeLengths )
     {
         if ( const auto errorCode = BaseType::initializeMinMaxCodeLengths( codeLengths );
              errorCode != Error::NONE )

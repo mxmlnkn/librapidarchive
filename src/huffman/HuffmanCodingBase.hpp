@@ -4,11 +4,12 @@
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <type_traits>
 
+#include <core/common.hpp>
 #include <core/Error.hpp>
-#include <core/VectorView.hpp>
 
 
 namespace rapidgzip
@@ -44,7 +45,7 @@ public:
 
 protected:
     constexpr Error
-    initializeMinMaxCodeLengths( const VectorView<BitCount>& codeLengths )
+    initializeMinMaxCodeLengths( const std::span<const BitCount>& codeLengths )
     {
         static_assert( std::is_unsigned_v<HuffmanCode>, "Huffman code type must be unsigned" );
 
@@ -163,7 +164,7 @@ public:
      * the ordered alphabet's symbol's code lengths, e.g, for alphabet ABCD: (2,1,3,3) -> 0b10, 0b0, 0b110, 0b111
      */
     constexpr Error
-    initializeFromLengths( const VectorView<BitCount>& codeLengths )
+    initializeFromLengths( const std::span<const BitCount>& codeLengths )
     {
         if ( const auto errorCode = initializeMinMaxCodeLengths( codeLengths );
              errorCode != Error::NONE )

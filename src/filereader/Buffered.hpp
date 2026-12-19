@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstring>
 #include <memory>
+#include <span>
 #include <sstream>
 #include <stdexcept>
 #include <utility>
@@ -10,7 +11,6 @@
 
 #include <core/AlignedAllocator.hpp>
 #include <core/common.hpp>
-#include <core/VectorView.hpp>
 
 #include "FileReader.hpp"
 
@@ -32,17 +32,26 @@ public:
     {}
 
     explicit
-    BufferedFileReader( const std::vector<char>& inMemoryFileContents,
-                        size_t                   bufferSize = 128_Ki ) :
+    BufferedFileReader( const std::span<const char>& inMemoryFileContents,
+                        size_t                       bufferSize = 128_Ki ) :
         m_maxBufferSize( bufferSize ),
         m_buffer( inMemoryFileContents.begin(), inMemoryFileContents.end() )
     {}
 
     explicit
-    BufferedFileReader( const VectorView<char>& inMemoryFileContents,
-                        size_t                  bufferSize = 128_Ki ) :
+    BufferedFileReader( const std::span<const unsigned char>& inMemoryFileContents,
+                        size_t                                bufferSize = 128_Ki ) :
         m_maxBufferSize( bufferSize ),
-        m_buffer( inMemoryFileContents.begin(), inMemoryFileContents.end() )
+        m_buffer( reinterpret_cast<const char*>( inMemoryFileContents.data() ),
+                  reinterpret_cast<const char*>( inMemoryFileContents.data() ) + inMemoryFileContents.size() )
+    {}
+
+    explicit
+    BufferedFileReader( const std::span<const std::byte>& inMemoryFileContents,
+                        size_t                            bufferSize = 128_Ki ) :
+        m_maxBufferSize( bufferSize ),
+        m_buffer( reinterpret_cast<const char*>( inMemoryFileContents.data() ),
+                  reinterpret_cast<const char*>( inMemoryFileContents.data() ) + inMemoryFileContents.size() )
     {}
 
     explicit

@@ -13,6 +13,7 @@
 #include <memory>
 #include <numeric>
 #include <optional>
+#include <span>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -24,7 +25,6 @@
 #include <core/common.hpp>                   // _Ki literals
 #include <core/FileUtils.hpp>
 #include <core/ThreadPool.hpp>
-#include <core/VectorView.hpp>
 #include <filereader/FileReader.hpp>
 #include <rapidgzip/blockfinder/Bgzf.hpp>
 #ifdef LIBRAPIDARCHIVE_WITH_ISAL
@@ -293,8 +293,8 @@ readValue( FileReader* const file )
 namespace bgzip
 {
 [[nodiscard]] inline uintmax_t
-countDecompressedBytes( gzip::BitReader&&              bitReader,
-                        VectorView<std::uint8_t> const initialWindow )
+countDecompressedBytes( gzip::BitReader&&                   bitReader,
+                        std::span<const std::uint8_t> const initialWindow )
 {
 #ifdef LIBRAPIDARCHIVE_WITH_ISAL
     using InflateWrapper = rapidgzip::IsalInflateWrapper;

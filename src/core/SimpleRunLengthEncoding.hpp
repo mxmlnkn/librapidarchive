@@ -3,10 +3,11 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <stdexcept>
+#include <span>
+#include <string>
 #include <utility>
 #include <vector>
-
-#include <core/VectorView.hpp>
 
 
 namespace rapidgzip::SimpleRunLengthEncoding
@@ -110,7 +111,7 @@ findRun( const Container& data,
  * @note If one wanted, one could probably do this compression constexpr in-place in the input std::array.
  */
 [[nodiscard]] std::vector<uint8_t>
-simpleRunLengthEncode( const VectorView<uint8_t> data )
+simpleRunLengthEncode( const std::span<const uint8_t> data )
 {
     std::vector<uint8_t> encoded;
 

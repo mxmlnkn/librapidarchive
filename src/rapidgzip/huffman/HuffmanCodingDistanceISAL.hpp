@@ -2,11 +2,11 @@
 
 #include <array>
 #include <cstdint>
+#include <span>
 #include <utility>
 
 #include <core/common.hpp>                  // forceinline
 #include <core/Error.hpp>
-#include <core/VectorView.hpp>
 #include <rapidgzip/gzip/definitions.hpp>   // BitReader
 
 #include <igzip_lib.h>
@@ -26,7 +26,7 @@ public:
 
 public:
     [[nodiscard]] Error
-    initializeFromLengths( const VectorView<uint8_t>& codeLengths )
+    initializeFromLengths( const std::span<const uint8_t>& codeLengths )
     {
         std::array<huff_code, LIT_LEN_ELEMS /* 514 */> dist_huff{};
         std::array<uint16_t, 16> dist_count{};

@@ -1,6 +1,7 @@
 #include <iostream>
 #include <filesystem>
 #include <limits>
+#include <span>
 #include <stdexcept>
 #include <memory>
 #include <random>
@@ -11,7 +12,6 @@
 #include <vector>
 
 #include <core/common.hpp>
-#include <core/VectorView.hpp>
 #include <core/FileUtils.hpp>
 #include <core/TestHelpers.hpp>
 #include <filereader/BufferView.hpp>
@@ -416,7 +416,7 @@ testEmptyInitialWindow( const std::filesystem::path& rootFolder )
         std::make_unique<BufferViewFileReader>( compressed ) );
     InflateWrapper inflateWrapper( std::move( bitReader ), compressed.size() * BYTE_SIZE );
     inflateWrapper.setFileType( FileType::DEFLATE );
-    inflateWrapper.setWindow( VectorView<uint8_t>{} );
+    inflateWrapper.setWindow( std::span<const uint8_t>{} );
 
     std::vector<uint8_t> output( 32_Ki );
     const auto [decompressedSize, footer] = inflateWrapper.readStream( output.data(), output.size() );
@@ -632,7 +632,7 @@ testCompressionRejectsOversizedInput()
     }
 
     std::array<uint8_t, 1> dummy{};
-    const VectorView<uint8_t> oversized(
+    const std::span<const uint8_t> oversized(
         dummy.data(), static_cast<size_t>( std::numeric_limits<uint32_t>::max() ) + 1U );
 
     bool threwLengthError{ false };
@@ -835,8 +835,8 @@ testSmallReadsUntilOffset( const std::filesystem::path& compressedFilePath,
         const auto windowStart = blockOffsets[i].second >= deflate::MAX_WINDOW_SIZE
                                  ? blockOffsets[i].second - deflate::MAX_WINDOW_SIZE
                                  : 0;
-        inflateWrapper.setWindow( VectorView<uint8_t>( originalData.data() + windowStart,
-                                                       originalData.data() + blockOffsets[i].second ) );
+        inflateWrapper.setWindow( std::span<const uint8_t>( originalData.data() + windowStart,
+                                                            originalData.data() + blockOffsets[i].second ) );
 
         const std::vector<uint8_t> expectedResult( originalData.data() + blockOffsets[i].second,
                                                    originalData.data() + blockOffsets[i + 1].second );

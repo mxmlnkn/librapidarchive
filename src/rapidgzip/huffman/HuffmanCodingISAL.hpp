@@ -2,11 +2,11 @@
 
 #include <array>
 #include <cstdint>
+#include <span>
 #include <utility>
 
 #include <core/common.hpp>                  // forceinline
 #include <core/Error.hpp>
-#include <core/VectorView.hpp>
 #include <huffman/HuffmanCodingBase.hpp>
 #include <rapidgzip/gzip/definitions.hpp>   // BitReader
 
@@ -36,7 +36,7 @@ public:
 
 public:
     [[nodiscard]] Error
-    initializeFromLengths( const VectorView<uint8_t>& codeLengths )
+    initializeFromLengths( const std::span<const uint8_t>& codeLengths )
     {
         m_error = checkHuffmanCodeLengths<MAX_CODE_LENGTH>( codeLengths ) ? Error::NONE : Error::INVALID_CODE_LENGTHS;
         if ( m_error != Error::NONE ) {

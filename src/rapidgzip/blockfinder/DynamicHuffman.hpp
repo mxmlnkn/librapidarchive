@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <limits>
+#include <span>
 #ifndef NDEBUG
     #include <iostream>
     #include <stdexcept>
@@ -247,9 +248,9 @@ seekToNonFinalDynamicDeflateBlock( gzip::BitReader& bitReader,
                     /* Check distance code lengths. */
                     if ( error == Error::NONE ) [[unlikely]] {
                         if ( !checkHuffmanCodeLengths<MAX_CODE_LENGTH>(
-                                 VectorView<uint8_t>( literalCL.data() + literalCodeCount, distanceCodeCount ) )
+                                 std::span<const uint8_t>( literalCL.data() + literalCodeCount, distanceCodeCount ) )
                              || !checkHuffmanCodeLengths<MAX_CODE_LENGTH>(
-                                 VectorView<uint8_t>( literalCL.data(), literalCodeCount ) ) ) {
+                                 std::span<const uint8_t>( literalCL.data(), literalCodeCount ) ) ) {
                             error = Error::INVALID_CODE_LENGTHS;
                         }
                     }

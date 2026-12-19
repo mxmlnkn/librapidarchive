@@ -1,9 +1,11 @@
 #pragma once
 
 #include <array>
+#include <cassert>
 #include <cstddef>
 #include <limits>
 #include <optional>
+#include <span>
 #include <sstream>
 #include <stdexcept>
 #include <string_view>
@@ -11,7 +13,6 @@
 
 #include <zlib.h>
 
-#include <core/VectorView.hpp>
 
 #include "definitions.hpp"
 #include "gzip.hpp"
@@ -56,11 +57,11 @@ enum class ContainerFormat : int
 
 template<typename ResultContainer = std::vector<uint8_t> >
 [[nodiscard]] ResultContainer
-compressWithZlib( const VectorView<uint8_t> toCompress,
-                  const CompressionStrategy compressionStrategy = CompressionStrategy::DEFAULT,
-                  const VectorView<uint8_t> dictionary = {},
-                  const ContainerFormat     containerFormat = ContainerFormat::GZIP,
-                  const int                 compressionLevel = Z_DEFAULT_COMPRESSION )
+compressWithZlib( const std::span<const uint8_t> toCompress,
+                  const CompressionStrategy      compressionStrategy = CompressionStrategy::DEFAULT,
+                  const std::span<const uint8_t> dictionary = {},
+                  const ContainerFormat          containerFormat = ContainerFormat::GZIP,
+                  const int                      compressionLevel = Z_DEFAULT_COMPRESSION )
 {
     if ( !std::in_range<uInt>( toCompress.size() ) || !std::in_range<uInt>( dictionary.size() ) ) {
         throw std::length_error( "zlib input does not fit into its uInt size fields!" );
@@ -134,6 +135,34 @@ compressWithZlib( const VectorView<uint8_t> toCompress,
 }
 
 
+template<typename ResultContainer = std::vector<uint8_t> >
+[[nodiscard]] ResultContainer
+compressWithZlib( const std::span<const std::byte> toCompress,
+                  const CompressionStrategy        compressionStrategy = CompressionStrategy::DEFAULT,
+                  const std::span<const uint8_t>   dictionary = {},
+                  const ContainerFormat            containerFormat = ContainerFormat::GZIP,
+                  const int                        compressionLevel = Z_DEFAULT_COMPRESSION )
+{
+    return compressWithZlib<ResultContainer>(
+        std::span<const uint8_t>( reinterpret_cast<const uint8_t*>( toCompress.data() ), toCompress.size() ),
+        compressionStrategy, dictionary, containerFormat, compressionLevel );
+}
+
+
+template<typename ResultContainer = std::vector<uint8_t> >
+[[nodiscard]] ResultContainer
+compressWithZlib( const std::span<const char>    toCompress,
+                  const CompressionStrategy      compressionStrategy = CompressionStrategy::DEFAULT,
+                  const std::span<const uint8_t> dictionary = {},
+                  const ContainerFormat          containerFormat = ContainerFormat::GZIP,
+                  const int                      compressionLevel = Z_DEFAULT_COMPRESSION )
+{
+    return compressWithZlib<ResultContainer>(
+        std::span<const uint8_t>( reinterpret_cast<const uint8_t*>( toCompress.data() ), toCompress.size() ),
+        compressionStrategy, dictionary, containerFormat, compressionLevel );
+}
+
+
 /**
  * This is a small wrapper around zlib. It is able to:
  *  - work on BitReader as input
@@ -171,7 +200,7 @@ public:
     refillBuffer();
 
     void
-    setWindow( VectorView<uint8_t> const& window )
+    setWindow( std::span<const uint8_t> const& window )
     {
         m_setWindowSize = window.size();
         /* zlib requires a non-null dictionary pointer even for a zero-size dictionary. An empty window is

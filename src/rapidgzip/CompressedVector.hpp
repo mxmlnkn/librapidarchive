@@ -2,12 +2,12 @@
 
 #include <cstdint>
 #include <iostream>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include <core/FasterVector.hpp>
-#include <core/VectorView.hpp>
 
 #include "gzip/InflateWrapper.hpp"
 #ifdef LIBRAPIDARCHIVE_WITH_ISAL
@@ -62,8 +62,8 @@ toString( const CompressionType compressionType )
  */
 template<typename Container = FasterVector<uint8_t> >
 [[nodiscard]] Container
-compress( const VectorView<typename Container::value_type> toCompress,
-          const CompressionType                            compressionType )
+compress( const std::span<const typename Container::value_type> toCompress,
+          const CompressionType                                 compressionType )
 {
     using namespace rapidgzip;
 
@@ -147,8 +147,8 @@ public:
     {}
 
     explicit
-    CompressedVector( const VectorView<typename Container::value_type> toCompress,
-                      const CompressionType                            compressionType ) :
+    CompressedVector( const std::span<const typename Container::value_type> toCompress,
+                      const CompressionType                                 compressionType ) :
         m_compressionType( compressionType ),
         m_decompressedSize( toCompress.size() ),
         m_data( std::make_shared<Container>( compress<Container>( toCompress, compressionType ) ) )

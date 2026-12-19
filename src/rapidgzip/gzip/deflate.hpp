@@ -18,6 +18,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
@@ -586,9 +587,9 @@ lastMarkerIndexInWord( const uint64_t word ) noexcept
  * @param[in,out] distanceToLastMarkerByte Number of symbols after the last marker.
  */
 forceinline void
-updateDistanceToLastMarker( const VectorView<uint16_t> copied,
-                            const uint16_t             distance,
-                            size_t&                    distanceToLastMarkerByte )
+updateDistanceToLastMarker( const std::span<const uint16_t> copied,
+                            const uint16_t                  distance,
+                            size_t&                         distanceToLastMarkerByte )
 {
     /* If the source starts after the last marker, the copied range cannot contain one. */
     if ( distance < distanceToLastMarkerByte ) {
@@ -748,8 +749,8 @@ public:
      *        @ref m_decodedBytes.
      */
     void
-    setInitialWindow( VectorView<uint8_t> const& initialWindow = {},
-                      std::optional<size_t>      validCountOverride = {} );
+    setInitialWindow( std::span<const uint8_t> const& initialWindow = {},
+                      std::optional<size_t>           validCountOverride = {} );
 
     [[nodiscard]] constexpr bool
     isValid() const noexcept
@@ -822,7 +823,7 @@ public:
      * 128 KiB decode buffer and all the 64 KiB DistanceHuffmanCoding buffer even though that is unnecessary.
      */
     void
-    reset( const std::optional<VectorView<uint8_t> > initialWindow = {} )
+    reset( const std::optional<std::span<const uint8_t> > initialWindow = {} )
     {
         m_uncompressedSize = 0;
 
@@ -927,12 +928,12 @@ private:
     /**
      * @param position The position in the window where the next byte would be appended. Similar to std::end();
      * @param size How many of the bits before @ref position are requested. @ref position - @ref size is begin.
-     * @return the areas last written in the circular window buffer. Because of the circularity, two VectorViews
+     * @return the areas last written in the circular window buffer. Because of the circularity, two std::spans
      *         are returned and both are non-empty in the case of the last written data wrapping around.
      */
     template<typename Window,
              typename Symbol = typename Window::value_type,
-             typename View = VectorView<Symbol> >
+             typename View = std::span<const Symbol> >
     [[nodiscard]] static std::array<View, 2>
     lastBuffers( const Window& window,
                  size_t        position,
@@ -972,7 +973,9 @@ private:
      *       multiple Block objects in the function call hierarchy such as in getUsedWindowSymbols!
      */
     using PreDecodedBuffer = std::array<uint16_t, 2 * MAX_WINDOW_SIZE>;
-    using DecodedBuffer = WeakArray<std::uint8_t, PreDecodedBuffer().size() * sizeof( uint16_t ) / sizeof( uint8_t )>;
+    /* The fixed extent keeps window.size() compile-time constant in the decoder loop, so GCC turns the
+     * per-literal wrap-around modulo into a bit mask instead of a division. */
+    using DecodedBuffer = std::span<std::uint8_t, sizeof( PreDecodedBuffer )>;
 
     /* The marker byte buffer does not have to fit an uncompressed block because larger uncompressed blocks will
      * trigger a conversion from PreDecodedBuffer to DecodedBuffer anyway. */
@@ -1059,7 +1062,8 @@ private:
     [[nodiscard]] constexpr DecodedBuffer
     getWindow() noexcept
     {
-        return DecodedBuffer{ reinterpret_cast<std::uint8_t*>( m_window16.data() ) };
+        return DecodedBuffer{ reinterpret_cast<std::uint8_t*>( m_window16.data() ),
+                              sizeof( PreDecodedBuffer ) };
     }
 
 private:
@@ -1242,7 +1246,8 @@ Block<ENABLE_STATISTICS>::readDynamicHuffmanCoding( gzip::BitReader& bitReader )
         durations.readPrecode += duration( times.readDynamicStart, times.readPrecode );
     }
 
-    auto error = m_precodeHC.initializeFromLengths( VectorView<uint8_t>( m_precodeCL.data(), m_precodeCL.size() ) );
+    auto error = m_precodeHC.initializeFromLengths( std::span<const uint8_t>( m_precodeCL.data(),
+                                                                              m_precodeCL.size() ) );
 
     if constexpr ( ENABLE_STATISTICS ) {
         times.createdPrecodeHC = now();
@@ -1286,7 +1291,7 @@ Block<ENABLE_STATISTICS>::readDynamicHuffmanCoding( gzip::BitReader& bitReader )
     /* Create distance HC
      * When encoding base64-encoded random-data, I encountered a length of 9, so uint16_t is necessary! */
     error = m_distanceHC.initializeFromLengths(
-        VectorView<uint8_t>( m_literalCL.data() + this->codeCounts.literal, this->codeCounts.distance ) );
+        std::span<const uint8_t>( m_literalCL.data() + this->codeCounts.literal, this->codeCounts.distance ) );
 
     if constexpr ( ENABLE_STATISTICS ) {
         times.createdDistanceHC = now();
@@ -1303,10 +1308,11 @@ Block<ENABLE_STATISTICS>::readDynamicHuffmanCoding( gzip::BitReader& bitReader )
 
     /* Create literal HC */
 #ifdef WITH_DEFLATE_SPECIFIC_HUFFMAN_DECODER
-    error = m_literalHC.initializeFromLengths( VectorView<uint8_t>( m_literalCL.data(), this->codeCounts.literal ),
+    error = m_literalHC.initializeFromLengths( std::span<const uint8_t>( m_literalCL.data(), this->codeCounts.literal ),
                                                m_distanceHC );
 #else
-    error = m_literalHC.initializeFromLengths( VectorView<uint8_t>( m_literalCL.data(), this->codeCounts.literal ) );
+    error = m_literalHC.initializeFromLengths( std::span<const uint8_t>( m_literalCL.data(),
+                                                                         this->codeCounts.literal ) );
 #endif
     if ( error != Error::NONE ) {
         if constexpr ( ENABLE_STATISTICS ) {
@@ -1425,7 +1431,7 @@ try
             const auto endPosition = ( m_windowPosition + m_uncompressedSize ) % window.size();
             size_t totalBytesRead{ 0 };
             auto buffers =
-                lastBuffers<DecodedBuffer, uint8_t, WeakVector<uint8_t> >(
+                lastBuffers<DecodedBuffer, uint8_t, std::span<uint8_t> >(
                     window, endPosition, m_uncompressedSize );
             for ( auto& buffer : buffers ) {
                 totalBytesRead += bitReader.read( reinterpret_cast<char*>( buffer.data() ), buffer.size() );
@@ -2349,8 +2355,8 @@ Block<ENABLE_STATISTICS>::readInternalCompressedSpecialized
 
 template<bool ENABLE_STATISTICS>
 void
-Block<ENABLE_STATISTICS>::setInitialWindow( VectorView<uint8_t> const& initialWindow,
-                                            std::optional<size_t>      validCountOverride )
+Block<ENABLE_STATISTICS>::setInitialWindow( std::span<const uint8_t> const& initialWindow,
+                                            std::optional<size_t>           validCountOverride )
 {
     if ( !m_containsMarkerBytes ) {
         return;
@@ -2363,7 +2369,7 @@ Block<ENABLE_STATISTICS>::setInitialWindow( VectorView<uint8_t> const& initialWi
         if ( !initialWindow.empty() ) {
             /* Larger windows are treated as suffixes, like MapMarkers and DecodedData::getWindowAt do. */
             const auto copySize = std::min( initialWindow.size(), std::min( window.size(), MAX_WINDOW_SIZE ) );
-            std::memcpy( window.data(), initialWindow.end() - copySize, copySize );
+            std::memcpy( window.data(), initialWindow.data() + ( initialWindow.size() - copySize ), copySize );
             m_windowPosition = copySize;
             m_decodedBytes = copySize;
         }
@@ -2440,9 +2446,9 @@ public:
 
 
 [[nodiscard]] inline bool
-verifySparseWindow( gzip::BitReader&          bitReader,
-                    const std::vector<bool>&  windowByteIsRequired,
-                    const VectorView<uint8_t> expectedOutput )
+verifySparseWindow( gzip::BitReader&               bitReader,
+                    const std::vector<bool>&       windowByteIsRequired,
+                    const std::span<const uint8_t> expectedOutput )
 {
     const auto blockHolder = std::make_unique<Block</* ENABLE_STATISTICS */ false> >();
     auto& block = *blockHolder;

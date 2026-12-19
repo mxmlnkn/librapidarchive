@@ -4,12 +4,12 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <span>
 #include <stdexcept>
 #include <utility>
 #include <vector>
 
 #include <core/FasterVector.hpp>
-#include <core/VectorView.hpp>
 #include <rapidgzip/CompressedVector.hpp>
 #include <rapidgzip/DecodedData.hpp>
 
@@ -20,7 +20,7 @@ class WindowMap
 {
 public:
     using Window = CompressedVector<FasterVector<uint8_t> >;
-    using WindowView = VectorView<std::uint8_t>;
+    using WindowView = std::span<const std::uint8_t>;
     using SharedWindow = std::shared_ptr<const Window>;
     using Windows = std::map</* encoded block offset */ uint64_t, SharedWindow>;
 

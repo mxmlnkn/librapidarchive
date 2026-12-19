@@ -4,6 +4,7 @@
 #include <cassert>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <stdexcept>
 
 #include <huffman/HuffmanCodingSymbolsPerLength.hpp>
@@ -44,7 +45,7 @@ public:
 
 public:
     [[nodiscard]] constexpr Error
-    initializeFromLengths( const VectorView<BitCount>& codeLengths )
+    initializeFromLengths( const std::span<const BitCount>& codeLengths )
     {
         if ( const auto errorCode = BaseType::initializeFromLengths( codeLengths );
              errorCode != Error::NONE )

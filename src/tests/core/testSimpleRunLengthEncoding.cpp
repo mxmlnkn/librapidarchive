@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <limits>
 #include <ranges>
+#include <span>
 #include <vector>
 
 #include <core/common.hpp>
@@ -63,7 +64,7 @@ void
 testSimpleRunLengthEncoding( const std::vector<uint8_t> toCompress,
                              const std::vector<uint8_t> compressed )
 {
-    const auto encoded = simpleRunLengthEncode( VectorView<uint8_t>( toCompress ) );
+    const auto encoded = simpleRunLengthEncode( std::span<const uint8_t>( toCompress ) );
     REQUIRE_EQUAL( encoded, compressed );
 
     const auto decoded = simpleRunLengthDecode<std::vector<uint8_t> >( encoded, toCompress.size() );

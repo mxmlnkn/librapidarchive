@@ -4,11 +4,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
 #include <core/common.hpp>
-#include <core/VectorView.hpp>
 #include <core/simd.hpp>
 #include <rapidgzip/gzip/definitions.hpp>         // MAX_WINDOW_SIZE
 
@@ -196,7 +196,7 @@ namespace deflate
 template<bool FULL_WINDOW>
 struct MapMarkers
 {
-    MapMarkers( VectorView<uint8_t> const& window ) :
+    MapMarkers( std::span<const uint8_t> const& window ) :
         m_window( window ),
         m_windowOffset( saturatingSubtraction( m_window.size(), MAX_WINDOW_SIZE ) )
     {
@@ -226,7 +226,7 @@ struct MapMarkers
     }
 
 private:
-    const VectorView<uint8_t> m_window;
+    const std::span<const uint8_t> m_window;
     /* Windows larger than MAX_WINDOW_SIZE are treated as suffixes by getWindowAt and the index format. Only
      * their last MAX_WINDOW_SIZE bytes can be referenced by marker symbols. */
     size_t m_windowOffset{ 0 };

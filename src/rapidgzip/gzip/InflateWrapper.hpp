@@ -2,9 +2,9 @@
 
 #include <memory>
 #include <optional>
+#include <span>
 #include <utility>
 
-#include <core/VectorView.hpp>
 #include <filereader/BufferView.hpp>
 
 #include "definitions.hpp"
@@ -19,10 +19,10 @@ namespace rapidgzip
 template<typename InflateWrapper,
          typename Container>
 [[nodiscard]] Container
-inflateWithWrapper( const Container&            toDecompress,
-                    const std::optional<size_t> decompressedSize,
-                    const VectorView<uint8_t>   dictionary = {},
-                    const rapidgzip::FileType   fileType = rapidgzip::FileType::GZIP )
+inflateWithWrapper( const Container&               toDecompress,
+                    const std::optional<size_t>    decompressedSize,
+                    const std::span<const uint8_t> dictionary = {},
+                    const rapidgzip::FileType      fileType = rapidgzip::FileType::GZIP )
 {
     if ( ( decompressedSize && ( *decompressedSize == 0 ) ) || toDecompress.empty() ) {
         return {};

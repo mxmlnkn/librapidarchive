@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <span>
 
 #include <huffman/HuffmanCodingBase.hpp>
 #include <rapidgzip/gzip/definitions.hpp>
@@ -40,8 +41,8 @@ protected:
      * @note Reusing this struct by calling this method multiple times is allowed. All members will be reinitialized.
      */
     constexpr void
-    initializeCodingTable( const VectorView<BitCount>&  codeLengths,
-                           const CodeLengthFrequencies& bitLengthFrequencies )
+    initializeCodingTable( const std::span<const BitCount>& codeLengths,
+                           const CodeLengthFrequencies&     bitLengthFrequencies )
     {
         /* Calculate cumulative frequency sums to be used as offsets for each code-length
          * for the code-length-sorted alphabet vector. */
@@ -74,7 +75,7 @@ protected:
 
 public:
     [[nodiscard]] constexpr Error
-    initializeFromLengths( const VectorView<BitCount>& codeLengths )
+    initializeFromLengths( const std::span<const BitCount>& codeLengths )
     {
         if ( const auto errorCode = BaseType::initializeMinMaxCodeLengths( codeLengths );
              errorCode != Error::NONE )

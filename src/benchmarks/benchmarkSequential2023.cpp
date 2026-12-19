@@ -12,6 +12,7 @@
 #include <iterator>
 #include <limits>
 #include <numeric>
+#include <span>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -920,7 +921,7 @@ benchmarkApplyWindow( const std::vector<uint16_t>& data,
     using namespace rapidgzip::deflate;
     DecodedData decoded;
     DecodedDataView toAppend;
-    toAppend.dataWithMarkers[0] = VectorView<uint16_t>( data.data(), data.size() );
+    toAppend.dataWithMarkers[0] = std::span<const uint16_t>( data.data(), data.size() );
     decoded.append( toAppend );
 
     const auto t0 = now();

@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <cstddef>
 #include <limits>
 #include <optional>
+#include <span>
 #include <sstream>
 #include <stdexcept>
 #include <string_view>
@@ -13,7 +15,6 @@
 
 #include <igzip_lib.h>
 
-#include <core/VectorView.hpp>
 
 #include "definitions.hpp"
 #include "gzip.hpp"
@@ -53,7 +54,7 @@ public:
     refillBuffer();
 
     void
-    setWindow( VectorView<uint8_t> const& window )
+    setWindow( std::span<const uint8_t> const& window )
     {
         m_setWindowSize = window.size();
         /* An empty window is valid at a gzip/zlib stream start and there is nothing to set. */
@@ -635,10 +636,10 @@ IsalInflateWrapper::getErrorString( int errorCode ) noexcept
 
 template<typename ResultContainer = std::vector<uint8_t> >
 [[nodiscard]] ResultContainer
-compressWithIsal( const VectorView<uint8_t> toCompress,
-                  const VectorView<uint8_t> dictionary = {},
-                  const uint16_t            gzipFlag = IGZIP_GZIP,
-                  const int                 compressionLevel = 1 )
+compressWithIsal( const std::span<const uint8_t> toCompress,
+                  const std::span<const uint8_t> dictionary = {},
+                  const uint16_t                 gzipFlag = IGZIP_GZIP,
+                  const int                      compressionLevel = 1 )
 {
     const auto inputSize = static_cast<uint64_t>( toCompress.size() );
     if ( ( inputSize > std::numeric_limits<uint32_t>::max() - 1000U )
@@ -717,6 +718,32 @@ compressWithIsal( const VectorView<uint8_t> toCompress,
     compressed.shrink_to_fit();
 
     return compressed;
+}
+
+
+template<typename ResultContainer = std::vector<uint8_t> >
+[[nodiscard]] ResultContainer
+compressWithIsal( const std::span<const std::byte> toCompress,
+                  const std::span<const uint8_t>   dictionary = {},
+                  const uint16_t                   gzipFlag = IGZIP_GZIP,
+                  const int                        compressionLevel = 1 )
+{
+    return compressWithIsal<ResultContainer>(
+        std::span<const uint8_t>( reinterpret_cast<const uint8_t*>( toCompress.data() ), toCompress.size() ),
+        dictionary, gzipFlag, compressionLevel );
+}
+
+
+template<typename ResultContainer = std::vector<uint8_t> >
+[[nodiscard]] ResultContainer
+compressWithIsal( const std::span<const char>    toCompress,
+                  const std::span<const uint8_t> dictionary = {},
+                  const uint16_t                 gzipFlag = IGZIP_GZIP,
+                  const int                      compressionLevel = 1 )
+{
+    return compressWithIsal<ResultContainer>(
+        std::span<const uint8_t>( reinterpret_cast<const uint8_t*>( toCompress.data() ), toCompress.size() ),
+        dictionary, gzipFlag, compressionLevel );
 }
 
 

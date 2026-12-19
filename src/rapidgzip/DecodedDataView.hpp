@@ -2,14 +2,13 @@
 
 #include <array>
 #include <cstdint>
-
-#include <core/VectorView.hpp>
+#include <span>
 
 
 namespace rapidgzip::deflate
 {
 /**
- * Only one of the two will contain non-empty VectorViews depending on whether marker bytes might appear.
+ * Only one of the two will contain non-empty views depending on whether marker bytes might appear.
  * @ref dataWithMarkers will be empty when @ref setInitialWindow has been called.
  */
 struct DecodedDataView
@@ -40,7 +39,7 @@ public:
     }
 
 public:
-    std::array<VectorView<uint16_t>, 2> dataWithMarkers{};
-    std::array<VectorView<uint8_t>, 2> data{};
+    std::array<std::span<const uint16_t>, 2> dataWithMarkers{};
+    std::array<std::span<const uint8_t>, 2> data{};
 };
 }  // namespace rapidgzip::deflate

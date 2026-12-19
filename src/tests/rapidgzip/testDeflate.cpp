@@ -4,6 +4,7 @@
 #include <limits>
 #include <memory>
 #include <random>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -860,7 +861,8 @@ testUpdateDistanceToLastMarker()
         for ( const size_t previous : { size_t( 0 ), size_t( 4 ), size_t( 64 ) } ) {
             for ( const uint16_t distance : { uint16_t( 0 ), uint16_t( 3 ), uint16_t( 1000 ) } ) {
                 auto actual = previous;
-                updateDistanceToLastMarker( VectorView<uint16_t>{ copied.data(), copied.size() }, distance, actual );
+                updateDistanceToLastMarker( std::span<const uint16_t>{ copied.data(), copied.size() }, distance,
+                                            actual );
                 REQUIRE_EQUAL( actual, naive( copied, previous ) );
             }
         }
@@ -869,7 +871,7 @@ testUpdateDistanceToLastMarker()
         for ( size_t markerIndex = 0; markerIndex < size; ++markerIndex ) {
             copied[markerIndex] = static_cast<uint16_t>( MAX_WINDOW_SIZE + 7 );
             auto actual = size_t( 0 );
-            updateDistanceToLastMarker( VectorView<uint16_t>{ copied.data(), copied.size() },
+            updateDistanceToLastMarker( std::span<const uint16_t>{ copied.data(), copied.size() },
                                         uint16_t( MAX_WINDOW_SIZE ), actual );
             REQUIRE_EQUAL( actual, naive( copied, 0 ) );
             copied[markerIndex] = static_cast<uint16_t>( 'A' );
@@ -879,7 +881,7 @@ testUpdateDistanceToLastMarker()
         copied[size - 1] = static_cast<uint16_t>( MAX_WINDOW_SIZE + 1 );
         copied[size / 2] = static_cast<uint16_t>( MAX_WINDOW_SIZE + 2 );
         auto actual = size_t( 0 );
-        updateDistanceToLastMarker( VectorView<uint16_t>{ copied.data(), copied.size() },
+        updateDistanceToLastMarker( std::span<const uint16_t>{ copied.data(), copied.size() },
                                     uint16_t( MAX_WINDOW_SIZE ), actual );
         REQUIRE_EQUAL( actual, size_t( 0 ) );
     }

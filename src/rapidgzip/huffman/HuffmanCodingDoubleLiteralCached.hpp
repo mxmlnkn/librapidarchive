@@ -1,10 +1,12 @@
 #pragma once
 
 #include <array>
+#include <cassert>
 #include <cstdint>
 #include <iostream>
 #include <limits>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
@@ -38,7 +40,7 @@ public:
      * @note Reusing this struct by calling this method multiple times is allowed. All members will be reinitialized.
      */
     constexpr Error
-    initializeFromLengths( const VectorView<BitCount>& codeLengths )
+    initializeFromLengths( const std::span<const BitCount>& codeLengths )
     {
         //const auto t0 = now();
 

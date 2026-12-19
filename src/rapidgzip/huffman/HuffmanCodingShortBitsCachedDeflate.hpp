@@ -1,10 +1,12 @@
 #pragma once
 
 #include <array>
+#include <cassert>
 #include <cstdint>
 #include <iostream>
 #include <limits>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
@@ -42,8 +44,8 @@ public:
 public:
     template<typename DistanceHuffmanCoding>
     [[nodiscard]] constexpr Error
-    initializeFromLengths( const VectorView<BitCount>&  codeLengths,
-                           const DistanceHuffmanCoding& distanceHC )
+    initializeFromLengths( const std::span<const BitCount>& codeLengths,
+                           const DistanceHuffmanCoding&     distanceHC )
     {
         if ( const auto errorCode = BaseType::initializeFromLengths( codeLengths );
              errorCode != Error::NONE )

@@ -14,6 +14,7 @@
 #include <memory>
 #include <numeric>
 #include <random>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -720,12 +721,12 @@ checkDeflateBlock( const uint64_t   bitBufferForLUT,
 
     /* Check distance code lengths. */
     if ( !checkHuffmanCodeLengths<MAX_CODE_LENGTH>(
-             VectorView<uint8_t>( literalCL.data() + literalCodeCount, distanceCodeCount ) ) ) [[likely]] {
+             std::span<const uint8_t>( literalCL.data() + literalCodeCount, distanceCodeCount ) ) ) [[likely]] {
         return Error::INVALID_CODE_LENGTHS;
     }
 
     /* Check literal code lengths. */
-    if ( !checkHuffmanCodeLengths<MAX_CODE_LENGTH>( VectorView<uint8_t>( literalCL.data(), literalCodeCount ) ) ) {
+    if ( !checkHuffmanCodeLengths<MAX_CODE_LENGTH>( std::span<const uint8_t>( literalCL.data(), literalCodeCount ) ) ) {
         error = Error::INVALID_CODE_LENGTHS;
     }
 

@@ -33,6 +33,7 @@
 #include <memory>
 #include <optional>
 #include <random>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -93,9 +94,9 @@ toString( const DecodeMode mode )
 
 
 [[nodiscard]] uint32_t
-crc32OfView( uint32_t                                   crc,
-             const std::array<VectorView<uint8_t>, 2>&  data,
-             const std::array<VectorView<uint16_t>, 2>& dataWithMarkers )
+crc32OfView( uint32_t                                        crc,
+             const std::array<std::span<const uint8_t>, 2>&  data,
+             const std::array<std::span<const uint16_t>, 2>& dataWithMarkers )
 {
     for ( const auto& buffer : data ) {
         crc = updateCRC32( crc, reinterpret_cast<const char*>( buffer.data() ), buffer.size() );
@@ -115,11 +116,11 @@ crc32OfView( uint32_t                                   crc,
 
 
 [[nodiscard]] DecodeResult
-decodeWithBlock( const std::vector<uint8_t>& compressed,
-                 const DecodeMode            mode,
-                 const size_t                maxBytes,
-                 const VectorView<uint8_t>   window,
-                 const bool                  computeChecksum )
+decodeWithBlock( const std::vector<uint8_t>&    compressed,
+                 const DecodeMode               mode,
+                 const size_t                   maxBytes,
+                 const std::span<const uint8_t> window,
+                 const bool                     computeChecksum )
 {
     gzip::BitReader bitReader( std::make_unique<BufferViewFileReader>( compressed.data(), compressed.size() ) );
 
@@ -233,7 +234,7 @@ struct Dataset
     std::vector<std::byte> data;
     std::vector<uint8_t> deflateStream;
     std::optional<std::vector<uint8_t> > gzipStream;
-    VectorView<uint8_t> window;
+    std::span<const uint8_t> window;
 };
 
 
@@ -263,7 +264,7 @@ createDataset( const std::string& name,
     const auto windowSize = std::min<size_t>( deflate::MAX_WINDOW_SIZE, dataset.data.size() );
     const auto* windowBegin =
         reinterpret_cast<const uint8_t*>( dataset.data.data() + dataset.data.size() - windowSize );
-    dataset.window = VectorView<uint8_t>( windowBegin, windowSize );
+    dataset.window = std::span<const uint8_t>( windowBegin, windowSize );
     return dataset;
 }
 

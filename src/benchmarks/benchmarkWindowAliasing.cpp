@@ -17,6 +17,7 @@
 #include <iomanip>
 #include <iostream>
 #include <random>
+#include <span>
 #include <vector>
 
 #include <core/common.hpp>
@@ -133,7 +134,7 @@ main()
         for ( size_t i = 0; i < data.size(); ++i ) {
             data[i] = static_cast<uint8_t>( i );
         }
-        view.data[0] = VectorView<uint8_t>( data );
+        view.data[0] = std::span<const uint8_t>( data );
         decodedData.append( view );
 
         const auto microseconds = measureMedianMicroseconds(
@@ -156,7 +157,7 @@ main()
                          ? static_cast<uint16_t>( i % 256 )
                          : static_cast<uint16_t>( deflate::MAX_WINDOW_SIZE + ( i % deflate::MAX_WINDOW_SIZE ) );
         }
-        view.dataWithMarkers[0] = VectorView<uint16_t>( markers );
+        view.dataWithMarkers[0] = std::span<const uint16_t>( markers );
         decodedData.append( view );
 
         const auto microseconds = measureMedianMicroseconds(
@@ -178,7 +179,7 @@ main()
 
         deflate::DecodedDataView view;
         std::vector<uint8_t> data( 2 * deflate::MAX_WINDOW_SIZE, 7 );
-        view.data[0] = VectorView<uint8_t>( data );
+        view.data[0] = std::span<const uint8_t>( data );
         chunkData.append( view );
 
         std::vector<bool> usedWindowSymbols( deflate::MAX_WINDOW_SIZE, false );

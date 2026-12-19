@@ -4,6 +4,7 @@
 #include <iostream>
 #include <limits>
 #include <optional>
+#include <span>
 #include <sstream>
 #include <stdexcept>
 #include <type_traits>
@@ -12,7 +13,6 @@
 
 #include <core/common.hpp>
 #include <core/Error.hpp>
-#include <core/VectorView.hpp>
 
 
 namespace rapidgzip
@@ -58,7 +58,7 @@ public:
      * @note Reusing this struct by calling this method multiple times is allowed. All members will be reinitialized.
      */
     Error
-    initializeFromLengths( const VectorView<BitCount>& codeLengths )
+    initializeFromLengths( const std::span<const BitCount>& codeLengths )
     {
         m_codeLengths.assign( codeLengths.begin(), codeLengths.end() );
         m_minCodeLength = getMinPositive( m_codeLengths );

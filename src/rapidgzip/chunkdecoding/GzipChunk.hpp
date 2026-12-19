@@ -11,6 +11,7 @@
 #include <memory>
 #include <new>
 #include <optional>
+#include <span>
 #include <sstream>
 #include <stdexcept>
 #include <tuple>
@@ -594,7 +595,7 @@ public:
             #endif
 
                 didReadHeader = true;
-                block->reset( /* initial window */ VectorView<uint8_t>{} );
+                block->reset( /* initial window */ std::span<const uint8_t>{} );
 
                 isAtStreamEnd = false;
             }

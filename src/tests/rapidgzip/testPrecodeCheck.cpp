@@ -1,5 +1,6 @@
 #include <array>
 #include <iostream>
+#include <span>
 
 #include <core/BitManipulation.hpp>
 #include <core/TestHelpers.hpp>
@@ -27,7 +28,7 @@ checkPrecodeDirectly( size_t   next4Bits,
     }
 
     deflate::PrecodeHuffmanCoding precodeHC;
-    return precodeHC.initializeFromLengths( VectorView<uint8_t>( precodeCL.data(), precodeCL.size() ) );
+    return precodeHC.initializeFromLengths( std::span<const uint8_t>( precodeCL.data(), precodeCL.size() ) );
 }
 
 

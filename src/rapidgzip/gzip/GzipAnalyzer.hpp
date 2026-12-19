@@ -11,6 +11,7 @@
 #include <memory>
 #include <numeric>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -715,14 +716,14 @@ analyze( UniqueFileReader        inputFile,
                 << "    Compression Ratio          : " << compressionRatio << "\n";
         }
         if ( block.compressionType() == deflate::CompressionType::DYNAMIC_HUFFMAN ) {
-            const VectorView<uint8_t> precodeCL{ block.precodeCL().data(), block.precodeCL().size() };
-            const VectorView<uint8_t> distanceCL{ block.distanceAndLiteralCL().data() + block.codeCounts.literal,
-                                                  block.codeCounts.distance };
-            const VectorView<uint8_t> literalCL{ block.distanceAndLiteralCL().data(), block.codeCounts.literal };
+            const std::span<const uint8_t> precodeCL{ block.precodeCL().data(), block.precodeCL().size() };
+            const std::span<const uint8_t> distanceCL{ block.distanceAndLiteralCL().data() + block.codeCounts.literal,
+                                                       block.codeCounts.distance };
+            const std::span<const uint8_t> literalCL{ block.distanceAndLiteralCL().data(), block.codeCounts.literal };
 
-            precodeCodings[static_cast<std::vector<uint8_t> >( precodeCL )]++;
-            distanceCodings[static_cast<std::vector<uint8_t> >( distanceCL )]++;
-            literalCodings[static_cast<std::vector<uint8_t> >( literalCL )]++;
+            precodeCodings[std::vector<uint8_t>( precodeCL.begin(), precodeCL.end() )]++;
+            distanceCodings[std::vector<uint8_t>( distanceCL.begin(), distanceCL.end() )]++;
+            literalCodings[std::vector<uint8_t>( literalCL.begin(), literalCL.end() )]++;
 
             precodeCodeLengths.emplace_back( block.codeCounts.precode );
             distanceCodeLengths.emplace_back( block.codeCounts.distance );

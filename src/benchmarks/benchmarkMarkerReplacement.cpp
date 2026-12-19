@@ -6,6 +6,7 @@
 #include <cstring>
 #include <iostream>
 #include <limits>
+#include <span>
 #include <stdexcept>
 #include <string_view>
 #include <vector>
@@ -785,7 +786,7 @@ benchmarkDecodedData( const std::vector<std::uint16_t>& buffer,
                       const size_t                      minimumReplacementSizeForBranchlessLUT )
 {
     deflate::DecodedDataView view;
-    view.dataWithMarkers[0] = VectorView<std::uint16_t>( buffer.data(), buffer.size() );
+    view.dataWithMarkers[0] = std::span<const std::uint16_t>( buffer.data(), buffer.size() );
 
     auto referenceBuffer = buffer;
     replaceInPlace( referenceBuffer, window );
@@ -838,7 +839,7 @@ benchmarkReplaceMarkersStrategies( const std::vector<std::uint16_t>& buffer,
                               20_Ki, 24_Ki, 28_Ki, 32_Ki, 64_Ki, 128_Ki, 256_Ki } ) {
         const std::vector<std::uint16_t> input( buffer.begin(), buffer.begin() + size );
         deflate::DecodedDataView view;
-        view.dataWithMarkers[0] = VectorView<std::uint16_t>( input.data(), input.size() );
+        view.dataWithMarkers[0] = std::span<const std::uint16_t>( input.data(), input.size() );
 
         double mapTime = std::numeric_limits<double>::infinity();
         double lutTime = std::numeric_limits<double>::infinity();

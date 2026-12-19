@@ -2,18 +2,19 @@
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <cstdint>
 #include <cstring>
 #include <iterator>
 #include <limits>
 #include <numeric>
+#include <span>
 #include <type_traits>
 #include <utility>
 #include <vector>
 
 #include <core/common.hpp>
 #include <core/FasterVector.hpp>
-#include <core/VectorView.hpp>
 
 #include "CompressedVector.hpp"
 #include "DecodedDataView.hpp"
@@ -38,7 +39,7 @@ struct AppendStatistics
 struct DecodedData
 {
 public:
-    using WindowView = VectorView<uint8_t>;
+    using WindowView = std::span<const uint8_t>;
 
     class Iterator
     {
@@ -279,7 +280,7 @@ public:
         return dataWithMarkers;
     }
 
-    [[nodiscard]] const std::vector<VectorView<uint8_t> >&
+    [[nodiscard]] const std::vector<std::span<const uint8_t> >&
     getData() const noexcept
     {
         return data;
@@ -298,7 +299,7 @@ private:
     std::vector<MarkerVector> dataWithMarkers;
     std::vector<MarkerVector> reusedDataBuffers;
     std::vector<DecodedVector> dataBuffers;
-    std::vector<VectorView<uint8_t> > data;
+    std::vector<std::span<const uint8_t> > data;
 };
 
 
@@ -446,8 +447,8 @@ DecodedData::replaceMarkers( WindowView const& window,
     }
     std::swap( reusedDataBuffers, dataWithMarkers );
 
-    /* Prepend a VectorView to @ref data for each reused chunk buffer. */
-    std::vector<VectorView<uint8_t> > dataViews;
+    /* Prepend a std::span to @ref data for each reused chunk buffer. */
+    std::vector<std::span<const uint8_t> > dataViews;
     dataViews.reserve( reusedDataBuffers.size() + data.size() );
     for ( auto& chunk : reusedDataBuffers ) {
         /**
@@ -580,7 +581,7 @@ DecodedData::cleanUnmarkedData()
 
         const auto sizeWithoutMarkers = static_cast<size_t>( std::distance( toDowncast.rbegin(), marker ) );
         auto downcasted = dataBuffers.emplace( dataBuffers.begin(), sizeWithoutMarkers );
-        data.insert( data.begin(), VectorView<uint8_t>( downcasted->data(), downcasted->size() ) );
+        data.insert( data.begin(), std::span<const uint8_t>( downcasted->data(), downcasted->size() ) );
         std::transform( marker.base(), toDowncast.end(), downcasted->begin(),
                         [] ( auto symbol ) { return static_cast<uint8_t>( symbol ); } );
 
