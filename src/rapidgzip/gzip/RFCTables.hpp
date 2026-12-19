@@ -49,7 +49,7 @@ calculateDistance( uint16_t distance ) noexcept
 
 using DistanceLUT = std::array<uint16_t, 30>;
 
-[[nodiscard]] constexpr DistanceLUT
+[[nodiscard]] consteval DistanceLUT
 createDistanceLUT() noexcept
 {
     DistanceLUT result{};
@@ -81,7 +81,7 @@ calculateLength( uint16_t code ) noexcept
 
 using LengthLUT = std::array<uint16_t, 285 - 261>;
 
-[[nodiscard]] constexpr LengthLUT
+[[nodiscard]] consteval LengthLUT
 createLengthLUT() noexcept
 {
     LengthLUT result{};

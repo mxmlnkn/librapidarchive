@@ -26,7 +26,7 @@ using CRC32LookupTable = std::array<uint32_t, 256>;
 static constexpr uint32_t CRC32_GENERATOR_POLYNOMIAL{ 0xEDB88320U };
 
 
-[[nodiscard]] constexpr CRC32LookupTable
+[[nodiscard]] consteval CRC32LookupTable
 createCRC32LookupTable() noexcept
 {
     CRC32LookupTable table{};

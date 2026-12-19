@@ -13,7 +13,7 @@ namespace bzip2
 using CRC32LookupTable = std::array<uint32_t, 256>;
 
 
-[[nodiscard]] constexpr CRC32LookupTable
+[[nodiscard]] consteval CRC32LookupTable
 createCRC32LookupTable() noexcept
 {
     constexpr auto littleEndian{ false };
@@ -68,7 +68,7 @@ static_assert( ( BZIP2_CRC_SLICES == 1 ) || ( BZIP2_CRC_SLICES == 4 ) || ( BZIP2
  *         is the ordinary byte-wise table.
  */
 template<unsigned int SLICE_SIZE>
-[[nodiscard]] constexpr std::array<CRC32LookupTable, SLICE_SIZE>
+[[nodiscard]] consteval std::array<CRC32LookupTable, SLICE_SIZE>
 createCRC32SliceTables() noexcept
 {
     std::array<CRC32LookupTable, SLICE_SIZE> tables{};
