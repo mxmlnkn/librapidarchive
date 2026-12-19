@@ -488,7 +488,7 @@ private:
             }
         }
 
-        if ( startChunk > std::numeric_limits<size_t>::max() ) {
+        if ( !std::in_range<size_t>( startChunk ) ) {
             throw std::logic_error( "Byte offset overflows the maximum addressable chunk index." );
         }
         return static_cast<size_t>( startChunk );

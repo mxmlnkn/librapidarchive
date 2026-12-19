@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <limits>
 #include <stdexcept>
+#include <utility>
 
 #include <core/common.hpp>
 #include <core/VectorView.hpp>
@@ -205,7 +206,7 @@ struct MapMarkers
     [[nodiscard]] constexpr uint8_t
     operator()( uint16_t value ) const
     {
-        if ( value <= std::numeric_limits<uint8_t>::max() ) {
+        if ( std::in_range<uint8_t>( value ) ) {
             return static_cast<uint8_t>( value );
         }
 

@@ -1590,7 +1590,7 @@ Block<ENABLE_STATISTICS>::appendToWindow( Window&                     window,
     constexpr bool containsMarkerBytes = std::is_same_v<std::decay_t<typename Window::value_type>, uint16_t>;
 
     if constexpr ( containsMarkerBytes ) {
-        if ( decodedSymbol > std::numeric_limits<uint8_t>::max() ) {
+        if ( !std::in_range<uint8_t>( decodedSymbol ) ) {
             m_distanceToLastMarkerByte = 0;
         } else {
             ++m_distanceToLastMarkerByte;
@@ -1768,7 +1768,7 @@ Block<ENABLE_STATISTICS>::resolveBackreference( Window&        window,
 
             if constexpr ( containsMarkerBytes ) {
                 /* Every copied symbol is the same, so the last marker is the last copy for a marker source. */
-                if ( copiedSymbol > std::numeric_limits<uint8_t>::max() ) {
+                if ( !std::in_range<uint8_t>( copiedSymbol ) ) {
                     m_distanceToLastMarkerByte = 0;
                 } else {
                     m_distanceToLastMarkerByte += length;
@@ -2395,7 +2395,7 @@ Block<ENABLE_STATISTICS>::setInitialWindow( VectorView<uint8_t> const& initialWi
         const auto narrow =
             [] ( const uint16_t value )
             {
-                assert( value <= std::numeric_limits<uint8_t>::max() );
+                assert( std::in_range<uint8_t>( value ) );
                 return static_cast<uint8_t>( value );
             };
         const auto firstCount = std::min( validCount, WINDOW_SIZE - sourceOffset );

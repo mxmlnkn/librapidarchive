@@ -524,7 +524,7 @@ rapidgzipCLI( int                  argc,
         const auto chunkSizeKiB = parsedArgs["chunk-size"].as<unsigned int>();
         const auto chunkSizeBytes = checkedMultiply( static_cast<uint64_t>( chunkSizeKiB ),
                                                      static_cast<uint64_t>( 1_Ki ) );
-        if ( !chunkSizeBytes || ( *chunkSizeBytes > std::numeric_limits<size_t>::max() ) ) {
+        if ( !chunkSizeBytes || !std::in_range<size_t>( *chunkSizeBytes ) ) {
             std::cerr << "Invalid chunk size: " << chunkSizeKiB << " KiB does not fit into size_t!\n";
             return 1;
         }
@@ -553,8 +553,7 @@ rapidgzipCLI( int                  argc,
             try {
                 const auto ranges = parseFileRanges( parsedArgs["ranges"].as<std::string>() );
                 for ( const auto& range : ranges ) {
-                    if ( !range.offsetIsLine
-                         && ( range.offset > static_cast<uint64_t>( std::numeric_limits<long long int>::max() ) ) ) {
+                    if ( !range.offsetIsLine && !std::in_range<long long int>( range.offset ) ) {
                         std::cerr << "Range offset out of range: " << range.offset << "\n";
                         return 1;
                     }

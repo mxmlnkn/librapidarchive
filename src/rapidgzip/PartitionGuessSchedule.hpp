@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <utility>
 
 #include <core/common.hpp>
 
@@ -86,7 +87,7 @@ public:
         }
 
         const auto indexOutside = partitionIndex - first;
-        if ( indexOutside > std::numeric_limits<size_t>::max() ) {
+        if ( !std::in_range<size_t>( indexOutside ) ) {
             return std::nullopt;
         }
         return static_cast<size_t>( indexOutside );

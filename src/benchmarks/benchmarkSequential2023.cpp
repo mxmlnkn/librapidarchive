@@ -941,7 +941,7 @@ benchmarkApplyWindow()
     for ( auto& x : data ) {
         do {
             x = static_cast<uint16_t>( rand() );
-        } while ( ( x > std::numeric_limits<uint8_t>::max() ) && ( x < rapidgzip::deflate::MAX_WINDOW_SIZE ) );
+        } while ( !std::in_range<uint8_t>( x ) && ( x < rapidgzip::deflate::MAX_WINDOW_SIZE ) );
     }
     std::vector<uint8_t> window( 32_Ki );
     for ( auto& x : window ) {

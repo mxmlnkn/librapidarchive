@@ -775,13 +775,13 @@ writeGzipIndex( const GzipIndex&                                              in
         std::adjacent_difference( uncompressedOffsets.begin(), uncompressedOffsets.end(), uncompressedOffsets.begin() );
         const auto minSpacing = std::accumulate( uncompressedOffsets.begin() + 1, uncompressedOffsets.end(),
                                                  uint64_t( 0 ), [] ( auto a, auto b ) { return std::min( a, b ); } );
-        if ( minSpacing > std::numeric_limits<uint32_t>::max() ) {
+        if ( !std::in_range<uint32_t>( minSpacing ) ) {
             throw std::invalid_argument( "Checkpoint spacing does not fit into the index format!" );
         }
         checkpointSpacing = std::max( windowSizeInBytes, static_cast<uint32_t>( minSpacing ) );
     }
 
-    if ( checkpoints.size() > std::numeric_limits<uint32_t>::max() ) {
+    if ( !std::in_range<uint32_t>( checkpoints.size() ) ) {
         throw std::invalid_argument( "Too many checkpoints for the index format!" );
     }
 

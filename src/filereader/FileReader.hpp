@@ -8,6 +8,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include <core/common.hpp>
 
@@ -128,7 +129,7 @@ public:
     std::uintmax_t
     seekTo( uint64_t offset )
     {
-        if ( offset > static_cast<uint64_t>( std::numeric_limits<long long int>::max() ) ) {
+        if ( !std::in_range<long long int>( offset ) ) {
             throw std::invalid_argument( "Value " + std::to_string( offset ) + " out of range of long long int!" );
         }
         return seek( static_cast<long long int>( offset ) );
@@ -163,10 +164,9 @@ protected:
     addOffsetToUnsignedPosition( const std::uintmax_t position,
                                  const long long int  offset )
     {
-        constexpr auto MAX_SIGNED = static_cast<std::uintmax_t>( std::numeric_limits<long long int>::max() );
         if ( offset >= 0 ) {
             const auto target = checkedAddition( position, static_cast<std::uintmax_t>( offset ) );
-            if ( !target || ( *target > MAX_SIGNED ) ) {
+            if ( !target || !std::in_range<long long int>( *target ) ) {
                 throw std::out_of_range( "Resolved seek offset does not fit into long long int!" );
             }
             return static_cast<long long int>( *target );
@@ -177,14 +177,14 @@ protected:
         if ( magnitude > position ) {
             const auto difference = magnitude - position;
             /* The difference is at most 2^63, which is LLONG_MIN when negated. */
-            if ( difference > MAX_SIGNED ) {
+            if ( !std::in_range<long long int>( difference ) ) {
                 return std::numeric_limits<long long int>::lowest();
             }
             return -static_cast<long long int>( difference );
         }
 
         const auto target = position - magnitude;
-        if ( target > MAX_SIGNED ) {
+        if ( !std::in_range<long long int>( target ) ) {
             throw std::out_of_range( "Resolved seek offset does not fit into long long int!" );
         }
         return static_cast<long long int>( target );

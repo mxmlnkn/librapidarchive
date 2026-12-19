@@ -2,6 +2,7 @@
 
 #include <limits>
 #include <ostream>
+#include <utility>
 #include <vector>
 
 #include "FileReader.hpp"
@@ -212,7 +213,7 @@ private:
     [[nodiscard]] static pos_type
     toPosition( const uintmax_t offset )
     {
-        if ( offset > static_cast<uintmax_t>( std::numeric_limits<off_type>::max() ) ) {
+        if ( !std::in_range<off_type>( offset ) ) {
             throw std::out_of_range( "File position does not fit into std::streamoff!" );
         }
         return static_cast<pos_type>( static_cast<off_type>( offset ) );

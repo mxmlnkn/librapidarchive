@@ -576,7 +576,7 @@ DecodedData::cleanUnmarkedData()
         /* Try to not only downcast whole chunks of data but also as many bytes as possible for the last chunk. */
         const auto marker = std::find_if(
             toDowncast.rbegin(), toDowncast.rend(),
-            [] ( auto value ) { return value > std::numeric_limits<uint8_t>::max(); } );
+            [] ( auto value ) { return !std::in_range<uint8_t>( value ); } );
 
         const auto sizeWithoutMarkers = static_cast<size_t>( std::distance( toDowncast.rbegin(), marker ) );
         auto downcasted = dataBuffers.emplace( dataBuffers.begin(), sizeWithoutMarkers );

@@ -62,8 +62,7 @@ compressWithZlib( const VectorView<uint8_t> toCompress,
                   const ContainerFormat     containerFormat = ContainerFormat::GZIP,
                   const int                 compressionLevel = Z_DEFAULT_COMPRESSION )
 {
-    if ( ( toCompress.size() > std::numeric_limits<uInt>::max() )
-         || ( dictionary.size() > std::numeric_limits<uInt>::max() ) ) {
+    if ( !std::in_range<uInt>( toCompress.size() ) || !std::in_range<uInt>( dictionary.size() ) ) {
         throw std::length_error( "zlib input does not fit into its uInt size fields!" );
     }
 
@@ -110,7 +109,7 @@ compressWithZlib( const VectorView<uint8_t> toCompress,
     }
 
     const auto bound = ::deflateBound( &stream, static_cast<uLong>( toCompress.size() ) );
-    if ( bound > std::numeric_limits<uInt>::max() ) {
+    if ( !std::in_range<uInt>( bound ) ) {
         ::deflateEnd( &stream );
         throw std::length_error( "zlib output does not fit into its uInt size fields!" );
     }

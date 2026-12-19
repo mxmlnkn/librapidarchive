@@ -6,6 +6,7 @@
 #include <limits>
 #include <map>
 #include <optional>
+#include <utility>
 
 #include <core/BlockMap.hpp>
 #include <core/FileUtils.hpp>                    // writeAll
@@ -50,7 +51,7 @@ public:
           char* const     outputBuffer         = nullptr,
           const uintmax_t nBytesToRead       = std::numeric_limits<uintmax_t>::max() )
     {
-        if ( ( outputBuffer != nullptr ) && ( nBytesToRead > std::numeric_limits<size_t>::max() ) ) {
+        if ( ( outputBuffer != nullptr ) && !std::in_range<size_t>( nBytesToRead ) ) {
             throw std::invalid_argument( "Requested more bytes than size_t can address for a non-null output buffer!" );
         }
 

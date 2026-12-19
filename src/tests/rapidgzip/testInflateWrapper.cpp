@@ -627,7 +627,7 @@ testReadingPastEnd( const ContainerFormat containerFormat )
 void
 testCompressionRejectsOversizedInput()
 {
-    if ( std::numeric_limits<size_t>::max() <= std::numeric_limits<uint32_t>::max() ) {
+    if ( std::in_range<uint32_t>( std::numeric_limits<size_t>::max() ) ) {
         return;
     }
 

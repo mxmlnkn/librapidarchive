@@ -59,7 +59,7 @@ compressBzip2Stream( const uint8_t* const input,
      * the bound exact instead of wrapping or saturating before the range check. */
     const auto outputSize = rapidgzip::checkedAddition( static_cast<uint64_t>( size ),
                                                         static_cast<uint64_t>( size / 100U ) + uint64_t( 600 ) );
-    if ( !outputSize || ( *outputSize > std::numeric_limits<unsigned int>::max() ) ) {
+    if ( !outputSize || !std::in_range<unsigned int>( *outputSize ) ) {
         throw std::length_error( "bzip2 input or output buffer does not fit into the unsigned int size "
                                  "accepted by libbz2." );
     }

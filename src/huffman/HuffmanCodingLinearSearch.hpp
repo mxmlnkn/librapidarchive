@@ -78,7 +78,8 @@ public:
 
         const auto& bitLengths = m_codeLengths;
         auto bitLengthFrequencies = countFrequencies( bitLengths );
-        if ( codeLengths.size() > std::numeric_limits<std::decay_t<decltype( bitLengthFrequencies[0] )> >::max() ) {
+        using Frequency = std::decay_t<decltype( bitLengthFrequencies[0] )>;
+        if ( !std::in_range<Frequency>( codeLengths.size() ) ) {
             throw std::logic_error( "The frequency count type must fit the count even if all code lengths are equal!" );
         }
 
@@ -162,7 +163,7 @@ public:
         m_codes = std::move( huffmanCodes );
 
     #if 1
-        if ( m_codeLengths.size() > std::numeric_limits<Symbol>::max() ) {
+        if ( !std::in_range<Symbol>( m_codeLengths.size() ) ) {
             throw std::invalid_argument( "The range of the symbol type cannot represent the implied alphabet!" );
         }
 

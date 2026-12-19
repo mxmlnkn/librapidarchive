@@ -844,7 +844,7 @@ testUpdateDistanceToLastMarker()
         [] ( const std::vector<uint16_t>& copied, const size_t previous )
         {
             for ( size_t remaining = copied.size(); remaining > 0; --remaining ) {
-                if ( copied[remaining - 1] > std::numeric_limits<uint8_t>::max() ) {
+                if ( !std::in_range<uint8_t>( copied[remaining - 1] ) ) {
                     return copied.size() - remaining;
                 }
             }

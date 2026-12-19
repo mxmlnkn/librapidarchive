@@ -642,7 +642,7 @@ compressWithIsal( const VectorView<uint8_t> toCompress,
 {
     const auto inputSize = static_cast<uint64_t>( toCompress.size() );
     if ( ( inputSize > std::numeric_limits<uint32_t>::max() - 1000U )
-         || ( dictionary.size() > std::numeric_limits<uint32_t>::max() ) ) {
+         || !std::in_range<uint32_t>( dictionary.size() ) ) {
         throw std::length_error( "ISA-L input or dictionary does not fit into its uint32_t size fields!" );
     }
 
@@ -657,7 +657,7 @@ compressWithIsal( const VectorView<uint8_t> toCompress,
     const auto storedBlockCount =
         std::max<uint64_t>( 1U, ( inputSize + MAX_STORED_BLOCK_SIZE - 1U ) / MAX_STORED_BLOCK_SIZE );
     const auto maxCompressedSize = inputSize + STORED_BLOCK_HEADER_SIZE * storedBlockCount + GZIP_WRAPPER_OVERHEAD;
-    if ( maxCompressedSize > std::numeric_limits<uint32_t>::max() ) {
+    if ( !std::in_range<uint32_t>( maxCompressedSize ) ) {
         throw std::length_error( "ISA-L worst-case output does not fit into its uint32_t size field!" );
     }
     ResultContainer compressed( static_cast<size_t>( maxCompressedSize ) );
@@ -729,8 +729,7 @@ inflateWithIsal( const Container& toDecompress,
                  const size_t     decompressedSize,
                  const FileType   fileType = FileType::GZIP )
 {
-    if ( ( toDecompress.size() > std::numeric_limits<uint32_t>::max() )
-         || ( decompressedSize > std::numeric_limits<uint32_t>::max() ) ) {
+    if ( !std::in_range<uint32_t>( toDecompress.size() ) || !std::in_range<uint32_t>( decompressedSize ) ) {
         throw std::length_error( "ISA-L input or output does not fit into its uint32_t size fields!" );
     }
 

@@ -120,7 +120,7 @@ pathToWide( const std::string& filePath )
     if ( filePath.empty() ) {
         return {};
     }
-    if ( filePath.size() > static_cast<size_t>( std::numeric_limits<int>::max() ) ) {
+    if ( !std::in_range<int>( filePath.size() ) ) {
         throw std::invalid_argument( "File path is too long!" );
     }
 
@@ -301,8 +301,7 @@ fileSeek( std::FILE*    file,
     /* On native Windows, std::fseek STILL (2025!) cannot handle files > 4 GiB because 'long int' is 32-bit! */
     const auto returnCode = _fseeki64( file, offset, origin );
 #else
-    if ( ( offset > static_cast<long long int>( std::numeric_limits<off_t>::max() ) )
-         || ( offset < static_cast<long long int>( std::numeric_limits<off_t>::lowest() ) ) ) {
+    if ( !std::in_range<off_t>( offset ) ) {
         throw std::out_of_range( "Seek offset does not fit into off_t." );
     }
 
@@ -1197,12 +1196,12 @@ private:
     truncateFile( const int fileDescriptor, const uintmax_t size ) noexcept
     {
     #if defined( _WIN32 )
-        if ( size > static_cast<uintmax_t>( std::numeric_limits<std::int64_t>::max() ) ) {
+        if ( !std::in_range<std::int64_t>( size ) ) {
             return EOVERFLOW;
         }
         return ( _chsize_s( fileDescriptor, static_cast<std::int64_t>( size ) ) == 0 ) ? 0 : errno;
     #else
-        if ( size > static_cast<uintmax_t>( std::numeric_limits<off_t>::max() ) ) {
+        if ( !std::in_range<off_t>( size ) ) {
             return EOVERFLOW;
         }
         return ( ::ftruncate( fileDescriptor, static_cast<off_t>( size ) ) == 0 ) ? 0 : errno;

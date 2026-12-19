@@ -805,7 +805,7 @@ Block::readTrees()
                     break;
                 }
             }
-            if ( hh > std::numeric_limits<uint8_t>::max() ) {
+            if ( !std::in_range<uint8_t>( hh ) ) {
                 std::stringstream msg;
                 msg << "[BZip2 block header] The read code length is unexpectedly large: " << hh;
                 throw std::logic_error( std::move( msg ).str() );
