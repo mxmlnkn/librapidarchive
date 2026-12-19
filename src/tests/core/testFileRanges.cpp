@@ -15,23 +15,32 @@ testFileRanges()
 {
     REQUIRE_EQUAL( parseFileRanges( "" ), FileRanges{} );
     REQUIRE_EQUAL( parseFileRanges( "  " ), FileRanges{} );
-    REQUIRE_EQUAL( parseFileRanges( "1@0" ), ( FileRanges{ FileRange{ 0, 1 } } ) );
-    REQUIRE_EQUAL( parseFileRanges( "1B@0" ), ( FileRanges{ FileRange{ 0, 1 } } ) );
-    REQUIRE_EQUAL( parseFileRanges( "1 B@0" ), ( FileRanges{ FileRange{ 0, 1 } } ) );
-    REQUIRE_EQUAL( parseFileRanges( "1 kB@ 2 kiB" ), ( FileRanges{ FileRange{ 2048, 1000 } } ) );
-    REQUIRE_EQUAL( parseFileRanges( "1 MB@ 2 MiB" ), ( FileRanges{ FileRange{ 2ULL << 20U, 1000'000 } } ) );
-    REQUIRE_EQUAL( parseFileRanges( "1 GB@ 2 GiB" ), ( FileRanges{ FileRange{ 2ULL << 30U, 1000'000'000 } } ) );
-    REQUIRE_EQUAL( parseFileRanges( "1k@2ki" ), ( FileRanges{ FileRange{ 2048, 1000 } } ) );
-    REQUIRE_EQUAL( parseFileRanges( "1M@2Mi" ), ( FileRanges{ FileRange{ 2ULL << 20U, 1000'000 } } ) );
-    REQUIRE_EQUAL( parseFileRanges( "1G@2Gi" ), ( FileRanges{ FileRange{ 2ULL << 30U, 1000'000'000 } } ) );
-    REQUIRE_EQUAL( parseFileRanges( "  1  @  0  " ), ( FileRanges{ FileRange{ 0, 1 } } ) );
-    REQUIRE_EQUAL( parseFileRanges( " ,, 1  @  4  , 2@3 " ), ( FileRanges{ FileRange{ 4, 1 }, FileRange{ 3, 2 } } ) );
-    REQUIRE_EQUAL( parseFileRanges( "1L@2" ), ( FileRanges{ FileRange{ 2, 1, false, true } } ) );
-    REQUIRE_EQUAL( parseFileRanges( "1@2KiL" ), ( FileRanges{ FileRange{ 2048, 1, true, false } } ) );
+    REQUIRE_EQUAL( parseFileRanges( "1@0" ), ( FileRanges{ FileRange{ .offset = 0, .size = 1 } } ) );
+    REQUIRE_EQUAL( parseFileRanges( "1B@0" ), ( FileRanges{ FileRange{ .offset = 0, .size = 1 } } ) );
+    REQUIRE_EQUAL( parseFileRanges( "1 B@0" ), ( FileRanges{ FileRange{ .offset = 0, .size = 1 } } ) );
+    REQUIRE_EQUAL( parseFileRanges( "1 kB@ 2 kiB" ), ( FileRanges{ FileRange{ .offset = 2048, .size = 1000 } } ) );
+    REQUIRE_EQUAL( parseFileRanges( "1 MB@ 2 MiB" ),
+                   ( FileRanges{ FileRange{ .offset = 2ULL << 20U, .size = 1000'000 } } ) );
+    REQUIRE_EQUAL( parseFileRanges( "1 GB@ 2 GiB" ),
+                   ( FileRanges{ FileRange{ .offset = 2ULL << 30U, .size = 1000'000'000 } } ) );
+    REQUIRE_EQUAL( parseFileRanges( "1k@2ki" ), ( FileRanges{ FileRange{ .offset = 2048, .size = 1000 } } ) );
+    REQUIRE_EQUAL( parseFileRanges( "1M@2Mi" ),
+                   ( FileRanges{ FileRange{ .offset = 2ULL << 20U, .size = 1000'000 } } ) );
+    REQUIRE_EQUAL( parseFileRanges( "1G@2Gi" ),
+                   ( FileRanges{ FileRange{ .offset = 2ULL << 30U, .size = 1000'000'000 } } ) );
+    REQUIRE_EQUAL( parseFileRanges( "  1  @  0  " ), ( FileRanges{ FileRange{ .offset = 0, .size = 1 } } ) );
+    REQUIRE_EQUAL( parseFileRanges( " ,, 1  @  4  , 2@3 " ),
+                   ( FileRanges{ FileRange{ .offset = 4, .size = 1 }, FileRange{ .offset = 3, .size = 2 } } ) );
+    REQUIRE_EQUAL( parseFileRanges( "1L@2" ),
+                   ( FileRanges{ FileRange{ .offset = 2, .size = 1, .offsetIsLine = false, .sizeIsLine = true } } ) );
+    REQUIRE_EQUAL( parseFileRanges( "1@2KiL" ),
+                   ( FileRanges{ FileRange{ .offset = 2048, .size = 1, .offsetIsLine = true,
+                                            .sizeIsLine = false } } ) );
     /* The infinity branch must not inherit the line flag from the previous tuple. */
     REQUIRE_EQUAL( parseFileRanges( "1L@0,inf@2" ),
-                   ( FileRanges{ FileRange{ 0, 1, false, true },
-                                 FileRange{ 2, std::numeric_limits<uint64_t>::max(), false, false } } ) );
+                   ( FileRanges{ FileRange{ .offset = 0, .size = 1, .offsetIsLine = false, .sizeIsLine = true },
+                                 FileRange{ .offset = 2, .size = std::numeric_limits<uint64_t>::max(),
+                                            .offsetIsLine = false, .sizeIsLine = false } } ) );
     REQUIRE_THROWS( parseFileRanges( "a" ) );
     /* The unit factor may not wrap the parsed value. */
     REQUIRE_THROWS( parseFileRanges( "1000000000EiB@0" ) );

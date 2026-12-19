@@ -225,7 +225,7 @@ testFindNthNewline()
 
     const auto makeResult =
         [] ( std::size_t position, uint64_t lineCount ) {
-            return FindNthNewlineResult{ position, lineCount };
+            return FindNthNewlineResult{ .position = position, .remainingLineCount = lineCount };
         };
 
     REQUIRE_EQUAL( findNthNewline( "", 0 ), makeResult( NPOS, 0 ) );

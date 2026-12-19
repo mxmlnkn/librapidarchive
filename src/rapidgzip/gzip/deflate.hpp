@@ -1671,8 +1671,8 @@ Block<ENABLE_STATISTICS>::resolveBackreference( Window&        window,
         const auto decodedBytesInBlock = m_decodedBytes - m_decodedBytesAtBlockStart + nBytesRead;
         if ( distance > decodedBytesInBlock ) {
             m_backreferences.emplace_back( Backreference{
-                    static_cast<uint16_t>( distance - decodedBytesInBlock ),
-                    std::min( length, distance )
+                    .distance = static_cast<uint16_t>( distance - decodedBytesInBlock ),
+                    .length = std::min( length, distance ),
                 } );
         }
     }
@@ -2162,8 +2162,8 @@ Block<ENABLE_STATISTICS>::readInternalCompressedTrackOnly( gzip::BitReader&     
                 const auto decodedBytesInBlock = m_decodedBytes - m_decodedBytesAtBlockStart + nBytesRead;
                 if ( distance > decodedBytesInBlock ) {
                     m_backreferences.emplace_back( Backreference{
-                            static_cast<uint16_t>( distance - decodedBytesInBlock ),
-                            static_cast<uint16_t>( std::min<size_t>( length, distance ) )
+                            .distance = static_cast<uint16_t>( distance - decodedBytesInBlock ),
+                            .length = static_cast<uint16_t>( std::min<size_t>( length, distance ) ),
                         } );
                 }
                 nBytesRead += length;
@@ -2198,8 +2198,8 @@ Block<ENABLE_STATISTICS>::readInternalCompressedTrackOnly( gzip::BitReader&     
             const auto decodedBytesInBlock = m_decodedBytes - m_decodedBytesAtBlockStart + nBytesRead;
             if ( distance > decodedBytesInBlock ) {
                 m_backreferences.emplace_back( Backreference{
-                        static_cast<uint16_t>( distance - decodedBytesInBlock ),
-                        static_cast<uint16_t>( std::min<size_t>( length, distance ) )
+                        .distance = static_cast<uint16_t>( distance - decodedBytesInBlock ),
+                        .length = static_cast<uint16_t>( std::min<size_t>( length, distance ) ),
                     } );
             }
             nBytesRead += length;

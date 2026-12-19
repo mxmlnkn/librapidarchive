@@ -1249,7 +1249,7 @@ public:
 
         /* Empty streams never invoke the read functor but still need an offset 0 entry. */
         if ( m_newlineOffsets.empty() ) {
-            m_newlineOffsets.emplace_back( NewlineOffset{ 0, 0 } );
+            m_newlineOffsets.emplace_back( NewlineOffset{ .lineOffset = 0, .uncompressedOffsetInBytes = 0 } );
         }
     }
 
@@ -1475,7 +1475,7 @@ private:
                 if ( overlapGlobalBegin != 0 ) {
                     throw std::logic_error( "First line offset must start at decoded offset 0!" );
                 }
-                m_newlineOffsets.emplace_back( NewlineOffset{ 0, 0 } );
+                m_newlineOffsets.emplace_back( NewlineOffset{ .lineOffset = 0, .uncompressedOffsetInBytes = 0 } );
             }
 
             const auto& lastLineOffsets = m_newlineOffsets.back();
@@ -1508,7 +1508,8 @@ private:
                 throw std::logic_error( "Got earlier line offset than the last processed one!" );
             }
 
-            m_newlineOffsets.emplace_back( NewlineOffset{ endLineOffset, overlapGlobalEnd } );
+            m_newlineOffsets.emplace_back( NewlineOffset{ .lineOffset = endLineOffset,
+                                                          .uncompressedOffsetInBytes = overlapGlobalEnd } );
         }
     }
 

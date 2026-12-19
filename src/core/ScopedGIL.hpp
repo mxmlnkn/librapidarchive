@@ -64,7 +64,7 @@ public:
     explicit
     ScopedGIL( bool doLock )
     {
-        m_referenceCounters.emplace_back( apply( { /* .locked = */ doLock, /* .exists = */ true } ) );
+        m_referenceCounters.emplace_back( apply( { .locked = doLock, .exists = true } ) );
     }
 
     ~ScopedGIL() noexcept
@@ -93,7 +93,7 @@ private:
         const auto doLock = targetState.locked;
         if ( !doLock && pythonIsFinalizing() ) {
             /* No need to unlock the GIL if it doesn't exist anymore. Should not matter what we return here. */
-            return { /* .locked = */ false, /* .exists = */ false };
+            return { .locked = false, .exists = false };
         }
 
         if ( targetState.locked && !targetState.exists ) {
@@ -131,7 +131,7 @@ private:
 
         const auto wasLocked = isLocked;
         if ( isLocked == doLock ) {
-            return { /* .locked = */ wasLocked, /* .exists = */ true };
+            return { .locked = wasLocked, .exists = true };
         }
 
         PyThreadState* threadState{ nullptr };
@@ -178,7 +178,7 @@ private:
         }
 
         isLocked = doLock;
-        return { /* .locked = */ wasLocked, /* .exists = */ gilExists };
+        return { .locked = wasLocked, .exists = gilExists };
     }
 
 private:

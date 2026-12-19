@@ -685,14 +685,18 @@ testBufferedFileReaderDifferential( const std::string& tmpFileName )
     };
 
     std::vector<FileReaderOperation> operations;
-    operations.emplace_back( FileReaderOperation{ FileReaderOperation::Type::SEEK, 0, false, 0, SEEK_SET } );
+    operations.emplace_back( FileReaderOperation{ .type = FileReaderOperation::Type::SEEK, .seekOffset = 0,
+                                                  .seekOrigin = SEEK_SET } );
 
     /* Explicitly cover every read size with and without a destination buffer. */
     for ( const auto readSize : readSizes ) {
-        operations.emplace_back( FileReaderOperation{ FileReaderOperation::Type::READ, readSize, false, 0, SEEK_SET } );
-        operations.emplace_back( FileReaderOperation{ FileReaderOperation::Type::READ, readSize, true, 0, SEEK_SET } );
+        operations.emplace_back( FileReaderOperation{ .type = FileReaderOperation::Type::READ, .readSize = readSize,
+                                                      .skip = false, .seekOrigin = SEEK_SET } );
+        operations.emplace_back( FileReaderOperation{ .type = FileReaderOperation::Type::READ, .readSize = readSize,
+                                                      .skip = true, .seekOrigin = SEEK_SET } );
     }
-    operations.emplace_back( FileReaderOperation{ FileReaderOperation::Type::SEEK, 0, false, 0, SEEK_SET } );
+    operations.emplace_back( FileReaderOperation{ .type = FileReaderOperation::Type::SEEK, .seekOffset = 0,
+                                                  .seekOrigin = SEEK_SET } );
 
     std::mt19937_64 randomEngine{ 12345 };
     std::uniform_int_distribution<int> operationDistribution( 0, 99 );
@@ -711,8 +715,9 @@ testBufferedFileReaderDifferential( const std::string& tmpFileName )
         if ( operationDistribution( randomEngine ) < 60 ) {
             const auto readSize = readSizes[readSizeDistribution( randomEngine )];
             const auto skip = skipDistribution( randomEngine ) == 0;
-            operations.emplace_back( FileReaderOperation{ FileReaderOperation::Type::READ, readSize, skip, 0,
-                                                          SEEK_SET } );
+            operations.emplace_back( FileReaderOperation{ .type = FileReaderOperation::Type::READ, .readSize = readSize,
+                                                          .skip = skip,
+                                                          .seekOrigin = SEEK_SET } );
             position += static_cast<long long int>( std::min( readSize, FILE_SIZE - static_cast<size_t>( position ) ) );
         } else {
             const auto target = targetPositionDistribution( randomEngine );
@@ -723,7 +728,8 @@ testBufferedFileReaderDifferential( const std::string& tmpFileName )
             } else if ( origin == SEEK_END ) {
                 offset = target - static_cast<long long int>( FILE_SIZE );
             }
-            operations.emplace_back( FileReaderOperation{ FileReaderOperation::Type::SEEK, 0, false, offset, origin } );
+            operations.emplace_back( FileReaderOperation{ .type = FileReaderOperation::Type::SEEK, .seekOffset = offset,
+                                                          .seekOrigin = origin } );
             position = target;
         }
     }

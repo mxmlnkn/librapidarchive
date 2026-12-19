@@ -245,7 +245,8 @@ testBlockSplit()
         chunk2.append( toAppend );
 
         chunk2.finalize( 8 );
-        const std::vector<Subchunk> expected = { Subchunk{ 0, 0, 8, 1 } };
+        const std::vector<Subchunk> expected = { Subchunk{ .encodedOffset = 0, .decodedOffset = 0, .encodedSize = 8,
+                                                           .decodedSize = 1 } };
         REQUIRE( split( chunk2, 1 ) == expected );
         REQUIRE( split( chunk2, 2 ) == expected );
         REQUIRE( split( chunk2, 10 ) == expected );
@@ -254,8 +255,11 @@ testBlockSplit()
     /* Test split of data length == 1024 and 1 block boundary. */
     {
         const size_t encodedEndOffsetInBits = 128;
-        const std::vector<BlockBoundary> blockBoundaries = { BlockBoundary{ encodedEndOffsetInBits, 1024 } };
-        const std::vector<Subchunk> expected = { Subchunk{ 0, 0, encodedEndOffsetInBits, 1024 } };
+        const std::vector<BlockBoundary> blockBoundaries = { BlockBoundary{ .encodedOffset = encodedEndOffsetInBits,
+                                                                            .decodedOffset = 1024 } };
+        const std::vector<Subchunk> expected = { Subchunk{ .encodedOffset = 0, .decodedOffset = 0,
+                                                           .encodedSize = encodedEndOffsetInBits,
+                                                           .decodedSize = 1024 } };
         REQUIRE( splitChunk( 1024, blockBoundaries, encodedEndOffsetInBits, 1 ) == expected );
         REQUIRE( splitChunk( 1024, blockBoundaries, encodedEndOffsetInBits, 1024 ) == expected );
         REQUIRE( splitChunk( 1024, blockBoundaries, encodedEndOffsetInBits, 10000 ) == expected );
@@ -265,16 +269,21 @@ testBlockSplit()
     {
         const size_t encodedEndOffsetInBits = 128;
         const std::vector<BlockBoundary> blockBoundaries = {
-            BlockBoundary{ 30, 300 }, BlockBoundary{ encodedEndOffsetInBits, 1024 }
+            BlockBoundary{ .encodedOffset = 30, .decodedOffset = 300 },
+            BlockBoundary{ .encodedOffset = encodedEndOffsetInBits, .decodedOffset = 1024 }
         };
         {
-            const std::vector<Subchunk> expected = { Subchunk{ 0, 0, encodedEndOffsetInBits, 1024 } };
+            const std::vector<Subchunk> expected = { Subchunk{ .encodedOffset = 0, .decodedOffset = 0,
+                                                               .encodedSize = encodedEndOffsetInBits,
+                                                               .decodedSize = 1024 } };
             REQUIRE( splitChunk( 1024, blockBoundaries, encodedEndOffsetInBits, 1024 ) == expected );
             REQUIRE( splitChunk( 1024, blockBoundaries, encodedEndOffsetInBits, 10000 ) == expected );
         }
 
         const std::vector<Subchunk> expected = {
-            Subchunk{ 0, 0, 30, 300 }, Subchunk{ 30, 300, encodedEndOffsetInBits - 30, 1024 - 300 }
+            Subchunk{ .encodedOffset = 0, .decodedOffset = 0, .encodedSize = 30, .decodedSize = 300 },
+            Subchunk{ .encodedOffset = 30, .decodedOffset = 300, .encodedSize = encodedEndOffsetInBits - 30,
+                      .decodedSize = 1024 - 300 }
         };
         REQUIRE( splitChunk( 1024, blockBoundaries, encodedEndOffsetInBits, 400 ) == expected );
         REQUIRE( splitChunk( 1024, blockBoundaries, encodedEndOffsetInBits, 512 ) == expected );

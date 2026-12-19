@@ -509,7 +509,8 @@ public:
              || ( blockBoundaries.back().encodedOffset != encodedOffset )
              || ( blockBoundaries.back().decodedOffset != decodedOffset ) )
         {
-            blockBoundaries.emplace_back( BlockBoundary{ encodedOffset, decodedOffset } );
+            blockBoundaries.emplace_back( BlockBoundary{ .encodedOffset = encodedOffset,
+                                                         .decodedOffset = decodedOffset } );
             return true;
         }
         return false;

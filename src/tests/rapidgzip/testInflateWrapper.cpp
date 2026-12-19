@@ -485,9 +485,9 @@ testNoProgressAfterStreamEnd()
     };
 
     for ( const auto& testCase : std::vector<TestCase>{
-        { ContainerFormat::GZIP, FileType::GZIP, 10U },
-        { ContainerFormat::ZLIB, FileType::ZLIB, 2U },
-        { ContainerFormat::DEFLATE, FileType::DEFLATE, 0U },
+        { .containerFormat = ContainerFormat::GZIP, .fileType = FileType::GZIP, .headerSize = 10U },
+        { .containerFormat = ContainerFormat::ZLIB, .fileType = FileType::ZLIB, .headerSize = 2U },
+        { .containerFormat = ContainerFormat::DEFLATE, .fileType = FileType::DEFLATE, .headerSize = 0U },
     } )
     {
         const auto compressedData = compressWithZlib(
