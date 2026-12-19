@@ -791,9 +791,11 @@ count( const std::string_view& view ) noexcept
 [[nodiscard]] constexpr size_t
 countNewlines( const std::string_view& view )
 {
-    if ( std::is_constant_evaluated() ) {
+    /* *INDENT-OFF* */
+    if consteval {
         return simd::NewlineCounter::countPortable( view );
     }
+    /* *INDENT-ON* */
     return simd::NewlineCounter::count( view );
 }
 
