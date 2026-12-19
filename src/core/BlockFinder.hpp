@@ -10,6 +10,7 @@
 #include <mutex>
 #include <optional>
 #include <stdexcept>
+#include <stop_token>
 #include <thread>
 #include <utility>
 
@@ -61,20 +62,19 @@ public:
         }
 
         if ( !m_blockFinder.joinable() ) {
-            m_blockFinder = std::jthread( [this] () { blockFinderMain(); } );
+            m_blockFinder = std::jthread( [this] ( std::stop_token stopToken ) { blockFinderMain( stopToken ); } );
         }
     }
 
     void
     stopThreads()
     {
-        {
-            const std::scoped_lock lock( m_mutex );
-            m_cancelThread = true;
-            m_changed.notify_all();
-        }
-
         if ( m_blockFinder.joinable() ) {
+            {
+                const std::scoped_lock lock( m_mutex );
+                m_blockFinder.request_stop();
+                m_changed.notify_all();
+            }
         #ifdef WITH_PYTHON_SUPPORT
             /* The finder thread reacquires the GIL when its find() call returns. A caller such as close()
              * or joinThreads() may hold it, which would deadlock this join. */
@@ -83,7 +83,6 @@ public:
             m_blockFinder.join();
         }
         m_blockFinder = std::jthread{};
-        m_cancelThread = false;
 
         if ( m_rawBlockFinder ) {
             m_rawBlockFinder->stopThreads();
@@ -182,19 +181,19 @@ public:
 
 private:
     void
-    blockFinderMain()
+    blockFinderMain( const std::stop_token& stopToken )
     try
     {
-        while ( !m_cancelThread ) {
+        while ( !stopToken.stop_requested() ) {
             std::unique_lock lock( m_mutex );
             /* m_blockOffsets.size() will only grow, so we don't need to be notified when it changes! */
             m_changed.wait(
                 lock,
-                [this] {
-                    return m_cancelThread
+                [this, &stopToken] {
+                    return stopToken.stop_requested()
                            || ( m_blockOffsets.size() <= m_highestRequestedBlockNumber + m_prefetchCount );
                 } );
-            if ( m_cancelThread ) {
+            if ( stopToken.stop_requested() ) {
                 break;
             }
 
@@ -244,7 +243,6 @@ private:
     const size_t m_prefetchCount = 3ULL * std::thread::hardware_concurrency();
 
     std::unique_ptr<RawBlockFinder> m_rawBlockFinder;
-    std::atomic<bool> m_cancelThread{ false };
 
     std::jthread m_blockFinder;
 };
