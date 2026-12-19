@@ -443,7 +443,8 @@ public:
          * with function arguments! @see https://en.cppreference.com/w/cpp/language/copy_elision
          * > In a return statement, when the operand is the name of a non-volatile object with automatic
          * > storage duration, **which isn't a function parameter** [...]
-         * And that is only the non-mandatory copy elision, which isn't even guaranteed in C++17!
+         * And that is only the non-mandatory copy elision, which isn't guaranteed in C++23 either!
+         * Since C++20, rvalue-reference parameters are implicitly movable (P0527R1).
          */
         return std::move( result );
     }

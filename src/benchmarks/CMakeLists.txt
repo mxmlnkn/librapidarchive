@@ -144,7 +144,7 @@ endif()
 add_executable(empiricalFalsePositiveRate EXCLUDE_FROM_ALL)
 target_sources(empiricalFalsePositiveRate PRIVATE ${CMAKE_CURRENT_LIST_DIR}/empiricalFalsePositiveRate.cpp)
 target_link_libraries(empiricalFalsePositiveRate PRIVATE librapidgzip)
-target_compile_features(empiricalFalsePositiveRate INTERFACE cxx_std_20)
+target_compile_features(empiricalFalsePositiveRate INTERFACE cxx_std_23)
 
 
 add_executable(benchmarkSequential2023)

@@ -26,7 +26,7 @@ target_link_libraries(librapidgzip INTERFACE
     core
     rapidgzip::chunkdecoding
 )
-target_compile_features(librapidgzip INTERFACE cxx_std_20)
+target_compile_features(librapidgzip INTERFACE cxx_std_23)
 target_compile_definitions(librapidgzip INTERFACE LIBRAPIDARCHIVE_WITH_ZLIB)
 if(LIBRAPIDARCHIVE_WITH_ISAL)
     target_compile_definitions(librapidgzip INTERFACE LIBRAPIDARCHIVE_WITH_ISAL)

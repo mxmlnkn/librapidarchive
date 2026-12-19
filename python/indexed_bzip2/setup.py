@@ -148,8 +148,8 @@ class Build(build_ext):
             cppCompileArgs = [
                 '-fconstexpr-ops-limit=99000100',
                 '-fconstexpr-steps=99000100',
-                '-std=c++20',
-                '/std:c++20',
+                '-std=c++23',
+                '/std:c++23',
             ]
             cppPostArgs = kwargs.get('extra_postargs', [])
             cPostArgs = [argument for argument in cppPostArgs if argument not in cppCompileArgs]
@@ -168,7 +168,7 @@ class Build(build_ext):
 
         for ext in self.extensions:
             ext.extra_compile_args = [
-                '-std=c++20',
+                '-std=c++23',
                 '-O3',
                 '-DNDEBUG',
                 '-DWITH_PYTHON_SUPPORT',
@@ -217,7 +217,7 @@ class Build(build_ext):
 
             elif self.compiler.compiler_type == 'msvc':
                 ext.extra_compile_args = [
-                    '/std:c++20',
+                    '/std:c++23',
                     '/experimental:c11atomics',
                     '/O2',
                     '/DNDEBUG',
@@ -225,7 +225,7 @@ class Build(build_ext):
                     '/constexpr:steps99000100',
                 ]
             else:
-                # The default limit is ~33 M (1<<25) and 99 M seem to be enough to compile currently on GCC 11.
+                # The default limit is ~33 M (1<<25) and 99 M seem to be enough to compile with GCC 12.
                 if supportsFlag(self.compiler, '-fconstexpr-ops-limit=99000100'):
                     ext.extra_compile_args += ['-fconstexpr-ops-limit=99000100']
                 elif supportsFlag(self.compiler, '-fconstexpr-steps=99000100'):

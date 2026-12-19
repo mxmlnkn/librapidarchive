@@ -235,7 +235,7 @@ public:
     /**
      * Waits until at least one task has completed since @p observedCompletedTaskCount, the pool is
      * stopped, or the timeout expires. This is the pool-level equivalent of std::when_any (C++26),
-     * reduced to the only fact the prefetch pipeline needs: that some task completed. C++17 has no
+     * reduced to the only fact the prefetch pipeline needs: that some task completed. C++23 has no
      * when_any or future continuation, so a single std::future cannot observe the other in-flight
      * tasks; polling one future every few milliseconds was the old workaround.
      *

@@ -79,8 +79,13 @@ if [[ "${project}" == "rapidgzip" ]]; then
     export CIBW_BEFORE_ALL_LINUX="${CIBW_BEFORE_ALL_LINUX:-uname -a; if command -v yum >/dev/null; then yum install -y nasm; elif command -v apk >/dev/null; then apk add nasm; fi}"
 fi
 
-# manylinux_2_31 for armv7l ships GCC 9, which cannot compile C++20.
+# manylinux_2_31 for armv7l ships GCC 9 and manylinux_2_35 ships GCC 11, neither of which can compile
+# C++23. Install the GCC 12 package from the manylinux_2_35 Ubuntu repositories for armv7l.
 export CIBW_MANYLINUX_ARMV7L_IMAGE="${CIBW_MANYLINUX_ARMV7L_IMAGE:-manylinux_2_35}"
+if [[ "${arch}" == "armv7l" ]]; then
+    armv7l_gcc12='if command -v apt-get >/dev/null; then DEBIAN_FRONTEND=noninteractive apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y g++-12 && mkdir -p /opt/clang/bin && ln -sf /usr/bin/gcc-12 /opt/clang/bin/gcc && ln -sf /usr/bin/g++-12 /opt/clang/bin/g++; fi'
+    export CIBW_BEFORE_ALL_LINUX="${CIBW_BEFORE_ALL_LINUX:+${CIBW_BEFORE_ALL_LINUX}; }${armv7l_gcc12}"
+fi
 export CIBW_ARCHS_LINUX="${arch}"
 export CIBW_BUILD="${build}"
 export CIBW_CONTAINER_ENGINE="${engine}"

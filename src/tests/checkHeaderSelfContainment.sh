@@ -29,7 +29,7 @@ git ls-tree -r -z --name-only HEAD | 'grep' -z -E '[.]hpp$' |
 
         printf "#include <%s>\nint main() { return 0; }\n" "$header" > "$source"
 
-        if ! "$compiler" -std=c++20 -fsyntax-only \
+        if ! "$compiler" -std=c++23 -fsyntax-only \
             -I"$repoRoot/src" \
             -I"$repoRoot/src/external/cxxopts/include" \
             -I"$repoRoot/src/external/libsais/include" \

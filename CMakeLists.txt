@@ -1,5 +1,5 @@
-cmake_minimum_required(VERSION 3.17)
-# CMake 3.17 added LibArchive::LibArchive target to FindLibArchive
+cmake_minimum_required(VERSION 3.20)
+# CMake 3.17 added LibArchive::LibArchive target to FindLibArchive, 3.20 added cxx_std_23.
 
 # libsais and the vendored bzip2 are C sources. Do not rely on zlib-ng, ISA-L, or rpmalloc
 # enabling C as a side effect because each of them can be disabled.
@@ -136,9 +136,9 @@ add_compile_options(
     "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/bigobj>"
 )
 
-# I had some issues with the per-target enabling of C++20 not working on Windows -.-. This works.
+# I had some issues with the per-target enabling of C++23 not working on Windows -.-. This works.
 if(LIBRAPIDARCHIVE_BUILD_TESTS OR LIBRAPIDARCHIVE_BUILD_BENCHMARKS)
-    add_compile_options("$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/std:c++20>")
+    add_compile_options("$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/std:c++23>")
 endif()
 
 # AFL++'s compiler wrapper treats -fcf-protection as an LTO request and emits LLVM bitcode, which its

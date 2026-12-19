@@ -4,6 +4,7 @@
 #include <atomic>
 #include <cstddef>
 #include <condition_variable>
+#include <exception>
 #include <iterator>
 #include <limits>
 #include <memory>

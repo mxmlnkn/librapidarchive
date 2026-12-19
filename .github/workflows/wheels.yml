@@ -32,8 +32,8 @@ jobs:
         # manylinux_2_24, which is newer than manylinux2014, is not supported because it comes with GCC 5.3,
         # which cannot compile C++17 code. Just why?
         # https://github.com/pypa/manylinux/issues/1012
-        # manylinux_2_28 ships a C++20-capable GCC and supports i686.
-        # manylinux_2_31 for armv7l ships GCC 9, which cannot compile C++20; manylinux_2_35 ships GCC 11.
+        # manylinux_2_28 ships a C++23-capable GCC and supports i686.
+        # manylinux_2_31 for armv7l ships GCC 9, which lacks C++20 and C++23 support; manylinux_2_35 ships GCC 11 and C++23 wheels install GCC 12.
         # manylinux2010 runs into this problem https://github.com/pypa/cibuildwheel/issues/1001
         # MacOS and Windows ignore the manylinux-image version because they are not Linux.
         include:
@@ -123,6 +123,8 @@ jobs:
         # does not provide released support for it.
         CIBW_BUILD: ${{ matrix.abi3 && 'cp314-*' || 'cp311-* cp312-* cp313-* cp3??t-* pp3*' }}
         CIBW_ENABLE: ${{ !matrix.abi3 && !matrix.qemu && 'pypy' || '' }}
+        CIBW_BEFORE_ALL_LINUX: >-
+          ${{ matrix.archs == 'armv7l' && 'if command -v apt-get >/dev/null; then DEBIAN_FRONTEND=noninteractive apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y g++-12 && mkdir -p /opt/clang/bin && ln -sf /usr/bin/gcc-12 /opt/clang/bin/gcc && ln -sf /usr/bin/g++-12 /opt/clang/bin/g++; fi' || '' }}
         CIBW_ENVIRONMENT: ${{ matrix.abi3 && 'INDEXED_BZIP2_ABI3=enable' || '' }}
         CIBW_TEST_COMMAND: >-
           python -c "import bz2, io, indexed_bzip2;
