@@ -14,4 +14,4 @@ target_sources(libhuffmangzip INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/HuffmanCodingShortBitsMultiCached.hpp
 )
 target_link_libraries(libhuffmangzip INTERFACE core libhuffman)
-target_compile_features(libhuffmangzip INTERFACE cxx_std_17)
+target_compile_features(libhuffmangzip INTERFACE cxx_std_20)

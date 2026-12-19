@@ -85,7 +85,7 @@ jobs:
       if: false
       run: |
         set -o pipefail
-        cppcheck -j $( nproc ) --enable=all --std=c++17 --suppress=unusedFunction --suppress=useStlAlgorithm \
+        cppcheck -j $( nproc ) --enable=all --std=c++20 --suppress=unusedFunction --suppress=useStlAlgorithm \
             -I src/core \
             -I src/indexed_bzip2 \
             -I src/rapidgzip \

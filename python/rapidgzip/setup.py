@@ -429,8 +429,8 @@ class Build(build_ext):
             cppCompileArgs = [
                 '-fconstexpr-ops-limit=99000100',
                 '-fconstexpr-steps=99000100',
-                '-std=c++17',
-                '/std:c++17',
+                '-std=c++20',
+                '/std:c++20',
             ]
             cppPostArgs = kwargs.get('extra_postargs', [])
             postArgs = [x for x in cppPostArgs if x not in cppCompileArgs]
@@ -441,7 +441,7 @@ class Build(build_ext):
                     if 'extra_postargs' in kwargs:
                         if any(name in cSource for name in rpmalloc_sources):
                             kwargs['extra_postargs'] = postArgs + [
-                                argument.replace('c++17', 'c17') for argument in cppPostArgs if 'c++17' in argument
+                                argument.replace('c++20', 'c17') for argument in cppPostArgs if 'c++20' in argument
                             ]
                             if withRpmallocStatistics == 'enable':
                                 kwargs['extra_postargs'].append('-DENABLE_STATISTICS=1')
@@ -516,7 +516,7 @@ class Build(build_ext):
 
         for ext in self.extensions:
             ext.extra_compile_args = [
-                "-std=c++17",
+                "-std=c++20",
                 "-O3",
                 "-D_LARGEFILE64_SOURCE=1",
                 "-D_GLIBCXX_ASSERTIONS",
@@ -564,7 +564,7 @@ class Build(build_ext):
 
             elif self.compiler.compiler_type == 'msvc':
                 ext.extra_compile_args = [
-                    '/std:c++17',
+                    '/std:c++20',
                     '/experimental:c11atomics',
                     '/O2',
                     '/constexpr:steps99000100',

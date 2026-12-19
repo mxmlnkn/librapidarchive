@@ -9,4 +9,4 @@ target_sources(libblockfinder INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/precodecheck/CountAllocatedLeaves.hpp
 )
 target_link_libraries(libblockfinder INTERFACE core)
-target_compile_features(libblockfinder INTERFACE cxx_std_17)
+target_compile_features(libblockfinder INTERFACE cxx_std_20)

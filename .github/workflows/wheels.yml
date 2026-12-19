@@ -32,7 +32,8 @@ jobs:
         # manylinux_2_24, which is newer than manylinux2014, is not supported because it comes with GCC 5.3,
         # which cannot compile C++17 code. Just why?
         # https://github.com/pypa/manylinux/issues/1012
-        # manylinux_2_28 has GCC 11 :3 but it has dropped support for i686 (x86 32-bit).
+        # manylinux_2_28 ships a C++20-capable GCC and supports i686.
+        # manylinux_2_31 for armv7l ships GCC 9, which cannot compile C++20; manylinux_2_35 ships GCC 11.
         # manylinux2010 runs into this problem https://github.com/pypa/cibuildwheel/issues/1001
         # MacOS and Windows ignore the manylinux-image version because they are not Linux.
         include:
@@ -55,7 +56,7 @@ jobs:
           abi3: true
           qemu: true
         - os: ubuntu-26.04
-          manylinux-image: manylinux_2_31
+          manylinux-image: manylinux_2_35
           archs: armv7l
           abi3: true
           qemu: true

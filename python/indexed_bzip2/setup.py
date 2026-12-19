@@ -148,8 +148,8 @@ class Build(build_ext):
             cppCompileArgs = [
                 '-fconstexpr-ops-limit=99000100',
                 '-fconstexpr-steps=99000100',
-                '-std=c++17',
-                '/std:c++17',
+                '-std=c++20',
+                '/std:c++20',
             ]
             cppPostArgs = kwargs.get('extra_postargs', [])
             cPostArgs = [argument for argument in cppPostArgs if argument not in cppCompileArgs]
@@ -168,7 +168,7 @@ class Build(build_ext):
 
         for ext in self.extensions:
             ext.extra_compile_args = [
-                '-std=c++17',
+                '-std=c++20',
                 '-O3',
                 '-DNDEBUG',
                 '-DWITH_PYTHON_SUPPORT',
@@ -217,7 +217,7 @@ class Build(build_ext):
 
             elif self.compiler.compiler_type == 'msvc':
                 ext.extra_compile_args = [
-                    '/std:c++17',
+                    '/std:c++20',
                     '/experimental:c11atomics',
                     '/O2',
                     '/DNDEBUG',

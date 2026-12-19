@@ -55,7 +55,6 @@ target_compile_options(testPrecodeCheck PRIVATE
 
 
 addRapidgzipTest(testDecodedData)
-target_compile_features(testDecodedData INTERFACE cxx_std_20)  # for aggregate initialization
 
 addRapidgzipTest(testGzip)
 addRapidgzipTest(testParallelGzipReader)

@@ -7,4 +7,4 @@ target_sources(libhuffman INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/HuffmanCodingSymbolsPerLength.hpp
 )
 target_link_libraries(libhuffman INTERFACE core)
-target_compile_features(libhuffman INTERFACE cxx_std_17)
+target_compile_features(libhuffman INTERFACE cxx_std_20)

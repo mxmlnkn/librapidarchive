@@ -79,6 +79,8 @@ if [[ "${project}" == "rapidgzip" ]]; then
     export CIBW_BEFORE_ALL_LINUX="${CIBW_BEFORE_ALL_LINUX:-uname -a; if command -v yum >/dev/null; then yum install -y nasm; elif command -v apk >/dev/null; then apk add nasm; fi}"
 fi
 
+# manylinux_2_31 for armv7l ships GCC 9, which cannot compile C++20.
+export CIBW_MANYLINUX_ARMV7L_IMAGE="${CIBW_MANYLINUX_ARMV7L_IMAGE:-manylinux_2_35}"
 export CIBW_ARCHS_LINUX="${arch}"
 export CIBW_BUILD="${build}"
 export CIBW_CONTAINER_ENGINE="${engine}"

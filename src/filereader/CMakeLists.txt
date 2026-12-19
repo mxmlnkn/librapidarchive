@@ -11,4 +11,4 @@ target_sources(filereader INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/Standard.hpp
     ${CMAKE_CURRENT_LIST_DIR}/StreamAdapter.hpp
 )
-target_compile_features(filereader INTERFACE cxx_std_17)
+target_compile_features(filereader INTERFACE cxx_std_20)

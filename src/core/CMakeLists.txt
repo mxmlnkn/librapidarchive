@@ -34,7 +34,7 @@ target_link_libraries(core INTERFACE Threads::Threads filereader)
 if(WIN32)
     target_link_libraries(core INTERFACE psapi)  # for GetProcessMemoryInfo in Memory.hpp
 endif()
-target_compile_features(core INTERFACE cxx_std_17)
+target_compile_features(core INTERFACE cxx_std_20)
 if(LIBRAPIDARCHIVE_WITH_VMSPLICE)
     target_compile_definitions(core INTERFACE LIBRAPIDARCHIVE_WITH_VMSPLICE)
 endif()

@@ -26,4 +26,4 @@ if(LIBRAPIDARCHIVE_WITH_ISAL)
         ISAL::isal
         zlibstatic)
 endif()
-target_compile_features(librapidgzipgzip INTERFACE cxx_std_17)
+target_compile_features(librapidgzipgzip INTERFACE cxx_std_20)
