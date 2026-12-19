@@ -926,8 +926,8 @@ benchmarkApplyWindow( const std::vector<uint16_t>& data,
 
     const auto t0 = now();
     decoded.replaceMarkers( { window.data(), window.size() } );
-    const auto [buffer, size] = *DecodedData::Iterator( decoded );
-    const auto checksum = reinterpret_cast<const uint8_t*>( buffer )[size / 2];
+    const auto buffer = *DecodedData::Iterator( decoded );
+    const auto checksum = buffer[buffer.size() / 2];
 
     return { duration( t0 ), checksum };
 }

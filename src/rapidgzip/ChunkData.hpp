@@ -355,8 +355,8 @@ public:
             const auto toProcessSize = BaseType::dataSize() - alreadyProcessedSize;
             CRC32Calculator crc32;
             for ( auto it = DecodedData::Iterator( *this, 0, toProcessSize ); static_cast<bool>( it ); ++it ) {
-                const auto [buffer, size] = *it;
-                crc32.update( buffer, size );
+                const auto buffer = *it;
+                crc32.update( buffer.data(), buffer.size() );
             }
             crc32s.front().prepend( crc32 );
 
@@ -398,10 +398,10 @@ public:
                 for ( auto it = DecodedData::Iterator( *this, subchunk.decodedOffset, subchunk.decodedSize );
                       static_cast<bool>( it ); ++it )
                 {
-                    const auto& [buffer, size] = *it;
+                    const auto buffer = *it;
                     newlineCount += static_cast<uint64_t>(
-                        std::count( reinterpret_cast<const char*>( buffer ),
-                                    reinterpret_cast<const char*>( buffer ) + size,
+                        std::count( reinterpret_cast<const char*>( buffer.data() ),
+                                    reinterpret_cast<const char*>( buffer.data() ) + buffer.size(),
                                     configuration.newlineCharacter.value() ) );
                 }
                 subchunk.newlineCount = newlineCount;
@@ -476,8 +476,8 @@ public:
             CRC32Calculator crc32;
             /* Iterate over contiguous chunks of memory. */
             for ( auto it = DecodedData::Iterator( *this, 0, toProcessSize ); static_cast<bool>( it ); ++it ) {
-                const auto [buffer, size] = *it;
-                crc32.update( buffer, size );
+                const auto buffer = *it;
+                crc32.update( buffer.data(), buffer.size() );
             }
             /* Note that the data with markers ought not cross footer boundaries because after a footer,
              * a new gzip stream begins, which should be known to not contain any unresolvable backreferences.
@@ -853,8 +853,8 @@ writeAll( const std::shared_ptr<ChunkData>&   chunkData,
     for ( auto it = DecodedData::Iterator( *chunkData, offsetInBlock, dataToWriteSize );
           static_cast<bool>( it ); ++it )
     {
-        const auto& [buffer, size] = *it;
-        const auto errorCode = writeAllToFd( outputFileDescriptor, buffer, size );
+        const auto buffer = *it;
+        const auto errorCode = writeAllToFd( outputFileDescriptor, buffer.data(), buffer.size() );
         if ( errorCode != 0 ) {
             return errorCode;
         }

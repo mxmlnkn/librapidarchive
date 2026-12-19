@@ -809,9 +809,8 @@ benchmarkDecodedData( const std::vector<std::uint16_t>& buffer,
         for ( auto it = deflate::DecodedData::Iterator( data, 0, data.size() );
               static_cast<bool>( it ); ++it )
         {
-            const auto& [viewData, viewSize] = *it;
-            const auto* const bytes = reinterpret_cast<const std::uint8_t*>( viewData );
-            actual.insert( actual.end(), bytes, bytes + viewSize );
+            const auto subview = *it;
+            actual.insert( actual.end(), subview.begin(), subview.end() );
         }
         if ( actual != expected ) {
             throw std::runtime_error( "DecodedData::replaceMarkers result differs from the reference!" );

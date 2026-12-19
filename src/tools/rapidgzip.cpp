@@ -798,8 +798,9 @@ rapidgzipCLI( int                  argc,
                 for ( auto it = DecodedData::Iterator( *chunkData, offsetInChunk, dataToWriteSize );
                       static_cast<bool>( it ); ++it )
                 {
-                    const auto& [buffer, size] = *it;
-                    newlineCount += countNewlines( { reinterpret_cast<const char*>( buffer ), size } );
+                    const auto buffer = *it;
+                    newlineCount += countNewlines(
+                        { reinterpret_cast<const char*>( buffer.data() ), buffer.size() } );
                 }
             }
         };
@@ -940,9 +941,10 @@ rapidgzipCLI( int                  argc,
                         for ( auto it = deflate::DecodedData::Iterator( *chunkData, offsetInChunk, dataToWriteSize );
                               static_cast<bool>( it ); ++it )
                         {
-                            const auto& [buffer, size] = *it;
-                            const auto result = findNthNewline( { reinterpret_cast<const char*>( buffer ), size },
-                                                                remainingLineCount, newlineCharacter );
+                            const auto buffer = *it;
+                            const auto result = findNthNewline(
+                                { reinterpret_cast<const char*>( buffer.data() ), buffer.size() },
+                                remainingLineCount, newlineCharacter );
                             remainingLineCount = result.remainingLineCount;
                             if ( remainingLineCount == 0 ) {
                                 if ( result.position == std::string_view::npos ) {
@@ -955,8 +957,8 @@ rapidgzipCLI( int                  argc,
                                 lastLineOffset += result.position + 1U;
                                 break;
                             }
-                            nBytesRead += size;
-                            lastLineOffset += size;
+                            nBytesRead += buffer.size();
+                            lastLineOffset += buffer.size();
                         }
 
                         if ( nBytesRead > dataToWriteSize ) {

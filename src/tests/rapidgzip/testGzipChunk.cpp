@@ -859,9 +859,9 @@ getDecompressed( const ChunkData& chunkData,
     for ( auto it = rapidgzip::deflate::DecodedData::Iterator( chunkData, decodedOffset );
           static_cast<bool>( it ); ++it )
     {
-        const auto& [buffer, size] = *it;
-        const auto* const byteBuffer = reinterpret_cast<const std::byte*>( buffer );
-        result.insert( result.end(), byteBuffer, byteBuffer + size );
+        const auto buffer = *it;
+        const auto* const byteBuffer = reinterpret_cast<const std::byte*>( buffer.data() );
+        result.insert( result.end(), byteBuffer, byteBuffer + buffer.size() );
     }
     return result;
 }

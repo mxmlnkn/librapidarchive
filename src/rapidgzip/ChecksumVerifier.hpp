@@ -257,8 +257,8 @@ private:
                    const size_t       size )
     {
         for ( auto it = deflate::DecodedData::Iterator( chunkData, offset, size ); it; ++it ) {
-            const auto& [buffer, bufferSize] = *it;
-            adler32.update( buffer, bufferSize );
+            const auto buffer = *it;
+            adler32.update( buffer.data(), buffer.size() );
         }
     }
 

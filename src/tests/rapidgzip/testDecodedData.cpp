@@ -53,14 +53,15 @@ testIterator( const std::vector<size_t>&     chunkSizes,
 
     std::vector<std::pair<const void*, size_t> > iteratedViews;
     for ( auto it = DecodedData::Iterator( decodedData, offset, size ); static_cast<bool>( it ); ++it ) {
-        iteratedViews.emplace_back( *it );
+        const auto view = *it;
+        iteratedViews.emplace_back( view.data(), view.size() );
     }
 
     std::vector<std::pair<const void*, size_t> > expectedViews;
     expectedViews.reserve( expected.size() );
     for ( const auto& chunkRange : expected ) {
-        expectedViews.emplace_back( decodedData.getData().at( chunkRange.chunk ).data() + chunkRange.offset,
-                                    chunkRange.size );
+        const auto& chunk = decodedData.getData().at( chunkRange.chunk );
+        expectedViews.emplace_back( chunk.data() + chunkRange.offset, chunkRange.size );
     }
 
     REQUIRE_EQUAL( iteratedViews, expectedViews );
@@ -416,9 +417,8 @@ testReplaceMarkers()
             for ( auto it = DecodedData::Iterator( data, 0, data.size() );
                   static_cast<bool>( it ); ++it )
             {
-                const auto& [viewData, viewSize] = *it;
-                const auto* const bytes = reinterpret_cast<const std::uint8_t*>( viewData );
-                actual.insert( actual.end(), bytes, bytes + viewSize );
+                const auto view = *it;
+                actual.insert( actual.end(), view.begin(), view.end() );
             }
             return actual;
         };

@@ -546,10 +546,10 @@ public:
                     for ( auto it = DecodedData::Iterator( *chunkData, offsetInBlock, dataToWriteSize );
                           static_cast<bool>( it ); ++it )
                     {
-                        const auto& [buffer, bufferSize] = *it;
+                        const auto buffer = *it;
                         auto* const currentBufferPosition = outputBuffer + nBytesDecoded + nBytesCopied;
-                        std::memcpy( currentBufferPosition, buffer, bufferSize );
-                        nBytesCopied += bufferSize;
+                        std::memcpy( currentBufferPosition, buffer.data(), buffer.size() );
+                        nBytesCopied += buffer.size();
                     }
                 }
 
@@ -1443,8 +1443,8 @@ private:
                 for ( auto it = DecodedData::Iterator( chunkData, offset, size );
                       static_cast<bool>( it ); ++it )
                 {
-                    const auto& [buffer, bufferSize] = *it;
-                    const std::string_view view{ reinterpret_cast<const char*>( buffer ), bufferSize };
+                    const auto buffer = *it;
+                    const std::string_view view{ reinterpret_cast<const char*>( buffer.data() ), buffer.size() };
                     newlineCount += static_cast<uint64_t>( std::count( view.begin(), view.end(), newlineCharacter ) );
                 }
                 return newlineCount;

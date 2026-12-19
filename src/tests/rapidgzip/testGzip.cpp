@@ -316,9 +316,8 @@ testTwoStagedDecoding( const std::string& encodedFilePath,
 
     std::vector<uint8_t> concatenated;
     for ( auto it = deflate::DecodedData::Iterator( decodedData ); static_cast<bool>( it ); ++it ) {
-        const auto [buffer, size] = *it;
-        const auto* const ubuffer = reinterpret_cast<const uint8_t*>( buffer );
-        concatenated.insert( concatenated.end(), ubuffer, ubuffer + size );
+        const auto buffer = *it;
+        concatenated.insert( concatenated.end(), buffer.begin(), buffer.end() );
     }
 
     /* Compare concatenated result. */

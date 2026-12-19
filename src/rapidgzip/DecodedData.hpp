@@ -75,11 +75,11 @@ public:
             return ( m_currentChunk < m_data.data.size() ) && ( m_processedSize < m_size );
         }
 
-        [[nodiscard]] std::pair<const void*, size_t>
+        [[nodiscard]] std::span<const uint8_t>
         operator*() const
         {
             const auto& chunk = m_data.data[m_currentChunk];
-            return { chunk.data() + m_offsetInChunk, m_sizeInChunk };
+            return chunk.subspan( m_offsetInChunk, m_sizeInChunk );
         }
 
         void
@@ -616,11 +616,11 @@ toIoVec( const DecodedData& decodedData,
     for ( auto it = rapidgzip::deflate::DecodedData::Iterator( decodedData, offsetInBlock, dataToWriteSize );
           static_cast<bool>( it ); ++it )
     {
-        const auto& [data, size] = *it;
+        const auto view = *it;
         ::iovec buffer{};
         /* The const_cast should be safe because vmsplice and writev should not modify the input data. */
-        buffer.iov_base = const_cast<void*>( reinterpret_cast<const void*>( data ) );
-        buffer.iov_len = size;
+        buffer.iov_base = const_cast<uint8_t*>( view.data() );
+        buffer.iov_len = view.size();
         buffersToWrite.emplace_back( buffer );
     }
     return buffersToWrite;
