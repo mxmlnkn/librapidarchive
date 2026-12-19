@@ -224,7 +224,6 @@ jobs:
         - ubuntu-26.04
         - ubuntu-26.04-arm
         - macos-26
-        - macos-26-intel
         - windows-latest
 
     env:
@@ -446,7 +445,6 @@ jobs:
         - ubuntu-26.04
         - ubuntu-26.04-arm
         - macos-26
-        - macos-26-intel
 
     steps:
     - uses: actions/checkout@v7
@@ -522,7 +520,6 @@ jobs:
         - ubuntu-26.04
         - ubuntu-26.04-arm
         - macos-26
-        - macos-26-intel
 
     steps:
     - uses: actions/checkout@v7
@@ -691,7 +688,6 @@ jobs:
         - ubuntu-26.04
         - ubuntu-26.04-arm
         - macos-26
-        - macos-26-intel
         - windows-latest
 
     steps:
