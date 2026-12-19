@@ -6,6 +6,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <future>
 #include <map>
 #include <memory>
@@ -37,6 +38,13 @@ public:
     using ThreadPinning = std::unordered_map</* thread Index */ size_t, /* core ID */ uint32_t>;
 
 private:
+#if defined( __cpp_lib_move_only_function )
+    /**
+     * libc++ does not implement P0288R9 yet, so guard std::move_only_function with its feature-test macro
+     * and fall back to the previous PackagedTaskWrapper when it is unavailable.
+     */
+    using Task = std::move_only_function<void()>;
+#else
     /**
      * A small type-erasure function wrapper for non-copyable function objects with no function arguments.
      *
@@ -97,6 +105,8 @@ private:
     private:
         std::unique_ptr<BaseFunctor> m_impl;
     };
+    using Task = PackagedTaskWrapper;
+#endif
 
 public:
     explicit
@@ -351,7 +361,7 @@ private:
     std::vector<std::atomic<uint64_t> > m_threadBusyNanoseconds;
     std::atomic<size_t> m_idleThreadCount{ 0 };
 
-    std::map</* priority */ int, std::deque<PackagedTaskWrapper> > m_tasks;
+    std::map</* priority */ int, std::deque<Task> > m_tasks;
     /** necessary for m_tasks AND m_pingWorkers or else the notify_all might go unnoticed! */
 
     mutable std::mutex m_mutex;
