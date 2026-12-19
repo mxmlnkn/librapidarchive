@@ -181,7 +181,7 @@ matchesBitStringAt( const uint8_t*                buffer,
     const auto available = std::min<size_t>( sizeof( uint64_t ), bufferSize - startByte );
     uint64_t window = 0;
     if ( available == sizeof( uint64_t ) ) {
-        window = byteSwap( loadUnaligned<uint64_t>( buffer + startByte ) );
+        window = loadUnaligned<uint64_t, std::endian::big>( buffer + startByte );
     } else {
         for ( size_t i = 0; i < available; ++i ) {
             window |= static_cast<uint64_t>( buffer[startByte + i] ) << ( 56U - 8U * i );

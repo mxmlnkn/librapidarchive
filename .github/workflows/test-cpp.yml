@@ -299,6 +299,10 @@ jobs:
       if: "! startsWith(matrix.os, 'windows')"
       run: bash src/tests/checkHeaderSelfContainment.sh
 
+    - name: Check Unaligned Endian Code Generation
+      if: "! startsWith(matrix.os, 'windows')"
+      run: bash src/tests/checkUnalignedCodegen.sh
+
     - name: Check CMake Consumer Integration
       if: "! startsWith(matrix.os, 'windows')"
       run: bash src/tests/checkCMakeConsumer.sh

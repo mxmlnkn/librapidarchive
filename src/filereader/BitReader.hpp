@@ -220,9 +220,9 @@ private:
         }
 
         /* For LSB-first bit streams, refill the whole bit buffer with one unaligned memory read if the byte
-         * buffer contains enough bytes. loadUnaligned() interprets the bytes as a little-endian integer on
-         * every host, so this fast path works for both little- and big-endian hosts. This assumes that read2
-         * is only called when the current bit buffer does not contain enough bits. */
+         * buffer contains enough bytes. loadUnaligned() defaults to a little-endian byte order on every host,
+         * so this fast path works for both little- and big-endian hosts. This assumes that read2 is only
+         * called when the current bit buffer does not contain enough bits. */
         if constexpr ( !MOST_SIGNIFICANT_BITS_FIRST ) {
             constexpr bit_count_t BYTES_WANTED = sizeof( BitBuffer );
             constexpr bit_count_t BITS_WANTED = sizeof( BitBuffer ) * CHAR_BIT;
@@ -727,7 +727,7 @@ private:
                 ( MAX_BIT_BUFFER_SIZE - m_originalBitBufferSize ) / CHAR_BIT );
             if ( ( bytesToAppend > 0 )
                  && ( m_inputBufferPosition + sizeof( uint64_t ) <= m_inputBuffer.size() ) ) {
-                auto value = byteSwap( loadUnaligned<uint64_t>( m_inputBuffer.data() + m_inputBufferPosition ) );
+                auto value = loadUnaligned<uint64_t, std::endian::big>( m_inputBuffer.data() + m_inputBufferPosition );
                 if ( bytesToAppend == sizeof( uint64_t ) ) {
                     m_bitBuffer = value;
                 } else {

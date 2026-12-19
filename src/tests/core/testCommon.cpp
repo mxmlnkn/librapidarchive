@@ -1,3 +1,5 @@
+#include <array>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <iostream>
@@ -261,6 +263,32 @@ testCaseInsensitiveStringComparison()
 }
 
 
+void
+testLoadUnaligned()
+{
+    const std::array<uint8_t, 4> bytes{ 0x12, 0x34, 0x56, 0x78 };
+    const auto littleEndian = loadUnaligned<uint32_t, std::endian::little>( bytes.data() );
+    const auto bigEndian = loadUnaligned<uint32_t, std::endian::big>( bytes.data() );
+    REQUIRE_EQUAL( loadUnaligned<uint32_t>( bytes.data() ), littleEndian );
+    REQUIRE_EQUAL( littleEndian, 0x78563412U );
+    REQUIRE_EQUAL( bigEndian, 0x12345678U );
+
+    const std::array<uint8_t, 8> bytes64{ 0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF };
+    const auto nativeEndian = loadUnaligned<uint64_t, std::endian::native>( bytes64.data() );
+    const auto expectedNative = std::endian::native == std::endian::little
+                                ? 0xEFCDAB8967452301ULL
+                                : 0x0123456789ABCDEFULL;
+    REQUIRE_EQUAL( nativeEndian, expectedNative );
+
+    std::array<uint8_t, 4> storedLittle{};
+    storeUnaligned( storedLittle.data(), littleEndian );
+    REQUIRE( storedLittle == bytes );
+    std::array<uint8_t, 4> storedBig{};
+    storeUnaligned<uint32_t, std::endian::big>( storedBig.data(), bigEndian );
+    REQUIRE( storedBig == bytes );
+}
+
+
 int
 main()
 {
@@ -273,6 +301,7 @@ main()
     testFindNthNewline();
     testStatisticsFormatting();
     testCaseInsensitiveStringComparison();
+    testLoadUnaligned();
 
     std::cout << "Tests successful: " << ( gnTests - gnTestErrors ) << " / " << gnTests << "\n";
 

@@ -597,13 +597,11 @@ updateDistanceToLastMarker( const VectorView<uint16_t> copied,
     }
 
     /* Only the distance to the last marker is needed. Scan 64-bit words from the end and locate the highest
-     * marker lane with a bit scan instead of checking the remaining individual symbols one by one. Do not use
-     * loadUnaligned here because it interprets the bytes as a little-endian stream, while the window is a
-     * host-order uint16_t array. */
+     * marker lane with a bit scan instead of checking the remaining individual symbols one by one. The window
+     * is a host-order uint16_t array, so the full-word load must use native byte order. */
     size_t remaining = copied.size();
     for ( ; remaining >= 4; remaining -= 4 ) {
-        uint64_t word;
-        std::memcpy( &word, copied.data() + remaining - 4, sizeof( word ) );
+        const auto word = loadUnaligned<uint64_t, std::endian::native>( copied.data() + remaining - 4 );
         const auto markerIndex = lastMarkerIndexInWord( word );
         if ( markerIndex < 4 ) {
             distanceToLastMarkerByte = copied.size() - remaining + ( 3U - markerIndex );

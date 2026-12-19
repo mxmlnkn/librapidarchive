@@ -278,30 +278,15 @@ checkedRead( FileReader* const indexFile,
 }
 
 
-template<typename T>
+template<typename T, std::endian ENDIAN = std::endian::little>
 [[nodiscard]] T
 readValue( FileReader* const file )
 {
-    /* The indexed_gzip and BGZF index formats store their fields in little-endian byte order. */
+    /* The indexed_gzip and BGZF index formats store their fields in little-endian byte order, while gztool
+     * stores them in big-endian byte order. */
     std::array<char, sizeof( T )> bytes{};
     checkedRead( file, bytes.data(), bytes.size() );
-    return loadUnaligned<T>( bytes.data() );
-}
-
-
-template<typename T>
-[[nodiscard]] T
-readBigEndianValue( FileReader* const file )
-{
-    T value;
-    checkedRead( file, &value, sizeof( value ) );
-    if ( std::endian::native == std::endian::little ) {
-        auto* const buffer = reinterpret_cast<char*>( &value );
-        for ( size_t i = 0; i < sizeof( T ) / 2; ++i ) {
-            std::swap( buffer[i], buffer[sizeof( T ) - 1 - i] );
-        }
-    }
-    return value;
+    return loadUnaligned<T, ENDIAN>( bytes.data() );
 }
 
 
@@ -733,10 +718,7 @@ writeGzipIndex( const GzipIndex&                                              in
         [&checkedWrite] ( auto value )
         {
             std::array<char, sizeof( value )> bytes{};
-            std::memcpy( bytes.data(), &value, sizeof( value ) );
-            if ( std::endian::native == std::endian::big ) {
-                std::reverse( bytes.begin(), bytes.end() );
-            }
+            storeUnaligned( bytes.data(), value );
             checkedWrite( bytes.data(), bytes.size() );
         };
 
@@ -956,15 +938,15 @@ readGzipIndex( UniqueFileReader               indexFile,
 
     index.hasLineOffsets = formatVersion == 1;
     if ( index.hasLineOffsets ) {
-        const auto format = readBigEndianValue<uint32_t>( indexFile.get() );
+        const auto format = readValue<uint32_t, std::endian::big>( indexFile.get() );
         if ( format > 1 ) {
             throw std::invalid_argument( "Expected 0 or 1 for newline format!" );
         }
         index.newlineFormat = format == 0 ? NewlineFormat::LINE_FEED : NewlineFormat::CARRIAGE_RETURN;
     }
 
-    const auto checkpointCount = readBigEndianValue<uint64_t>( indexFile.get() );
-    const auto indexIsComplete = checkpointCount == readBigEndianValue<uint64_t>( indexFile.get() );
+    const auto checkpointCount = readValue<uint64_t, std::endian::big>( indexFile.get() );
+    const auto indexIsComplete = checkpointCount == readValue<uint64_t, std::endian::big>( indexFile.get() );
     if ( !indexIsComplete ) {
         throw std::invalid_argument( "Reading an incomplete index is not supported!" );
     }
@@ -979,16 +961,16 @@ readGzipIndex( UniqueFileReader               indexFile,
     for ( uint64_t i = 0; i < checkpointCount; ++i ) {
         auto& checkpoint = index.checkpoints.emplace_back();
 
-        checkpoint.uncompressedOffsetInBytes = readBigEndianValue<uint64_t>( indexFile.get() );
+        checkpoint.uncompressedOffsetInBytes = readValue<uint64_t, std::endian::big>( indexFile.get() );
         /* First load only compressed offset rounded down in bytes, the bits are loaded down below! */
-        checkpoint.compressedOffsetInBits = readBigEndianValue<uint64_t>( indexFile.get() );
+        checkpoint.compressedOffsetInBits = readValue<uint64_t, std::endian::big>( indexFile.get() );
         if ( ( checkpoint.compressedOffsetInBits > index.compressedSizeInBytes )
              || ( checkpoint.compressedOffsetInBits > std::numeric_limits<uint64_t>::max() / 8U ) ) {
             throw std::invalid_argument( "Checkpoint compressed offset is after the file end!" );
         }
         checkpoint.compressedOffsetInBits *= 8;
 
-        const auto bits = readBigEndianValue<uint32_t>( indexFile.get() );
+        const auto bits = readValue<uint32_t, std::endian::big>( indexFile.get() );
         if ( bits >= 8 ) {
             throw std::invalid_argument( "Denormal compressed offset for checkpoint. Bit offset >= 8!" );
         }
@@ -1009,7 +991,7 @@ readGzipIndex( UniqueFileReader               indexFile,
             }
         }
 
-        const auto compressedWindowSize = readBigEndianValue<uint32_t>( indexFile.get() );
+        const auto compressedWindowSize = readValue<uint32_t, std::endian::big>( indexFile.get() );
         /* The gztool window decompresses to at most 32 KiB, so a much larger compressed representation is
          * invalid. This hard cap also protects readers with unknown file size from a 4 GiB allocation. */
         static constexpr size_t MAX_COMPRESSED_WINDOW_SIZE = 2 * rapidgzip::deflate::MAX_WINDOW_SIZE;
@@ -1059,7 +1041,7 @@ readGzipIndex( UniqueFileReader               indexFile,
         }
 
         if ( index.hasLineOffsets ) {
-            checkpoint.lineOffset = readBigEndianValue<uint64_t>( indexFile.get() );
+            checkpoint.lineOffset = readValue<uint64_t, std::endian::big>( indexFile.get() );
             if ( checkpoint.lineOffset == 0 ) {
                 throw std::invalid_argument( "Line number in gztool index is expected to be >0 by definition!" );
             }
@@ -1072,7 +1054,7 @@ readGzipIndex( UniqueFileReader               indexFile,
         return index;
     }
 
-    index.uncompressedSizeInBytes = readBigEndianValue<uint64_t>( indexFile.get() );
+    index.uncompressedSizeInBytes = readValue<uint64_t, std::endian::big>( indexFile.get() );
 
     /* Ordering is checked while reading. Because the offsets are monotonic, checking the last checkpoint
      * against the now-known uncompressed size covers all checkpoints. */
@@ -1095,7 +1077,7 @@ readGzipIndex( UniqueFileReader               indexFile,
             throw std::domain_error( "The last checkpoint at the end of the compressed stream does not match "
                                      "the uncompressed size!" );
         }
-        index.checkpoints.back().lineOffset = readBigEndianValue<uint64_t>( indexFile.get() );
+        index.checkpoints.back().lineOffset = readValue<uint64_t, std::endian::big>( indexFile.get() );
     }
 
     return index;
@@ -1108,16 +1090,9 @@ writeGzipIndex( const GzipIndex&                                              in
 {
     const auto writeValue =
         [&checkedWrite] ( auto value ) {
-            if ( std::endian::native == std::endian::big ) {
-                checkedWrite( &value, sizeof( value ) );
-            } else {
-                std::array<char, sizeof( value )> buffer{};
-                auto* const src = reinterpret_cast<char*>( &value );
-                for ( size_t i = 0; i < sizeof( value ); ++i ) {
-                    buffer[buffer.size() - 1 - i] = src[i];
-                }
-                checkedWrite( buffer.data(), buffer.size() );
-            }
+            std::array<char, sizeof( value )> bytes{};
+            storeUnaligned<decltype( value ), std::endian::big>( bytes.data(), value );
+            checkedWrite( bytes.data(), bytes.size() );
         };
 
     const auto& checkpoints = index.checkpoints;

@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -105,17 +106,6 @@ automaticKernel() noexcept
 
 namespace bzip2
 {
-/**
- * @return the next eight bytes as one number whose most significant byte is the first byte, which is the order
- *         in which bzip2 consumes bits.
- */
-[[nodiscard]] forceinline uint64_t
-loadBigEndian64( const uint8_t* const data ) noexcept
-{
-    return rapidgzip::byteSwap( rapidgzip::loadUnaligned<uint64_t>( data ) );
-}
-
-
 /**
  * Canonical Huffman code of one bzip2 coding table for a 64-bit bit buffer whose next unread bit is its most
  * significant bit.

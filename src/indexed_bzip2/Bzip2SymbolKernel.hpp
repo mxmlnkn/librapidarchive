@@ -236,7 +236,7 @@ LIBRAPIDARCHIVE_BZIP2_KERNEL_NAME( SymbolDecoderState&  state,
 
     /* The next unread bit is the highest bit of bitBuffer, bitCount many bits are valid, and the bits behind
      * those are a preview of the byte that @p in points to. See Fabian Giesen's "Reading bits in far too many
-     * ways", variant 4. */
+     * ways", variant 4. bzip2 stores the next eight bytes with the most significant byte first. */
     const uint8_t* in = buffer + byteOffset;
     const uint8_t* const inLimit = buffer + ( bufferSize - SYMBOL_KERNEL_MINIMUM_INPUT );
     uint64_t bitBuffer = 0;
@@ -244,7 +244,7 @@ LIBRAPIDARCHIVE_BZIP2_KERNEL_NAME( SymbolDecoderState&  state,
 
 #define BZIP2_KERNEL_REFILL() \
         do { \
-            bitBuffer |= loadBigEndian64( in ) >> bitCount; \
+            bitBuffer |= rapidgzip::loadUnaligned<uint64_t, std::endian::big>( in ) >> bitCount; \
             in += ( 63U - bitCount ) >> 3U; \
             bitCount |= 56U; \
         } while ( false )

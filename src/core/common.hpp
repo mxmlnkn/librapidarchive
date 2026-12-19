@@ -663,25 +663,83 @@ or_else( const std::optional<T>& value,
 }  // namespace optional
 
 
+namespace detail
+{
 /**
- * This should compile to a single load on modern compilers instead of a function call. Test e.g. on godbolt.org.
- * Note that we cannot use reinterpret_cast from char* to uint64_t* because it would result in unedefined behavior
- * because of strict-aliasing rules! @see https://en.cppreference.com/w/cpp/language/reinterpret_cast#Type_aliasing
+ * Reverses the byte order of @p value. GCC does not recognize std::reverse on a byte array as bswap and emits
+ * a long shift-and-mask sequence, while these masks compile to bswap on GCC and Clang. std::byteswap is used
+ * when available.
  */
 template<typename T>
 [[nodiscard]] constexpr T
+reverseByteOrder( const T value ) noexcept
+{
+#if defined( __cpp_lib_byteswap ) && __cpp_lib_byteswap >= 202110L
+    if constexpr ( std::is_integral_v<T> ) {
+        return std::byteswap( value );
+    }
+#endif
+    if constexpr ( sizeof( T ) == 1 ) {
+        return value;
+    } else if constexpr ( std::is_integral_v<T> && sizeof( T ) == 2 ) {
+        const auto v = static_cast<uint16_t>( value );
+        return static_cast<T>( ( ( v & 0x00FFU ) << 8U ) | ( ( v & 0xFF00U ) >> 8U ) );
+    } else if constexpr ( std::is_integral_v<T> && sizeof( T ) == 4 ) {
+        auto v = static_cast<uint32_t>( value );
+        v = ( ( v & 0x0000'FFFFU ) << 16U ) | ( ( v & 0xFFFF'0000U ) >> 16U );
+        v = ( ( v & 0x00FF'00FFU ) << 8U ) | ( ( v & 0xFF00'FF00U ) >> 8U );
+        return static_cast<T>( v );
+    } else if constexpr ( std::is_integral_v<T> && sizeof( T ) == 8 ) {
+        auto v = static_cast<uint64_t>( value );
+        v = ( ( v & 0x0000'0000'FFFF'FFFFULL ) << 32U ) | ( ( v & 0xFFFF'FFFF'0000'0000ULL ) >> 32U );
+        v = ( ( v & 0x0000'FFFF'0000'FFFFULL ) << 16U ) | ( ( v & 0xFFFF'0000'FFFF'0000ULL ) >> 16U );
+        v = ( ( v & 0x00FF'00FF'00FF'00FFULL ) << 8U ) | ( ( v & 0xFF00'FF00'FF00'FF00ULL ) >> 8U );
+        return static_cast<T>( v );
+    } else {
+        auto bytes = std::bit_cast<std::array<uint8_t, sizeof( T )> >( value );
+        std::reverse( bytes.begin(), bytes.end() );
+        return std::bit_cast<T>( bytes );
+    }
+}
+}  // namespace detail
+
+
+/**
+ * Loads a value of type @p T from potentially unaligned memory, interpreting the bytes in the given byte order.
+ * The default little-endian order matches the serialized index and bitstream formats used in this project.
+ * This should compile to a single load on modern compilers instead of a function call. Test e.g. on godbolt.org.
+ * Note that we cannot use reinterpret_cast from char* to uint64_t* because it would result in undefined behavior
+ * because of strict-aliasing rules! @see https://en.cppreference.com/w/cpp/language/reinterpret_cast#Type_aliasing
+ */
+template<typename T, std::endian ENDIAN = std::endian::little>
+[[nodiscard]] constexpr T
 loadUnaligned( const void* data )
 {
-    T result{ 0 };
-    if constexpr ( std::endian::native == std::endian::little ) {
-        std::memcpy( &result, data, sizeof( result ) );
-    } else {
-        const auto* bytes = static_cast<const uint8_t*>(data);
-        for (size_t i = 0; i < sizeof(T); ++i) {
-            result |= static_cast<T>(bytes[i]) << (i * 8);
-        }
+    std::array<uint8_t, sizeof( T )> bytes{};
+    std::memcpy( bytes.data(), data, bytes.size() );
+    const auto value = std::bit_cast<T>( bytes );
+    if constexpr ( ENDIAN != std::endian::native ) {
+        return detail::reverseByteOrder( value );
     }
-    return result;
+    return value;
+}
+
+
+/**
+ * Stores @p value to potentially unaligned memory, interpreting the bytes in the given byte order.
+ * This is the inverse of @ref loadUnaligned and should compile to a single store on modern compilers.
+ */
+template<typename T, std::endian ENDIAN = std::endian::little>
+constexpr void
+storeUnaligned( void* const data,
+                const T     value )
+{
+    auto hostValue = value;
+    if constexpr ( ENDIAN != std::endian::native ) {
+        hostValue = detail::reverseByteOrder( value );
+    }
+    const auto bytes = std::bit_cast<std::array<uint8_t, sizeof( T )> >( hostValue );
+    std::memcpy( data, bytes.data(), bytes.size() );
 }
 
 

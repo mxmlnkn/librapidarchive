@@ -101,13 +101,7 @@ crc32SliceByN( uint32_t    crc,
         crc ^= loadUnaligned<uint32_t>( data + i );
 
         alignas( 64 ) std::array<uint8_t, SLICE_SIZE> chunk{};
-        if constexpr ( std::endian::native == std::endian::little ) {
-            std::memcpy( chunk.data(), &crc, sizeof( uint32_t ) );
-        } else {
-            for ( size_t j = 0; j < sizeof( uint32_t ); ++j ) {
-                chunk[j] = static_cast<uint8_t>( ( crc >> ( 8U * j ) ) & 0xFFU );
-            }
-        }
+        storeUnaligned( chunk.data(), crc );
         std::memcpy( chunk.data() + sizeof( uint32_t ),
                      data + i + sizeof( uint32_t ),
                      SLICE_SIZE - sizeof( uint32_t ) );
