@@ -177,7 +177,8 @@ jobs:
       if: startsWith(github.ref, 'refs/tags/v')
       shell: bash
       run: |
-        git tag -l --format='%(contents)' "${GITHUB_REF_NAME}" > release.md
+        git tag -l --format='%(contents)' "${GITHUB_REF_NAME}" |
+          python3 .github/workflows/link-shas.py > release.md
         sed "s|__TAG__|${GITHUB_REF_NAME}|g" .github/workflows/release-template.md >> release.md
 
     - name: Strip tag prefix from release title
