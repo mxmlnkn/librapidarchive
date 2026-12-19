@@ -207,7 +207,7 @@ seekToNonFinalDynamicDeflateBlock( gzip::BitReader& bitReader,
 
                 const auto precodeError = PrecodeCheck::CountAllocatedLeaves::checkPrecode( next4Bits, next57Bits );
 
-                if ( UNLIKELY( precodeError == Error::NONE ) ) [[unlikely]] {
+                if ( precodeError == Error::NONE ) [[unlikely]] {
                 #ifndef NDEBUG
                     const auto oldTell = bitReader.tell();
                 #endif
@@ -231,7 +231,7 @@ seekToNonFinalDynamicDeflateBlock( gzip::BitReader& bitReader,
                     /* Note that the precode should never fail to initialize because checkPrecode
                      * already returned successful! */
                     LiteralAndDistanceCLBuffer literalCL{};
-                    if ( LIKELY( error == Error::NONE ) ) [[likely]] {
+                    if ( error == Error::NONE ) [[likely]] {
                         bitReader.seekTo( offset + 13 + 4 + codeLengthCount * PRECODE_BITS );
                         error = readDistanceAndLiteralCodeLengths(
                             literalCL, bitReader, precodeHC, literalCodeCount + distanceCodeCount );
@@ -240,12 +240,12 @@ seekToNonFinalDynamicDeflateBlock( gzip::BitReader& bitReader,
                         bitReader.seekTo( offset + 13 + ALL_PRECODE_BITS );
                     }
 
-                    if ( UNLIKELY( literalCL[deflate::END_OF_BLOCK_SYMBOL] == 0 ) ) [[unlikely]] {
+                    if ( literalCL[deflate::END_OF_BLOCK_SYMBOL] == 0 ) [[unlikely]] {
                         error = Error::INVALID_CODE_LENGTHS;
                     }
 
                     /* Check distance code lengths. */
-                    if ( UNLIKELY( error == Error::NONE ) ) [[unlikely]] {
+                    if ( error == Error::NONE ) [[unlikely]] {
                         if ( !checkHuffmanCodeLengths<MAX_CODE_LENGTH>(
                                  VectorView<uint8_t>( literalCL.data() + literalCodeCount, distanceCodeCount ) )
                              || !checkHuffmanCodeLengths<MAX_CODE_LENGTH>(
@@ -254,7 +254,7 @@ seekToNonFinalDynamicDeflateBlock( gzip::BitReader& bitReader,
                         }
                     }
 
-                    if ( UNLIKELY( error == Error::NONE ) ) [[unlikely]] {
+                    if ( error == Error::NONE ) [[unlikely]] {
                         /* Testing decoding is not necessary because the Huffman canonical check is already very strong!
                          * Decoding up to 8 KiB like in pugz only impedes performance and it is harder to reuse that
                          * already decoded data if we do decide that it is a valid block. The number of checks during

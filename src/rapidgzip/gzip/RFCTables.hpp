@@ -134,12 +134,12 @@ getDistance( CompressionType              compressionType,
     uint16_t distance = 0;
     if ( compressionType == CompressionType::FIXED_HUFFMAN ) {
         distance = reverseBits( static_cast<uint8_t>( bitReader.read<5>() ) ) >> 3U;
-        if ( UNLIKELY( distance >= MAX_DISTANCE_SYMBOL_COUNT ) ) [[unlikely]] {
+        if ( distance >= MAX_DISTANCE_SYMBOL_COUNT ) [[unlikely]] {
             return { 0, Error::EXCEEDED_DISTANCE_RANGE };
         }
     } else {
         const auto decodedDistance = distanceHC.decode( bitReader );
-        if ( UNLIKELY( !decodedDistance ) ) [[unlikely]] {
+        if ( !decodedDistance ) [[unlikely]] {
             return { 0, Error::INVALID_HUFFMAN_CODE };
         }
         distance = static_cast<uint16_t>( *decodedDistance );

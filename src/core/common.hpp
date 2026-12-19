@@ -41,9 +41,6 @@
      * removes the alias, then use: const auto fileno = _fileno; */
     #pragma warning(disable : 4996)
 
-    /* Ignore warnings about [[likely]], [[unlikely]], which will only work with C++20. */
-    #pragma warning(disable : 5051)
-
     #include <sys/stat.h>
 
     #define S_IFIFO _S_IFIFO
@@ -664,17 +661,6 @@ or_else( const std::optional<T>& value,
     return std::invoke( std::forward<Function>( function ) );
 }
 }  // namespace optional
-
-
-// NOLINTBEGIN(cppcoreguidelines-macro-usage)
-#if defined( __GNUC__ )
-    #define LIKELY( x ) ( __builtin_expect( static_cast<bool>( x ), 1 ) )
-    #define UNLIKELY( x ) ( __builtin_expect( static_cast<bool>( x ), 0 ) )
-#else
-    #define LIKELY( x ) ( x )
-    #define UNLIKELY( x ) ( x )
-#endif
-// NOLINTEND(cppcoreguidelines-macro-usage)
 
 
 /**

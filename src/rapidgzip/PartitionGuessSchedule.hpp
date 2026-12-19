@@ -40,13 +40,13 @@ public:
         /* We have to convert the @ref blockIndex accounting for the confirmedCount. */
         const auto first = firstPartitionIndex( lastConfirmedOffsetInBits, spacing );
         /* unlikely verbose overflow check */
-        if ( UNLIKELY( relativeBlockIndex > std::numeric_limits<uint64_t>::max() - first ) ) [[unlikely]] {
+        if ( relativeBlockIndex > std::numeric_limits<uint64_t>::max() - first ) [[unlikely]] {
             return std::nullopt;
         }
 
         const auto partitionIndex = first + relativeBlockIndex;
         /* unlikely verbose overflow check */
-        if ( UNLIKELY( partitionIndex > std::numeric_limits<uint64_t>::max() / spacing ) ) [[unlikely]] {
+        if ( partitionIndex > std::numeric_limits<uint64_t>::max() / spacing ) [[unlikely]] {
             return std::nullopt;
         }
 

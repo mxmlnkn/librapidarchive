@@ -76,7 +76,7 @@ public:
                 cacheEntry.symbolOrLength = static_cast<uint8_t>( symbol );
                 cacheEntry.distance = 0;
                 insertIntoCache( reversedCode, cacheEntry );
-            } else if ( UNLIKELY( symbol == END_OF_BLOCK_SYMBOL /* 256 */ ) ) [[unlikely]] {
+            } else if ( symbol == END_OF_BLOCK_SYMBOL /* 256 */ ) [[unlikely]] {
                 cacheEntry.distance = 0xFFFFU;
                 insertIntoCache( reversedCode, cacheEntry );
             } else if ( symbol <= 264U ) {
@@ -125,7 +125,7 @@ public:
     {
         /* An all-zero alphabet has no symbols. The fixed-size LUT peek is safe, but the EOF fallback would
          * dereference an empty optional. */
-        if ( UNLIKELY( this->m_maxCodeLength == 0 ) ) [[unlikely]] {
+        if ( this->m_maxCodeLength == 0 ) [[unlikely]] {
             throw Error::INVALID_HUFFMAN_CODE;
         }
 
@@ -143,7 +143,7 @@ public:
             /* Should only happen at the end of the file and probably not even there
              * because the bzip2 footer (EOS block) should be longer than the peek length. */
             const auto decoded = BaseType::decode( bitReader );
-            if ( UNLIKELY( !decoded ) ) [[unlikely]] {
+            if ( !decoded ) [[unlikely]] {
                 throw Error::INVALID_HUFFMAN_CODE;
             }
             return interpretSymbol( bitReader, distanceHC, *decoded );
@@ -193,12 +193,12 @@ private:
             return cacheEntry;
         }
 
-        if ( UNLIKELY( symbol == END_OF_BLOCK_SYMBOL /* 256 */ ) ) [[unlikely]] {
+        if ( symbol == END_OF_BLOCK_SYMBOL /* 256 */ ) [[unlikely]] {
             cacheEntry.distance = 0xFFFFU;
             return cacheEntry;
         }
 
-        if ( UNLIKELY( symbol > 285 ) ) [[unlikely]] {
+        if ( symbol > 285 ) [[unlikely]] {
             throw Error::INVALID_HUFFMAN_CODE;
         }
 

@@ -270,7 +270,7 @@ private:
     #define LIBRAPIDARCHIVE_BZIP2_LANE_STEP( LANE ) \
             { \
                 uint32_t entryValue = lastToFirstMapping[rows[LANE]]; \
-                if ( UNLIKELY( ( entryValue & CHAIN_START ) != 0 ) ) [[unlikely]] { \
+                if ( ( entryValue & CHAIN_START ) != 0 ) [[unlikely]] { \
                     auto& finishedChain = chains[laneChains[LANE]]; \
                     finishedChain.successor = entryValue & ~CHAIN_START; \
                     finishedChain.length = static_cast<uint32_t>( finishedChain.startIndex - index ); \

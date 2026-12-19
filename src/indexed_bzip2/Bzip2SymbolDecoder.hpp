@@ -765,7 +765,7 @@ createLastToFirstMappingPortable( const uint8_t* LIBRAPIDARCHIVE_RESTRICT  recor
         }
 
         target += count;
-        if ( UNLIKELY( target > limit ) ) [[unlikely]] {
+        if ( target > limit ) [[unlikely]] {
             return LAST_TO_FIRST_MAPPING_TOO_LARGE;
         }
     }
@@ -802,7 +802,7 @@ createLastToFirstMappingSSE2( const uint8_t* LIBRAPIDARCHIVE_RESTRICT  records,
         auto entries1 = _mm_add_epi32( _mm_set1_epi32( static_cast<int>( first ) ), offsets1 );
         _mm_storeu_si128( reinterpret_cast<__m128i*>( target ), entries0 );
         _mm_storeu_si128( reinterpret_cast<__m128i*>( target + 4 ), entries1 );
-        if ( UNLIKELY( count > 8 ) ) [[unlikely]] {
+        if ( count > 8 ) [[unlikely]] {
             for ( uint32_t k = 8; k < count; k += 8 ) {
                 entries0 = _mm_add_epi32( entries0, step );
                 entries1 = _mm_add_epi32( entries1, step );
@@ -812,7 +812,7 @@ createLastToFirstMappingSSE2( const uint8_t* LIBRAPIDARCHIVE_RESTRICT  records,
         }
 
         target += count;
-        if ( UNLIKELY( target > limit ) ) [[unlikely]] {
+        if ( target > limit ) [[unlikely]] {
             return LAST_TO_FIRST_MAPPING_TOO_LARGE;
         }
     }
@@ -845,7 +845,7 @@ createLastToFirstMappingAVX2( const uint8_t* LIBRAPIDARCHIVE_RESTRICT  records,
 
         auto entries = _mm256_add_epi32( _mm256_set1_epi32( static_cast<int>( first ) ), offsets );
         _mm256_storeu_si256( reinterpret_cast<__m256i*>( target ), entries );
-        if ( UNLIKELY( count > 8 ) ) [[unlikely]] {
+        if ( count > 8 ) [[unlikely]] {
             for ( uint32_t k = 8; k < count; k += 8 ) {
                 entries = _mm256_add_epi32( entries, step );
                 _mm256_storeu_si256( reinterpret_cast<__m256i*>( target + k ), entries );
@@ -853,7 +853,7 @@ createLastToFirstMappingAVX2( const uint8_t* LIBRAPIDARCHIVE_RESTRICT  records,
         }
 
         target += count;
-        if ( UNLIKELY( target > limit ) ) [[unlikely]] {
+        if ( target > limit ) [[unlikely]] {
             return LAST_TO_FIRST_MAPPING_TOO_LARGE;
         }
     }
@@ -888,7 +888,7 @@ createLastToFirstMappingAVX512( const uint8_t* LIBRAPIDARCHIVE_RESTRICT  records
 
         auto entries = _mm512_add_epi32( _mm512_set1_epi32( static_cast<int>( first ) ), offsets );
         _mm512_storeu_si512( reinterpret_cast<void*>( target ), entries );
-        if ( UNLIKELY( count > 16 ) ) [[unlikely]] {
+        if ( count > 16 ) [[unlikely]] {
             for ( uint32_t k = 16; k < count; k += 16 ) {
                 entries = _mm512_add_epi32( entries, step );
                 _mm512_storeu_si512( reinterpret_cast<void*>( target + k ), entries );
@@ -896,7 +896,7 @@ createLastToFirstMappingAVX512( const uint8_t* LIBRAPIDARCHIVE_RESTRICT  records
         }
 
         target += count;
-        if ( UNLIKELY( target > limit ) ) [[unlikely]] {
+        if ( target > limit ) [[unlikely]] {
             return LAST_TO_FIRST_MAPPING_TOO_LARGE;
         }
     }
@@ -946,7 +946,7 @@ createLastToFirstMappingNEON( const uint8_t* LIBRAPIDARCHIVE_RESTRICT  records,
         vst1q_u32( target + 4, entries1 );
         vst1q_u32( target + 8, entries2 );
         vst1q_u32( target + 12, entries3 );
-        if ( UNLIKELY( count > 16 ) ) [[unlikely]] {
+        if ( count > 16 ) [[unlikely]] {
             for ( uint32_t k = 16; k < count; k += 16 ) {
                 entries0 = vaddq_u32( entries0, step );
                 entries1 = vaddq_u32( entries1, step );
@@ -960,7 +960,7 @@ createLastToFirstMappingNEON( const uint8_t* LIBRAPIDARCHIVE_RESTRICT  records,
         }
 
         target += count;
-        if ( UNLIKELY( target > limit ) ) [[unlikely]] {
+        if ( target > limit ) [[unlikely]] {
             return LAST_TO_FIRST_MAPPING_TOO_LARGE;
         }
     }

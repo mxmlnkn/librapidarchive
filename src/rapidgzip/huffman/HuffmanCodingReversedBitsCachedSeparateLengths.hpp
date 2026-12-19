@@ -81,7 +81,7 @@ public:
     decode( gzip::BitReader& bitReader ) const
     {
         /* An all-zero alphabet has no symbols. Peeking zero bits would assert in the BitReader. */
-        if ( UNLIKELY( this->m_maxCodeLength == 0 ) ) [[unlikely]] {
+        if ( this->m_maxCodeLength == 0 ) [[unlikely]] {
             return std::nullopt;
         }
 

@@ -112,7 +112,7 @@ public:
     {
         /* An all-zero alphabet has no symbols and m_lutBitsCount is zero in that case. Peeking zero bits would
          * assert in the BitReader. */
-        if ( UNLIKELY( m_lutBitsCount == 0 ) ) [[unlikely]] {
+        if ( m_lutBitsCount == 0 ) [[unlikely]] {
             return INVALID_SYMBOL;
         }
 
@@ -125,7 +125,7 @@ public:
                                : static_cast<HuffmanCode>( bitReader.peek( m_lutBitsCount ) );
             const auto entry = m_codeCache[index];
             const auto length = entry >> ENTRY_LENGTH_SHIFT;
-            if ( UNLIKELY( length == 0 ) ) [[unlikely]] {
+            if ( length == 0 ) [[unlikely]] {
                 const auto result = decodeLong( bitReader );
                 return result ? static_cast<uint32_t>( *result ) : INVALID_SYMBOL;
             }

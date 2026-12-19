@@ -116,7 +116,7 @@ public:
         }
 
         assert( static_cast<bool>( m_file ) == static_cast<bool>( other.m_file ) );
-        if ( UNLIKELY( m_file && !m_file->seekable() ) ) [[unlikely]] {
+        if ( m_file && !m_file->seekable() ) [[unlikely]] {
             throw std::invalid_argument( "Copying BitReader to unseekable file not supported yet!" );
         }
         seek( other.tell() );
@@ -189,7 +189,7 @@ public:
         /* Reading the whole buffer is not allowed because it would require another expensive rarely used branch! */
         assert( bitsWanted < MAX_BIT_BUFFER_SIZE );
 
-        if ( LIKELY( bitsWanted <= bitBufferSize() ) ) [[likely]] {
+        if ( bitsWanted <= bitBufferSize() ) [[likely]] {
             const auto result = peekUnsafe( bitsWanted );
             seekAfterPeek( bitsWanted );
             return result;
@@ -227,7 +227,7 @@ private:
             constexpr bit_count_t BYTES_WANTED = sizeof( BitBuffer );
             constexpr bit_count_t BITS_WANTED = sizeof( BitBuffer ) * CHAR_BIT;
 
-            if ( LIKELY( m_inputBufferPosition + BYTES_WANTED < m_inputBuffer.size() ) ) [[likely]] {
+            if ( m_inputBufferPosition + BYTES_WANTED < m_inputBuffer.size() ) [[likely]] {
                 m_originalBitBufferSize = BITS_WANTED;
                 m_bitBufferFree = MAX_BIT_BUFFER_SIZE - BITS_WANTED;
                 m_bitBuffer = loadUnaligned<BitBuffer>( &m_inputBuffer[m_inputBufferPosition] );
@@ -253,7 +253,7 @@ private:
                 /* When fillBitBuffer does not throw, then it has been filled almost completely and it is ensured
                  * that we have enough bits as long as fewer than the bit buffer size were requested.
                  * Removing this if from the non-throwing frequent path, improves performance measurably! */
-                if ( UNLIKELY( bitsNeeded > bitBufferSize() ) ) [[unlikely]] {
+                if ( bitsNeeded > bitBufferSize() ) [[unlikely]] {
                     throw EndOfFileReached();
                 }
             }
@@ -307,13 +307,13 @@ public:
     {
         const auto oldTell = tell();
 
-        if ( UNLIKELY( outputBuffer == nullptr ) ) [[unlikely]] {
+        if ( outputBuffer == nullptr ) [[unlikely]] {
             /* FileReader::read(nullptr, n) skips n bytes. seek() works in bits here, so convert and avoid
              * wrapping the signed multiplication for very large requests. */
             const auto maxSkippableBytes = static_cast<size_t>( std::numeric_limits<long long int>::max() / CHAR_BIT );
             const auto bytesToSkip = std::min( nBytesToRead, maxSkippableBytes );
             seek( static_cast<long long int>( bytesToSkip ) * CHAR_BIT, SEEK_CUR );
-        } else if ( UNLIKELY( oldTell % CHAR_BIT != 0 ) ) [[unlikely]] {
+        } else if ( oldTell % CHAR_BIT != 0 ) [[unlikely]] {
             for ( size_t i = 0; i < nBytesToRead; ++i ) {
                 outputBuffer[i] = static_cast<char>( read( CHAR_BIT ) );
             }
@@ -334,7 +334,7 @@ public:
             /* 3. a) Read directly from underlying file or
              *    b) Refill byte buffer and read from it to avoid many small calls to FileReader::read. */
             const auto nBytesToReadFromFile = nBytesToRead - nBytesRead;
-            if ( UNLIKELY( ( nBytesToReadFromFile > 0 ) && m_file ) ) [[unlikely]] {
+            if ( ( nBytesToReadFromFile > 0 ) && m_file ) [[unlikely]] {
                 assert( m_inputBufferPosition == m_inputBuffer.size() );
                 if ( nBytesToRead < std::min<size_t>( 1_Ki, m_bufferRefillSize ) ) {
                     /* Because nBytesToRead < m_bufferRefillSize, refilling the buffer once will suffice to read the
@@ -366,7 +366,7 @@ public:
         }
 
         const auto nBitsRead = tell() - oldTell;
-        if ( UNLIKELY( nBitsRead % CHAR_BIT != 0 ) ) [[unlikely]] {
+        if ( nBitsRead % CHAR_BIT != 0 ) [[unlikely]] {
             throw std::runtime_error( "Read not a multiple of CHAR_BIT, probably because EOF was encountered!" );
         }
         return nBitsRead / CHAR_BIT;
@@ -392,9 +392,9 @@ private:
                 && "The last 7 bits of the buffer may not be readable because we can only refill 8-bits at a time." );
         assert( bitsWanted > 0 );
 
-        if ( UNLIKELY( bitsWanted > bitBufferSize() ) ) [[unlikely]] {
+        if ( bitsWanted > bitBufferSize() ) [[unlikely]] {
             if constexpr ( !MOST_SIGNIFICANT_BITS_FIRST ) {
-                if ( LIKELY( m_inputBufferPosition + sizeof( BitBuffer ) < m_inputBuffer.size() ) ) [[likely]] {
+                if ( m_inputBufferPosition + sizeof( BitBuffer ) < m_inputBuffer.size() ) [[likely]] {
                     /* There is no way around this special case because of the damn undefined behavior when shifting! */
                     if ( bitBufferSize() == 0 ) {
                         m_originalBitBufferSize = sizeof( BitBuffer ) * CHAR_BIT;
@@ -452,7 +452,7 @@ private:
                     /* When fillBitBuffer does not throw, then it has been filled almost completely and it is ensured
                      * that we have enough bits as long as fewer than the bit buffer size were requested.
                      * Removing this if from the non-throwing frequent path, improves performance measurably! */
-                    if ( UNLIKELY( bitsWanted > bitBufferSize() ) ) [[unlikely]] {
+                    if ( bitsWanted > bitBufferSize() ) [[unlikely]] {
                         throw EndOfFileReached();
                     }
                 }
@@ -466,7 +466,7 @@ public:
     forceinline BitBuffer
     peek( bit_count_t bitsWanted )
     {
-        if ( UNLIKELY( bitsWanted > bitBufferSize() ) ) [[unlikely]] {
+        if ( bitsWanted > bitBufferSize() ) [[unlikely]] {
             return peek2( bitsWanted );
         }
         return peekUnsafe( bitsWanted );
@@ -494,14 +494,14 @@ public:
         /* Add the file offset from which the byte buffer was read. */
         if ( m_file ) {
             const auto filePosition = m_file->tell();
-            if ( UNLIKELY( filePosition < m_inputBuffer.size() ) ) [[unlikely]] {
+            if ( filePosition < m_inputBuffer.size() ) [[unlikely]] {
                 throw std::logic_error( "The byte buffer should not contain more data than the file position!" );
             }
             position += ( filePosition - m_inputBuffer.size() ) * CHAR_BIT;
         }
 
         /* Subtract the unread bits that have already been "moved" from the byte buffer to the bit buffer. */
-        if ( UNLIKELY( position < bitBufferSize() ) ) [[unlikely]] {
+        if ( position < bitBufferSize() ) [[unlikely]] {
             throw std::logic_error( "The bit buffer should not contain more data than have been read from the file!" );
         }
 
@@ -520,7 +520,7 @@ public:
     [[nodiscard]] int
     fileno() const override
     {
-        if ( UNLIKELY( !m_file ) ) [[unlikely]] {
+        if ( !m_file ) [[unlikely]] {
             throw std::invalid_argument( "The file is not open!" );
         }
         return m_file->fileno();
@@ -607,7 +607,7 @@ private:
     void
     refillBuffer()
     {
-        if ( UNLIKELY( !m_file ) ) [[unlikely]] {
+        if ( !m_file ) [[unlikely]] {
             throw std::logic_error( "Can not refill buffer with data from non-existing file!" );
         }
 
@@ -746,7 +746,7 @@ private:
         for ( ; m_originalBitBufferSize + CHAR_BIT <= MAX_BIT_BUFFER_SIZE;
               m_bitBufferFree -= CHAR_BIT, m_originalBitBufferSize += CHAR_BIT )
         {
-            if ( UNLIKELY( m_inputBufferPosition >= m_inputBuffer.size() ) ) [[unlikely]] {
+            if ( m_inputBufferPosition >= m_inputBuffer.size() ) [[unlikely]] {
                 throw BufferNeedsToBeRefilled();
             }
 

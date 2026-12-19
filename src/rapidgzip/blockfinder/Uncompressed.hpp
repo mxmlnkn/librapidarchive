@@ -51,7 +51,7 @@ seekToNonFinalUncompressedDeflateBlock( gzip::BitReader& bitReader,
         for ( auto offset = startOffsetByte; offset < untilOffsetSizeMember; offset += BYTE_SIZE ) {
             /* We should be at a byte-boundary, so try reading the size. */
             size = ( size >> BYTE_SIZE ) | ( bitReader.read<BYTE_SIZE>() << 3U * BYTE_SIZE );
-            if ( LIKELY( ( ( size ^ ( size >> 16U ) ) & nLowestBitsSet<uint32_t>( 16 ) ) != 0xFFFFU ) ) [[likely]] {
+            if ( ( ( size ^ ( size >> 16U ) ) & nLowestBitsSet<uint32_t>( 16 ) ) != 0xFFFFU ) [[likely]] {
                 continue;
             }
 
@@ -72,7 +72,7 @@ seekToNonFinalUncompressedDeflateBlock( gzip::BitReader& bitReader,
             const auto previousBits = bitReader.peek<MAX_PRECEDING_BITS>();
 
             static constexpr auto MAGIC_BITS_MASK = 0b111ULL << ( MAX_PRECEDING_BITS - DEFLATE_MAGIC_BIT_COUNT );
-            if ( LIKELY( ( previousBits & MAGIC_BITS_MASK ) != 0 ) ) [[likely]] {
+            if ( ( previousBits & MAGIC_BITS_MASK ) != 0 ) [[likely]] {
                 bitReader.seekTo( oldOffset );
                 continue;
             }

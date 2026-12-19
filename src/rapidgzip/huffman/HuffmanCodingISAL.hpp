@@ -141,7 +141,7 @@ public:
          * first actual symbol in the long code list.*/
         const auto next12Bits = nextBits & N_LOWEST_BITS_SET_LUT<uint64_t>[ISAL_DECODE_LONG_BITS /* 12 */];
         uint32_t next_sym = m_huffmanCode.short_code_lookup[next12Bits];
-        if ( LIKELY( ( next_sym & LARGE_FLAG_BIT ) == 0 ) ) [[likely]] {
+        if ( ( next_sym & LARGE_FLAG_BIT ) == 0 ) [[likely]] {
             /* Return symbol found if next_code is a complete huffman code
              * and shift in buffer over by the length of the next_code */
             const auto bit_count = next_sym >> LARGE_SHORT_CODE_LEN_OFFSET;
@@ -175,7 +175,7 @@ public:
          * because branch prediction is never wrong.
          */
         const auto bitCount = next_sym >> LARGE_SHORT_MAX_LEN_OFFSET;
-        if ( LIKELY( bitCount <= 32U ) ) {
+        if ( bitCount <= 32U ) [[likely]] {
             nextBits &= N_LOWEST_BITS_SET_LUT<uint64_t>[bitCount];
         } else {
             nextBits = bitReader.peek( bitCount );

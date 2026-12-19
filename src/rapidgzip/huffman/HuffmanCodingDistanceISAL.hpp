@@ -97,7 +97,7 @@ public:
          * first actual symbol in the long code list.*/
         uint32_t next_sym = m_huffmanCode.short_code_lookup[next_bits];
         uint32_t bit_count{ 0 };
-        if ( LIKELY( ( next_sym & SMALL_FLAG_BIT ) == 0 ) ) [[likely]] {
+        if ( ( next_sym & SMALL_FLAG_BIT ) == 0 ) [[likely]] {
             /* Return symbol found if next_code is a complete huffman code
              * and shift in buffer over by the length of the next_code */
             bit_count = next_sym >> SMALL_SHORT_CODE_LEN_OFFSET;

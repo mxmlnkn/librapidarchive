@@ -668,7 +668,7 @@ checkDeflateBlock( const uint64_t   bitBufferForLUT,
                             & nLowestBitsSet<uint64_t, MAX_PRECODE_COUNT * PRECODE_BITS>();
 
     auto error = checkPrecode<CHECK_PRECODE_METHOD>( next4Bits, next57Bits );
-    if ( LIKELY( error != Error::NONE ) ) [[unlikely]] {
+    if ( error != Error::NONE ) [[unlikely]] {
         return error;
     }
 
@@ -698,7 +698,7 @@ checkDeflateBlock( const uint64_t   bitBufferForLUT,
 
     /* Note that the precode should never fail to initialize because checkPrecode
      * already returned successful! */
-    if ( UNLIKELY( error != Error::NONE ) ) [[unlikely]] {
+    if ( error != Error::NONE ) [[unlikely]] {
         return error;
     }
 
@@ -710,7 +710,7 @@ checkDeflateBlock( const uint64_t   bitBufferForLUT,
      * to save the old offset. */
     bitReader.seek( static_cast<long long int>( bitReaderOffset ) );
 
-    if ( LIKELY( error != Error::NONE ) ) [[likely]] {
+    if ( error != Error::NONE ) [[likely]] {
         return error;
     }
 
@@ -719,8 +719,8 @@ checkDeflateBlock( const uint64_t   bitBufferForLUT,
     }
 
     /* Check distance code lengths. */
-    if ( LIKELY( !checkHuffmanCodeLengths<MAX_CODE_LENGTH>(
-                     VectorView<uint8_t>( literalCL.data() + literalCodeCount, distanceCodeCount ) ) ) ) [[likely]] {
+    if ( !checkHuffmanCodeLengths<MAX_CODE_LENGTH>(
+             VectorView<uint8_t>( literalCL.data() + literalCodeCount, distanceCodeCount ) ) ) [[likely]] {
         return Error::INVALID_CODE_LENGTHS;
     }
 
@@ -798,7 +798,7 @@ findDeflateBlocksRapidgzipLUT( BufferedFileReader::AlignedBuffer data )
 
                 const auto error = checkDeflateBlock<CHECK_PRECODE_METHOD>( bitBufferForLUT, bitBufferPrecodeBits,
                                                                             offset, bitReader );
-                if ( UNLIKELY( error == Error::NONE ) ) [[unlikely]] {
+                if ( error == Error::NONE ) [[unlikely]] {
                     /* Testing decoding is not necessary because the Huffman canonical check is already very strong!
                      * Decoding up to 8 KiB like in pugz only impedes performance and it is harder to reuse that
                      * already decoded data if we do decide that it is a valid block. The number of checks during
@@ -1040,21 +1040,21 @@ findUncompressedDeflateBlocksNestedBranches( const BufferedFileReader::AlignedBu
     std::vector<size_t> bitOffsets;
 
     for ( size_t i = 2; i + 2 < buffer.size(); ++i ) {
-        if ( LIKELY( static_cast<uint8_t>( static_cast<uint8_t>( buffer[i] )
-                                           ^ static_cast<uint8_t>( buffer[i + 2] ) ) != 0xFFU ) ) [[likely]] {
+        if ( static_cast<uint8_t>( static_cast<uint8_t>( buffer[i] )
+                                           ^ static_cast<uint8_t>( buffer[i + 2] ) ) != 0xFFU ) [[likely]] {
             continue;
         }
 
-        if ( LIKELY( static_cast<uint8_t>( static_cast<uint8_t>( buffer[i - 1] )
-                                           ^ static_cast<uint8_t>( buffer[i + 1] ) ) != 0xFFU ) ) [[likely]] {
+        if ( static_cast<uint8_t>( static_cast<uint8_t>( buffer[i - 1] )
+                                           ^ static_cast<uint8_t>( buffer[i + 1] ) ) != 0xFFU ) [[likely]] {
             continue;
         }
 
-        if ( LIKELY( ( static_cast<uint8_t>( buffer[i - 2] ) & 0b111U ) != 0 ) ) [[likely]] {
+        if ( ( static_cast<uint8_t>( buffer[i - 2] ) & 0b111U ) != 0 ) [[likely]] {
             continue;
         }
 
-        if ( UNLIKELY( ( buffer[i] == 0 ) && ( buffer[i - 1] == 0 ) ) ) [[unlikely]] {
+        if ( ( buffer[i] == 0 ) && ( buffer[i - 1] == 0 ) ) [[unlikely]] {
             continue;
         }
 
@@ -1085,15 +1085,15 @@ findUncompressedDeflateBlocks( const BufferedFileReader::AlignedBuffer& buffer )
     for ( size_t i = 1; i + 2 < buffer.size(); ++i ) {
         const auto blockSize = loadUnaligned<uint16_t>( buffer.data() + i );
         const auto negatedBlockSize = loadUnaligned<uint16_t>( buffer.data() + i + 2 );
-        if ( LIKELY( static_cast<uint16_t>( blockSize ^ negatedBlockSize ) != 0xFFFFU ) ) [[likely]] {
+        if ( static_cast<uint16_t>( blockSize ^ negatedBlockSize ) != 0xFFFFU ) [[likely]] {
             continue;
         }
 
-        if ( LIKELY( ( static_cast<uint8_t>( buffer[i - 1] ) & 0b111U ) != 0 ) ) [[likely]] {
+        if ( ( static_cast<uint8_t>( buffer[i - 1] ) & 0b111U ) != 0 ) [[likely]] {
             continue;
         }
 
-        if ( UNLIKELY( blockSize == 0 ) ) {
+        if ( blockSize == 0 ) [[unlikely]] {
             continue;
         }
 

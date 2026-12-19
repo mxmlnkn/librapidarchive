@@ -273,7 +273,7 @@ LIBRAPIDARCHIVE_BZIP2_KERNEL_NAME( SymbolDecoderState&  state,
  * splitLongRecord gets copies because taking the address of the hot loop variables would keep them in memory. */
 #define BZIP2_KERNEL_CHECK_RECORD_LENGTH() \
         do { \
-            if ( UNLIKELY( length > 255U ) ) [[unlikely]] { \
+            if ( length > 255U ) [[unlikely]] { \
                 auto splitRecord = record; \
                 auto splitLength = length; \
                 if ( !splitLongRecord( splitRecord, recordLimit, splitLength ) ) { \
@@ -299,7 +299,7 @@ LIBRAPIDARCHIVE_BZIP2_KERNEL_NAME( SymbolDecoderState&  state,
 #define BZIP2_KERNEL_DECODE_SYMBOL() \
         do { \
             uint32_t entryValue = table->lookup( bitBuffer ); \
-            if ( UNLIKELY( ( entryValue & SymbolTable::LENGTH_MASK ) == 0 ) ) [[unlikely]] { \
+            if ( ( entryValue & SymbolTable::LENGTH_MASK ) == 0 ) [[unlikely]] { \
                 entryValue = table->decodeLong( bitBuffer ); \
                 if ( entryValue == SymbolTable::INVALID_ENTRY ) { \
                     goto invalidCode; \
@@ -313,7 +313,7 @@ LIBRAPIDARCHIVE_BZIP2_KERNEL_NAME( SymbolDecoderState&  state,
                 runWeight <<= 1U; \
                 record[1] = static_cast<uint8_t>( length ); \
                 BZIP2_KERNEL_CHECK_RECORD_LENGTH(); \
-            } else if ( LIKELY( symbolValue != SymbolTable::END_OF_BLOCK ) ) [[likely]] { \
+            } else if ( symbolValue != SymbolTable::END_OF_BLOCK ) [[likely]] { \
                 const auto byteValue = moveToFront( state.mtf, symbolValue - 1U ); \
                 BZIP2_KERNEL_START_RECORD( byteValue ); \
             } else { \
@@ -351,8 +351,8 @@ LIBRAPIDARCHIVE_BZIP2_KERNEL_NAME( SymbolDecoderState&  state,
 #define BZIP2_KERNEL_DECODE_SYMBOL() \
         do { \
             uint32_t entryValue = table->lookup( bitBuffer ); \
-            if ( UNLIKELY( entryValue > ( ( BZIP2_KERNEL_FRONT_SYMBOLS << SymbolTable::LENGTH_BITS ) \
-                                  | SymbolTable::LENGTH_MASK ) ) ) [[unlikely]] { \
+            if ( entryValue > ( ( BZIP2_KERNEL_FRONT_SYMBOLS << SymbolTable::LENGTH_BITS ) \
+                                  | SymbolTable::LENGTH_MASK ) ) [[unlikely]] { \
                 if ( ( entryValue & SymbolTable::LENGTH_MASK ) == 0 ) { \
                     entryValue = table->decodeLong( bitBuffer ); \
                     if ( entryValue == SymbolTable::INVALID_ENTRY ) { \
@@ -387,11 +387,11 @@ LIBRAPIDARCHIVE_BZIP2_KERNEL_NAME( SymbolDecoderState&  state,
         if ( in > inLimit ) {
             break;
         }
-        if ( UNLIKELY( selector == selectorEnd ) ) [[unlikely]] {
+        if ( selector == selectorEnd ) [[unlikely]] {
             status = SymbolDecoderStatus::OUT_OF_SELECTORS;
             break;
         }
-        if ( UNLIKELY( record > recordLimit ) ) [[unlikely]] {
+        if ( record > recordLimit ) [[unlikely]] {
             goto blockTooLarge;
         }
         const SymbolTable* const table = tables + *selector++;

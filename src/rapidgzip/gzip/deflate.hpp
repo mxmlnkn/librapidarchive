@@ -1334,12 +1334,12 @@ Block<ENABLE_STATISTICS>::getDistance( gzip::BitReader& bitReader ) const
     uint16_t distance = 0;
     if ( m_compressionType == CompressionType::FIXED_HUFFMAN ) {
         distance = reverseBits( static_cast<uint8_t>( bitReader.read<5>() ) ) >> 3U;
-        if ( UNLIKELY( distance >= MAX_DISTANCE_SYMBOL_COUNT ) ) [[unlikely]] {
+        if ( distance >= MAX_DISTANCE_SYMBOL_COUNT ) [[unlikely]] {
             return { 0, Error::EXCEEDED_DISTANCE_RANGE };
         }
     } else {
         const auto decodedDistance = m_distanceHC.decode( bitReader );
-        if ( UNLIKELY( !decodedDistance ) ) [[unlikely]] {
+        if ( !decodedDistance ) [[unlikely]] {
             return { 0, Error::INVALID_HUFFMAN_CODE };
         }
         distance = static_cast<uint16_t>( *decodedDistance );
@@ -1347,7 +1347,7 @@ Block<ENABLE_STATISTICS>::getDistance( gzip::BitReader& bitReader ) const
 
     if ( distance <= 3U ) {
         distance += 1U;
-    } else if ( LIKELY( distance <= 29U ) ) {
+    } else if ( distance <= 29U ) [[likely]] {
         const auto extraBitsCount = ( distance - 2U ) / 2U;
         const auto extraBits = bitReader.read( extraBitsCount );
         distance = distanceLUT[distance] + extraBits;
@@ -1369,7 +1369,7 @@ try
         return { {}, Error::NONE };
     }
 
-    if ( UNLIKELY( m_compressionType == CompressionType::RESERVED ) ) {
+    if ( m_compressionType == CompressionType::RESERVED ) [[unlikely]] {
         return { {}, Error::INVALID_COMPRESSION };
     }
 
@@ -1676,7 +1676,7 @@ Block<ENABLE_STATISTICS>::resolveBackreference( Window&        window,
     assert( nToCopyPerRepeat != 0 );
     /* Note: NOT "<= window.size()" but only "<" because for equality I would have to
      *       compute modulo window.size() instead of simply: m_windowPosition += length. */
-    if ( LIKELY( m_windowPosition + length < window.size() ) ) [[likely]] {
+    if ( m_windowPosition + length < window.size() ) [[likely]] {
         /**
          * Window is a circular buffer of size W = window.size(), linearized at 0.
          * Let P = m_windowPosition, L = length, D = distance, offset O = ( P + W - D ) % W, and S/D mark the
@@ -1722,7 +1722,7 @@ Block<ENABLE_STATISTICS>::resolveBackreference( Window&        window,
         const auto rangesAreDisjoint = ( length <= distance )
                                        && ( static_cast<size_t>( distance ) + length <= window.size() );
         const auto sourceIsContiguous = offset + length <= window.size();
-        if ( LIKELY( rangesAreDisjoint && sourceIsContiguous ) ) [[likely]] {
+        if ( rangesAreDisjoint && sourceIsContiguous ) [[likely]] {
             /* Copy short matches with fixed-size moves instead of a variable-length libc memcpy.
              * The overrun means the source and destination copy ranges can overlap even though the
              * valid match ranges are disjoint, so use memmove. The constant sizes make GCC 16 /
@@ -1737,9 +1737,9 @@ Block<ENABLE_STATISTICS>::resolveBackreference( Window&        window,
             constexpr size_t ELEMENT_SIZE = sizeof( window.front() );  // 2 B for markers, else 1 B
             constexpr size_t FAST_COPY_SIZE = 32;
             constexpr size_t FAST_COPY_BYTES = FAST_COPY_SIZE * ELEMENT_SIZE;
-            if ( LIKELY( ( length <= FAST_COPY_SIZE )
-                         && ( m_windowPosition + FAST_COPY_SIZE <= window.size() )
-                         && ( offset + FAST_COPY_SIZE <= window.size() ) ) ) [[likely]] {
+            if ( ( length <= FAST_COPY_SIZE )
+                 && ( m_windowPosition + FAST_COPY_SIZE <= window.size() )
+                 && ( offset + FAST_COPY_SIZE <= window.size() ) ) [[likely]] {
                 const auto* const source = &window[offset];
                 auto* const destination = &window[m_windowPosition];
                 if ( length * ELEMENT_SIZE <= 16 ) {
@@ -2005,13 +2005,13 @@ Block<ENABLE_STATISTICS>::readInternalCompressed( gzip::BitReader&     bitReader
             continue;
         }
 
-        if ( UNLIKELY( code == END_OF_BLOCK_SYMBOL /* 256 */ ) ) [[unlikely]] {
+        if ( code == END_OF_BLOCK_SYMBOL /* 256 */ ) [[unlikely]] {
             m_atEndOfBlock = true;
             break;
         }
 
         /* Also rejects the UINT32_MAX invalid sentinel returned by decodePacked. */
-        if ( UNLIKELY( code > 285 ) ) [[unlikely]] {
+        if ( code > 285 ) [[unlikely]] {
             return { nBytesRead, Error::INVALID_HUFFMAN_CODE };
         }
 
@@ -2110,7 +2110,7 @@ Block<ENABLE_STATISTICS>::readInternalCompressedTrackOnly( gzip::BitReader&     
         if constexpr ( decodePackedDetail::DecodesPair<HuffmanCoding>::value ) {
             /* ISA-L and the per-block multi-cached coder return a packed group with up to three symbols. */
             auto [symbol, symbolCount] = coding.decode( bitReader );
-            if ( UNLIKELY( symbolCount == 0 ) ) [[unlikely]] {
+            if ( symbolCount == 0 ) [[unlikely]] {
                 return { nBytesRead, Error::INVALID_HUFFMAN_CODE };
             }
 
@@ -2121,13 +2121,13 @@ Block<ENABLE_STATISTICS>::readInternalCompressedTrackOnly( gzip::BitReader&     
                     continue;
                 }
 
-                if ( UNLIKELY( code == END_OF_BLOCK_SYMBOL /* 256 */ ) ) [[unlikely]] {
+                if ( code == END_OF_BLOCK_SYMBOL /* 256 */ ) [[unlikely]] {
                     m_atEndOfBlock = true;
                     m_decodedBytes += nBytesRead;
                     return { nBytesRead, Error::NONE };
                 }
 
-                if ( UNLIKELY( code > 512U ) ) [[unlikely]] {
+                if ( code > 512U ) [[unlikely]] {
                     return { nBytesRead, Error::INVALID_HUFFMAN_CODE };
                 }
 
@@ -2157,13 +2157,13 @@ Block<ENABLE_STATISTICS>::readInternalCompressedTrackOnly( gzip::BitReader&     
                 continue;
             }
 
-            if ( UNLIKELY( code == END_OF_BLOCK_SYMBOL /* 256 */ ) ) [[unlikely]] {
+            if ( code == END_OF_BLOCK_SYMBOL /* 256 */ ) [[unlikely]] {
                 m_atEndOfBlock = true;
                 break;
             }
 
             /* Also rejects the UINT32_MAX invalid sentinel returned by decodePacked. */
-            if ( UNLIKELY( code > 285 ) ) [[unlikely]] {
+            if ( code > 285 ) [[unlikely]] {
                 return { nBytesRead, Error::INVALID_HUFFMAN_CODE };
             }
 
@@ -2234,14 +2234,14 @@ Block<ENABLE_STATISTICS>::readInternalCompressedMultiCached
                 continue;
             }
 
-            if ( UNLIKELY( code == END_OF_BLOCK_SYMBOL /* 256 */ ) ) [[unlikely]] {
+            if ( code == END_OF_BLOCK_SYMBOL /* 256 */ ) [[unlikely]] {
                 m_atEndOfBlock = true;
                 m_decodedBytes += nBytesRead;
                 return { nBytesRead, Error::NONE };
             }
 
             static constexpr auto MAX_LIT_LEN_SYM = 512U;
-            if ( UNLIKELY( code > MAX_LIT_LEN_SYM ) ) [[unlikely]] {
+            if ( code > MAX_LIT_LEN_SYM ) [[unlikely]] {
                 return { nBytesRead, Error::INVALID_HUFFMAN_CODE };
             }
 

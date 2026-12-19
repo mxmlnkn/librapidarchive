@@ -153,7 +153,7 @@ public:
     {
         /* An all-zero alphabet has no symbols. Deflate allows this for the distance alphabet of a block without
          * back-references. Peeking zero bits would assert in the BitReader. */
-        if ( UNLIKELY( this->m_maxCodeLength == 0 ) ) [[unlikely]] {
+        if ( this->m_maxCodeLength == 0 ) [[unlikely]] {
             return std::nullopt;
         }
 
