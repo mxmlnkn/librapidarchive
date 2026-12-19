@@ -13,14 +13,6 @@
 
 namespace rapidgzip
 {
-[[nodiscard]] inline bool
-isLittleEndian()
-{
-    constexpr uint16_t endianTestNumber = 1;
-    return *reinterpret_cast<const uint8_t*>( &endianTestNumber ) == 1;
-}
-
-
 /**
  * @return The number of trailing zero bits in @p value. The result is undefined for zero, matching the
  *         hardware instruction. Callers must ensure that at least one bit is set.

@@ -286,7 +286,6 @@ testRequiredBits()
 int
 main()
 {
-    REQUIRE( isLittleEndian() );
     testByteSwap();
     testTrailingZeroCount();
     testLowestSetBit();
