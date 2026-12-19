@@ -72,9 +72,9 @@ testIndexReadWrite( const std::filesystem::path& compressedPath,
                     }
                 };
 
-            using namespace std::string_literals;
-            if ( endsWith( indexPath.string(), ".gztool.index"s )
-                 || endsWith( indexPath.string(), ".gztool.with-lines.index"s ) )
+            const auto indexPathString = indexPath.string();
+            if ( indexPathString.ends_with( ".gztool.index" )
+                 || indexPathString.ends_with( ".gztool.with-lines.index" ) )
             {
                 gztool::writeGzipIndex( index, checkedWrite );
             } else {

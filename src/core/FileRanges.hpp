@@ -93,10 +93,8 @@ readNumber( const char* const first,
     for ( const auto suffix : { std::string_view( "B" ), std::string_view( "L" ), std::string_view( "" ) } ) {
         for ( const auto& [prefix, factor] : PREFIXES ) {
             if ( ( prefix.size() + suffix.size() > longestMatch )
-                 && startsWith( unitString, prefix )
-                 && startsWith( std::string_view( unitString.data() + prefix.size(),
-                                                  unitString.size() - prefix.size() ),
-                                suffix ) )
+                 && unitString.starts_with( prefix )
+                 && unitString.substr( prefix.size() ).starts_with( suffix ) )
             {
                 longestMatch = prefix.size() + suffix.size();
                 longestMatchFactor = factor;
@@ -176,9 +174,8 @@ parseFileRanges( const std::string_view expression )
 
             range.size = 0;
             range.sizeIsLine = false;
-            if ( startsWith( std::string_view( current,
-                                               static_cast<size_t>( std::distance( current, expressionEnd ) ) ),
-                             INFINITY_STRING ) )
+            if ( std::string_view( current, static_cast<size_t>( std::distance( current, expressionEnd ) ) )
+                 .starts_with( INFINITY_STRING ) )
             {
                 range.size = std::numeric_limits<uint64_t>::max();
                 current += INFINITY_STRING.size();

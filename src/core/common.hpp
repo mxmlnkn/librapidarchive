@@ -19,6 +19,7 @@
 #include <ostream>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <type_traits>
 #include <utility>
@@ -243,42 +244,20 @@ operator<<( std::ostream&         out,
 
 template<typename S, typename T>
 [[nodiscard]] constexpr bool
-startsWith( const S& fullString,
-            const T& prefix,
-            bool     caseSensitive = true ) noexcept
-{
-    if ( fullString.size() < prefix.size() ) {
-        return false;
-    }
-
-    if ( caseSensitive ) {
-        return std::equal( prefix.begin(), prefix.end(), fullString.begin() );
-    }
-
-    return std::equal( prefix.begin(), prefix.end(), fullString.begin(),
-                       [] ( auto a, auto b )
-                       {
-                           return std::tolower( static_cast<unsigned char>( a ) )
-                                  == std::tolower( static_cast<unsigned char>( b ) );
-                       } );
-}
-
-
-template<typename S, typename T>
-[[nodiscard]] constexpr bool
 endsWith( const S& fullString,
           const T& suffix,
           bool     caseSensitive = true ) noexcept
 {
-    if ( fullString.size() < suffix.size() ) {
+    const std::string_view fullStringView{ fullString };
+    const std::string_view suffixView{ suffix };
+    if ( caseSensitive ) {
+        return fullStringView.ends_with( suffixView );
+    }
+    if ( fullStringView.size() < suffixView.size() ) {
         return false;
     }
 
-    if ( caseSensitive ) {
-        return std::equal( suffix.rbegin(), suffix.rend(), fullString.rbegin() );
-    }
-
-    return std::equal( suffix.rbegin(), suffix.rend(), fullString.rbegin(),
+    return std::equal( suffixView.rbegin(), suffixView.rend(), fullStringView.rbegin(),
                        [] ( auto a, auto b )
                        {
                            return std::tolower( static_cast<unsigned char>( a ) )
