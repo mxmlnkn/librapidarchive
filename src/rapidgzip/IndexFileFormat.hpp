@@ -530,7 +530,7 @@ readGzipIndex( UniqueFileReader               indexFile,
         throw std::invalid_argument( "Magic bytes do not match! Expected 'GZIDX'." );
     }
 
-    const auto headerBytesReader = std::make_unique<BufferViewFileReader>( headerBytes.data(), headerBytes.size() );
+    const auto headerBytesReader = std::make_unique<BufferViewFileReader>( headerBytes );
     headerBytesReader->seekTo( MAGIC_BYTES.size() );
     const auto formatVersion = readValue<uint8_t>( headerBytesReader.get() );
     if ( formatVersion > 1 ) {
@@ -1015,7 +1015,7 @@ readGzipIndex( UniqueFileReader               indexFile,
             /** @todo Parallelize or avoid decompression just in order to find out the decompressed size.
              *        Simply defining a new more suitable format seems easier. */
             gzip::BitReader bitReader(
-                std::make_unique<BufferViewFileReader>( compressedWindow.data(), compressedWindow.size() ) );
+                std::make_unique<BufferViewFileReader>( compressedWindow ) );
 
         #ifdef LIBRAPIDARCHIVE_WITH_ISAL
             using InflateWrapper = rapidgzip::IsalInflateWrapper;

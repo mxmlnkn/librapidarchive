@@ -231,7 +231,7 @@ class UnknownSizeFileReader final :
 public:
     explicit
     UnknownSizeFileReader( std::vector<uint8_t> data ) :
-        BufferViewFileReader( data.data(), data.size() ),
+        BufferViewFileReader( data ),
         m_data( std::move( data ) )
     {}
 
@@ -262,7 +262,7 @@ class ShortReadFileReader final :
 public:
     ShortReadFileReader( std::vector<unsigned char> data,
                          const size_t               maxBytesPerRead ) :
-        BufferViewFileReader( data.data(), data.size() ),
+        BufferViewFileReader( data ),
         m_data( std::move( data ) ),
         m_maxBytesPerRead( maxBytesPerRead )
     {}

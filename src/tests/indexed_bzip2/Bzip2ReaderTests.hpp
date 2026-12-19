@@ -470,7 +470,7 @@ testOverlongIndexLineIsRejected()
             bool threw = false;
             try {
                 static_cast<void>( indexed_bzip2::readBzip2Index(
-                                       std::make_unique<BufferViewFileReader>( index.data(), index.size() ) ) );
+                                       std::make_unique<BufferViewFileReader>( index ) ) );
             } catch ( const std::runtime_error& exception ) {
                 threw = std::string( exception.what() ).find( "too long" ) != std::string::npos;
             }
@@ -481,7 +481,7 @@ testOverlongIndexLineIsRejected()
 
     const std::string valid = "# comment\n\n0,0\n";
     const auto offsets =
-        indexed_bzip2::readBzip2Index( std::make_unique<BufferViewFileReader>( valid.data(), valid.size() ) );
+        indexed_bzip2::readBzip2Index( std::make_unique<BufferViewFileReader>( valid ) );
     REQUIRE_EQUAL( offsets.size(), size_t( 1 ) );
     REQUIRE( offsets.begin()->first == 0 );
     REQUIRE( offsets.begin()->second == 0 );

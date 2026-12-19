@@ -255,7 +255,7 @@ runOnce( const TestCase& testCase,
          const bool      computeChecksum )
 {
     gzip::BitReader bitReader(
-        std::make_unique<BufferViewFileReader>( testCase.stream.data(), testCase.stream.size() ) );
+        std::make_unique<BufferViewFileReader>( testCase.stream ) );
     auto block = std::make_unique<deflate::Block<> >();
     if ( !testCase.initialWindow.empty() ) {
         block->setInitialWindow( { testCase.initialWindow.data(), testCase.initialWindow.size() } );

@@ -243,7 +243,7 @@ testParallelBufferCompression( const std::vector<uint8_t>& input,
                                const int                   level,
                                const size_t                parallelism )
 {
-    BufferViewFileReader inputFile( input.data(), input.size() );
+    BufferViewFileReader inputFile( input );
     std::vector<uint8_t> compressed;
     size_t callbackCalls{ 0 };
     const auto statistics = compressBzip2Parallel(

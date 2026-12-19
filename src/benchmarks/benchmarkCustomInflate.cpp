@@ -122,7 +122,7 @@ decodeWithBlock( const std::vector<uint8_t>&    compressed,
                  const std::span<const uint8_t> window,
                  const bool                     computeChecksum )
 {
-    gzip::BitReader bitReader( std::make_unique<BufferViewFileReader>( compressed.data(), compressed.size() ) );
+    gzip::BitReader bitReader( std::make_unique<BufferViewFileReader>( compressed ) );
 
     /* Allocate on the heap: Block is ~200 KiB and contains two window buffers. */
     auto block = std::make_unique<deflate::Block<>>();
@@ -200,7 +200,7 @@ decodeWithBlock( const std::vector<uint8_t>&    compressed,
 decodeWithGzipReader( const std::vector<uint8_t>& compressed,
                       const bool                  computeChecksum )
 {
-    GzipReader reader( std::make_unique<BufferViewFileReader>( compressed.data(), compressed.size() ) );
+    GzipReader reader( std::make_unique<BufferViewFileReader>( compressed ) );
     reader.setCRC32Enabled( false );
 
     std::vector<uint8_t> outputBuffer( 1U << 20U );

@@ -67,7 +67,7 @@ makeStoredZlib( const std::vector<char>& payload )
 [[nodiscard]] Error
 analyzeBytes( const std::vector<uint8_t>& bytes )
 {
-    return analyze( std::make_unique<BufferViewFileReader>( bytes.data(), bytes.size() ) );
+    return analyze( std::make_unique<BufferViewFileReader>( bytes ) );
 }
 
 
@@ -397,7 +397,7 @@ testAnalyzeKeepsBackreferenceTrackingAfterReset()
     AnalyzeFeatureSet features;
     features.set( AnalyzeFeature::BLOCK_INFO );
     StreamInterceptor coutInterceptor{ std::cout };
-    const auto result = analyze( std::make_unique<BufferViewFileReader>( gzip.data(), gzip.size() ),
+    const auto result = analyze( std::make_unique<BufferViewFileReader>( gzip ),
                                  /* verbose */ false, features );
     const auto output = coutInterceptor.str();
     coutInterceptor.close();

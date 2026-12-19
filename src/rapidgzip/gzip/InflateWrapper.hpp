@@ -37,7 +37,7 @@ inflateWithWrapper( const Container&               toDecompress,
 #endif
 
     gzip::BitReader bitReader(
-        std::make_unique<BufferViewFileReader>( toDecompress.data(), toDecompress.size() ) );
+        std::make_unique<BufferViewFileReader>( toDecompress ) );
 
     const auto inflateWrapperHolder = std::make_unique<InflateWrapper>( std::move( bitReader ) );
     auto& inflateWrapper = *inflateWrapperHolder;
