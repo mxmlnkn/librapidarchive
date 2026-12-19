@@ -743,11 +743,8 @@ BitStringFinder<bitStringSize>::find()
         m_offsetsInBuffer = findBitStrings( { m_buffer.data(), m_buffer.size() }, m_bitStringToFind );
 
         const auto firstBitsToIgnore = static_cast<uint8_t>( m_bufferBitsRead % CHAR_BIT );
-        m_offsetsInBuffer.erase(
-            std::remove_if( m_offsetsInBuffer.begin(), m_offsetsInBuffer.end(),
-                            [firstBitsToIgnore] ( auto offset ) { return offset < firstBitsToIgnore; } ),
-            m_offsetsInBuffer.end()
-        );
+        std::erase_if( m_offsetsInBuffer,
+                       [firstBitsToIgnore] ( auto offset ) { return offset < firstBitsToIgnore; } );
 
         /* Sort descending so that we can pop from back successively. */
         std::sort( m_offsetsInBuffer.begin(), m_offsetsInBuffer.end(), [] ( auto a, auto b ) { return a > b; } );

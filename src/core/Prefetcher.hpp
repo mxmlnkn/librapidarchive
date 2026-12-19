@@ -314,14 +314,14 @@ public:
         }
 
         auto result = interleave( subsequencePrefetches );
-        const auto newEnd = std::remove_if(
-            result.begin(), result.end(),
-            [this] ( auto value ) {
-                return std::find( m_previousIndexes.begin(), m_previousIndexes.end(), value )
-                       != m_previousIndexes.end();
-            } );
-        result.resize( std::min( static_cast<size_t>( std::distance( result.begin(), newEnd ) ),
-                                 maxAmountToPrefetch ) );
+        std::erase_if( result,
+                       [this] ( auto value ) {
+                           return std::find( m_previousIndexes.begin(), m_previousIndexes.end(), value )
+                                  != m_previousIndexes.end();
+                       } );
+        if ( maxAmountToPrefetch < result.size() ) {
+            result.resize( maxAmountToPrefetch );
+        }
         return result;
     }
 
