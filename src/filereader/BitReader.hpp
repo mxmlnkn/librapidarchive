@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include <bit>
 #include <cassert>
 #include <cstddef>
 #include <cstring>
@@ -218,11 +219,11 @@ private:
                      & N_LOWEST_BITS_SET_LUT<BitBuffer>[bitBufferSize()];
         }
 
-        /* If the system endianness matches the BitReader endianness and the byte buffer contains enough bytes
-         * for the requested number of bits, then refill the whole bit buffer with one unaligned memory read.
-         * This makes the assumption that read2 is only ever called when all the current bit buffer bits are
-         * not enough. */
-        if constexpr ( !MOST_SIGNIFICANT_BITS_FIRST && ( ENDIAN != Endian::UNKNOWN ) ) {
+        /* For LSB-first bit streams, refill the whole bit buffer with one unaligned memory read if the byte
+         * buffer contains enough bytes. loadUnaligned() interprets the bytes as a little-endian integer on
+         * every host, so this fast path works for both little- and big-endian hosts. This assumes that read2
+         * is only called when the current bit buffer does not contain enough bits. */
+        if constexpr ( !MOST_SIGNIFICANT_BITS_FIRST ) {
             constexpr bit_count_t BYTES_WANTED = sizeof( BitBuffer );
             constexpr bit_count_t BITS_WANTED = sizeof( BitBuffer ) * CHAR_BIT;
 
@@ -392,7 +393,7 @@ private:
         assert( bitsWanted > 0 );
 
         if ( UNLIKELY( bitsWanted > bitBufferSize() ) ) [[unlikely]] {
-            if constexpr ( !MOST_SIGNIFICANT_BITS_FIRST && ( ENDIAN != Endian::UNKNOWN ) ) {
+            if constexpr ( !MOST_SIGNIFICANT_BITS_FIRST ) {
                 if ( LIKELY( m_inputBufferPosition + sizeof( BitBuffer ) < m_inputBuffer.size() ) ) [[likely]] {
                     /* There is no way around this special case because of the damn undefined behavior when shifting! */
                     if ( bitBufferSize() == 0 ) {
@@ -426,7 +427,7 @@ private:
             try {
                 /* In the case of the shortcut for filling the bit buffer by reading 64-bit, don't inline
                  * the very rarely used fallback to keep this function rather small for inlining. */
-                if constexpr ( !MOST_SIGNIFICANT_BITS_FIRST && ( ENDIAN != Endian::UNKNOWN ) ) {
+                if constexpr ( !MOST_SIGNIFICANT_BITS_FIRST ) {
                     /* This point should only happen rarely, e.g., when the byte buffer needs to be refilled. */
                     refillBitBuffer();
                 } else {

@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -363,7 +364,7 @@ replaceInPlace64Bit( const std::uint16_t* source,
                      std::size_t          size,
                      const std::uint8_t*  lut ) noexcept
 {
-    if constexpr ( ENDIAN != Endian::LITTLE ) {
+    if constexpr ( std::endian::native != std::endian::little ) {
         simd::markerReplacement::replaceInPlacePortable( source, target, size, lut );
         return;
     }
@@ -539,7 +540,7 @@ replaceInPlace64BitGroups( const std::uint16_t* source,
                            std::size_t          size,
                            const std::uint8_t*  lut ) noexcept
 {
-    if constexpr ( ENDIAN != Endian::LITTLE ) {
+    if constexpr ( std::endian::native != std::endian::little ) {
         simd::markerReplacement::replaceInPlacePortable( source, target, size, lut );
         return;
     }

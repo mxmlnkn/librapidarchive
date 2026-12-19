@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cassert>
 #include <cstring>
 #include <limits>
@@ -589,7 +590,7 @@ lastMarkerIndexInWord( const uint64_t word ) noexcept
     if ( markerBits == 0U ) {
         return std::numeric_limits<size_t>::max();
     }
-    if constexpr ( ENDIAN == Endian::BIG ) {
+    if constexpr ( std::endian::native == std::endian::big ) {
         return 3U - lowestSetBit( markerBits ) / 16U;
     }
     return ( highestSetBit( markerBits ) - 8U ) / 16U;

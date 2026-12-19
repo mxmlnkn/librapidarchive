@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <bit>
 #include <cstdint>
 #include <cstring>
 #include <sstream>
@@ -100,7 +101,7 @@ crc32SliceByN( uint32_t    crc,
         crc ^= loadUnaligned<uint32_t>( data + i );
 
         alignas( 64 ) std::array<uint8_t, SLICE_SIZE> chunk{};
-        if constexpr ( ENDIAN == Endian::LITTLE ) {
+        if constexpr ( std::endian::native == std::endian::little ) {
             std::memcpy( chunk.data(), &crc, sizeof( uint32_t ) );
         } else {
             for ( size_t j = 0; j < sizeof( uint32_t ); ++j ) {

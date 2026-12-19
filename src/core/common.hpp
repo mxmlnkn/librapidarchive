@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cctype>
 #include <chrono>
 #include <cstdint>
@@ -697,31 +698,6 @@ or_else( const std::optional<T>& value,
 // NOLINTEND(cppcoreguidelines-macro-usage)
 
 
-enum class Endian
-{
-    LITTLE,
-    BIG,
-    UNKNOWN,
-};
-
-
-/**
- * g++-dM -E -x c++ /dev/null | grep -i endian
- * > #define __BYTE_ORDER__ __ORDER_LITTLE_ENDIAN__
- * clang++ -dM -E -x c++ /dev/null | grep -i little
- * > #define __BYTE_ORDER__ __ORDER_LITTLE_ENDIAN__
- */
-constexpr Endian ENDIAN =
-#if defined( __BYTE_ORDER__ ) && defined( __ORDER_LITTLE_ENDIAN__ ) && ( __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__ )
-    Endian::LITTLE
-#elif defined( __BYTE_ORDER__ ) && defined( __ORDER_BIG_ENDIAN__ ) && ( __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__ )
-    Endian::BIG
-#else
-    Endian::UNKNOWN
-#endif
-;
-
-
 /**
  * This should compile to a single load on modern compilers instead of a function call. Test e.g. on godbolt.org.
  * Note that we cannot use reinterpret_cast from char* to uint64_t* because it would result in unedefined behavior
@@ -732,7 +708,7 @@ template<typename T>
 loadUnaligned( const void* data )
 {
     T result{ 0 };
-    if constexpr ( ENDIAN == Endian::LITTLE ) {
+    if constexpr ( std::endian::native == std::endian::little ) {
         std::memcpy( &result, data, sizeof( result ) );
     } else {
         const auto* bytes = static_cast<const uint8_t*>(data);

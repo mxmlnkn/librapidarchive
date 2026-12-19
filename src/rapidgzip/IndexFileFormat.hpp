@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <chrono>
 #include <climits>
 #include <cstdio>
@@ -294,7 +295,7 @@ readBigEndianValue( FileReader* const file )
 {
     T value;
     checkedRead( file, &value, sizeof( value ) );
-    if ( ENDIAN == Endian::LITTLE ) {
+    if ( std::endian::native == std::endian::little ) {
         auto* const buffer = reinterpret_cast<char*>( &value );
         for ( size_t i = 0; i < sizeof( T ) / 2; ++i ) {
             std::swap( buffer[i], buffer[sizeof( T ) - 1 - i] );
@@ -733,7 +734,7 @@ writeGzipIndex( const GzipIndex&                                              in
         {
             std::array<char, sizeof( value )> bytes{};
             std::memcpy( bytes.data(), &value, sizeof( value ) );
-            if ( ENDIAN == Endian::BIG ) {
+            if ( std::endian::native == std::endian::big ) {
                 std::reverse( bytes.begin(), bytes.end() );
             }
             checkedWrite( bytes.data(), bytes.size() );
@@ -1107,7 +1108,7 @@ writeGzipIndex( const GzipIndex&                                              in
 {
     const auto writeValue =
         [&checkedWrite] ( auto value ) {
-            if ( ENDIAN == Endian::BIG ) {
+            if ( std::endian::native == std::endian::big ) {
                 checkedWrite( &value, sizeof( value ) );
             } else {
                 std::array<char, sizeof( value )> buffer{};
