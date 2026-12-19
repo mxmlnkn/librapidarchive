@@ -348,8 +348,7 @@ readGzipIndex( UniqueFileReader         indexFile,
     /* We need a seekable archive to add the very first and very last offset pairs.
      * If the archive is not seekable, loading the index makes not much sense anyways.
      * If it is still needed, then use a better index file format instead of BGZI. */
-    const auto archiveSize = optional::or_else(
-        archiveFile ? archiveFile->size() : std::nullopt,
+    const auto archiveSize = ( archiveFile ? archiveFile->size() : std::optional<uintmax_t>{} ).or_else(
         [] () -> std::optional<uintmax_t> {
             throw std::invalid_argument( "Cannot import bgzip index without knowing the archive size!" );
             return std::nullopt;

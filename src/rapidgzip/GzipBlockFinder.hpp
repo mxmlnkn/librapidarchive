@@ -43,8 +43,8 @@ public:
     GzipBlockFinder( UniqueFileReader fileReader,
                      uint64_t         spacing ) :
         m_file( std::move( fileReader ) ),
-        m_fileSizeInBits( optional::transform( m_file ? m_file->size() : std::nullopt,
-                                               [] ( auto size ) { return size * BYTE_SIZE; } ) ),
+        m_fileSizeInBits( ( m_file ? m_file->size() : std::optional<uintmax_t>{} ).transform(
+                              [] ( const auto size ) { return static_cast<uint64_t>( size ) * BYTE_SIZE; } ) ),
         /* The spacing is in the compressed stream, so it is hard to gauge the minimum size that makes sense.
          * Furthermore, this is also used for bzip2. But even the compressed block size has a minimum size for
          * magic bits, so anything smaller than 4 (for deflate Fixed Huffman blocks), or 48 bzip2 magic bits
