@@ -93,7 +93,8 @@ compressWithZlib( const std::span<const uint8_t> toCompress,
     }
 
     const auto initResult = ::deflateInit2(
-        &stream, compressionLevel, Z_DEFLATED, windowBits, /* memLevel */ 8, static_cast<int>( compressionStrategy ) );
+        &stream, compressionLevel, Z_DEFLATED, windowBits, /* memLevel */ 8,
+        std::to_underlying( compressionStrategy ) );
     if ( initResult != Z_OK ) {
         throw std::runtime_error( "deflateInit2 failed with error code " + std::to_string( initResult ) );
     }

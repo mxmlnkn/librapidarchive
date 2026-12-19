@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <core/common.hpp>
@@ -25,7 +26,7 @@ enum class AnalyzeFeature : uint8_t
     COUNT,
 };
 
-constexpr size_t ANALYZE_FEATURE_COUNT = static_cast<size_t>( AnalyzeFeature::COUNT );
+constexpr auto ANALYZE_FEATURE_COUNT = std::to_underlying( AnalyzeFeature::COUNT );
 
 struct AnalyzeFeatureInfo
 {
@@ -61,14 +62,14 @@ public:
     [[nodiscard]] constexpr bool
     contains( const AnalyzeFeature feature ) const
     {
-        return m_enabled.at( static_cast<size_t>( feature ) );
+        return m_enabled.at( std::to_underlying( feature ) );
     }
 
     constexpr void
     set( const AnalyzeFeature feature,
          const bool           enabled = true )
     {
-        m_enabled.at( static_cast<size_t>( feature ) ) = enabled;
+        m_enabled.at( std::to_underlying( feature ) ) = enabled;
     }
 
     [[nodiscard]] constexpr bool
