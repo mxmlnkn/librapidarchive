@@ -169,6 +169,7 @@ testSignedSaturatingAddition()
 void
 testCountNewlines()
 {
+    static_assert( countNewlines( "a\nb\n" ) == 2 );
     REQUIRE_EQUAL( countNewlines( "" ), 0U );
     REQUIRE_EQUAL( countNewlines( " " ), 0U );
     REQUIRE_EQUAL( countNewlines( "\n" ), 1U );

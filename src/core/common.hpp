@@ -703,7 +703,7 @@ namespace simd
 {
 namespace NewlineCounter
 {
-inline size_t
+constexpr size_t
 countPortable( const std::string_view& view ) noexcept
 {
     return std::count( view.begin(), view.end(), '\n' );
@@ -798,9 +798,12 @@ count( const std::string_view& view ) noexcept
 }  // namespace simd
 
 
-[[nodiscard]] inline size_t
+[[nodiscard]] constexpr size_t
 countNewlines( const std::string_view& view )
 {
+    if ( std::is_constant_evaluated() ) {
+        return simd::NewlineCounter::countPortable( view );
+    }
     return simd::NewlineCounter::count( view );
 }
 
