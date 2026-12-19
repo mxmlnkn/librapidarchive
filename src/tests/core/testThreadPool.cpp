@@ -1,11 +1,10 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
-#include <condition_variable>
 #include <future>
 #include <iostream>
+#include <latch>
 #include <memory>
-#include <mutex>
 #include <stdexcept>
 #include <thread>
 #include <vector>
@@ -122,23 +121,16 @@ void
 testStopDiscardsQueuedTasks()
 {
     ThreadPool pool( 1 );
-    std::mutex mutex;
-    std::condition_variable condition;
-    bool started = false;
-    bool release = false;
+    std::latch started{ 1 };
+    std::latch release{ 1 };
 
     auto blocking = pool.submit(
         [&] () {
-            std::unique_lock lock( mutex );
-            started = true;
-            condition.notify_all();
-            condition.wait( lock, [&] () { return release; } );
+            started.count_down();
+            release.wait();
             return 1;
         } );
-    {
-        std::unique_lock lock( mutex );
-        condition.wait( lock, [&] () { return started; } );
-    }
+    started.wait();
 
     auto captured = std::make_shared<int>( 42 );
     std::weak_ptr<int> weakCaptured = captured;
@@ -155,11 +147,7 @@ testStopDiscardsQueuedTasks()
     REQUIRE( pool.waitForAnyCompletion( observed, std::chrono::seconds( 5 ) ) );
     REQUIRE_EQUAL( pool.unprocessedTasksCount(), size_t( 0 ) );
 
-    {
-        const std::lock_guard lock( mutex );
-        release = true;
-    }
-    condition.notify_all();
+    release.count_down();
     stopper.join();
     REQUIRE_EQUAL( blocking.get(), 1 );
 

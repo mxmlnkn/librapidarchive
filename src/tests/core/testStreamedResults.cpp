@@ -1,7 +1,7 @@
 #include <chrono>
 #include <cstddef>
-#include <future>
 #include <iostream>
+#include <latch>
 #include <thread>
 
 #include <core/StreamedResults.hpp>
@@ -15,23 +15,21 @@ int
 main()
 {
     StreamedResults<size_t> results;
-    std::promise<void> started;
-    auto startedFuture = started.get_future();
-    std::thread pusher(
+    std::latch started{ 1 };
+    std::jthread pusher(
         [&] ()
         {
-            started.set_value();
+            started.count_down();
             std::this_thread::sleep_for( std::chrono::milliseconds( 100 ) );
             results.push( 42 );
             results.finalize();
         } );
 
-    startedFuture.wait();
+    started.wait();
     const auto start = std::chrono::steady_clock::now();
     const auto [value, code] = results.get( 0, -1.0 );
     const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now() - start );
-    pusher.join();
 
     REQUIRE( code == BlockFinderInterface::GetReturnCode::SUCCESS );
     REQUIRE( value.has_value() );
