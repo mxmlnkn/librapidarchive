@@ -12,7 +12,7 @@
 # Examples:
 #   src/tests/testCibuildwheel.sh rapidgzip i686
 #   src/tests/testCibuildwheel.sh indexed_bzip2 x86_64
-#   CIBW_BUILD='cp39-* cp310-* cp311-*' RAPIDGZIP_ABI3=disable \
+#   CIBW_BUILD='cp311-* cp312-* cp313-*' RAPIDGZIP_ABI3=disable \
 #       src/tests/testCibuildwheel.sh rapidgzip x86_64
 #   CIBW_PARALLEL=8 src/tests/testCibuildwheel.sh rapidgzip x86_64
 #

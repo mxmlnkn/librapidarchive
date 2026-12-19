@@ -118,7 +118,10 @@ jobs:
         CIBW_MANYLINUX_PPC64LE_IMAGE: ${{ matrix.manylinux-image }}
         CIBW_MANYLINUX_S390X_IMAGE: ${{ matrix.manylinux-image }}
         CIBW_MANYLINUX_ARMV7L_IMAGE: ${{ matrix.manylinux-image }}
-        CIBW_BUILD: ${{ matrix.abi3 && 'cp314-*' || '*' }}
+        # The cp314 abi3 wheel covers CPython 3.14+ GIL builds. Build per-version wheels for
+        # CPython 3.11-3.13, free-threaded builds, and PyPy. abi3t is not used yet because Cython
+        # does not provide released support for it.
+        CIBW_BUILD: ${{ matrix.abi3 && 'cp314-*' || 'cp311-* cp312-* cp313-* cp3??t-* pp3*' }}
         CIBW_ENABLE: ${{ !matrix.abi3 && !matrix.qemu && 'pypy' || '' }}
         CIBW_ENVIRONMENT: ${{ matrix.abi3 && 'INDEXED_BZIP2_ABI3=enable' || '' }}
         CIBW_TEST_COMMAND: >-
@@ -155,9 +158,10 @@ jobs:
       run: abi3audit --strict dist/*.whl
 
     # auto32 and QEMU cross-architecture wheels run inside cibuildwheel via CIBW_TEST_COMMAND;
-    # the host interpreter cannot install them, so this host-side sanity check is limited to native wheels.
+    # the host interpreter cannot install them. Non-abi3 wheels target Python 3.11-3.13 while the
+    # host interpreter is 3.14.
     - name: Install Wheel
-      if: matrix.archs != 'auto32' && matrix.qemu != true
+      if: matrix.abi3 && matrix.archs != 'auto32' && matrix.qemu != true
       run: |
         python3 -m pip install --no-index --no-deps --find-links dist indexed_bzip2
         python3 -c "import indexed_bzip2; print( indexed_bzip2.__version__ )"
