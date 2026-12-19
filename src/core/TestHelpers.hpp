@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <mutex>
 #include <optional>
+#include <source_location>
 #include <stdexcept>
 #include <sstream>
 #include <string>
@@ -288,33 +289,33 @@ private:
 template<typename A,
          typename B>
 void
-requireEqual( const A&  a,
-              const B&  b,
-              const int line )
+requireEqual( const A&                   a,
+              const B&                   b,
+              const std::source_location location = std::source_location::current() )
 {
     ++gnTests;
     if ( a != b ) {
         ++gnTestErrors;
-        std::cerr << "[FAIL on line " << line << "] " << a << " != " << b << "\n";
+        std::cerr << "[FAIL on line " << location.line() << "] " << a << " != " << b << "\n";
     }
 }
 
 
 void
-require( bool               condition,
-         std::string const& conditionString,
-         int                line )
+require( const bool                 condition,
+         const std::string&         conditionString,
+         const std::source_location location = std::source_location::current() )
 {
     ++gnTests;
     if ( !condition ) {
         ++gnTestErrors;
-        std::cerr << "[FAIL on line " << line << "] " << conditionString << "\n";
+        std::cerr << "[FAIL on line " << location.line() << "] " << conditionString << "\n";
     }
 }
 
 
-#define REQUIRE_EQUAL( a, b ) requireEqual( a, b, __LINE__ )  // NOLINT
-#define REQUIRE( condition ) require( condition, #condition, __LINE__ )  // NOLINT
+#define REQUIRE_EQUAL( a, b ) requireEqual( a, b )  // NOLINT
+#define REQUIRE( condition ) require( condition, #condition )  // NOLINT
 #define REQUIRE_THROWS( condition ) require( \
             [&] () { \
                 try { \
@@ -323,7 +324,7 @@ require( bool               condition,
                     return true; \
                 } \
                 return false; \
-            } (), #condition, __LINE__ )  // NOLINT
+            } (), #condition )  // NOLINT
 
 
 template<
