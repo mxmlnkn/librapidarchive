@@ -165,7 +165,7 @@ testAnalyzeBgzfExtra()
     analyzeExtraString( extra );
     const auto output = coutInterceptor.str();
     coutInterceptor.close();
-    REQUIRE( output.find( "50482" ) != std::string::npos );
+    REQUIRE( output.contains( "50482" ) );
 }
 
 

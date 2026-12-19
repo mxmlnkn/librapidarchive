@@ -233,17 +233,17 @@ testStatisticsFormatting()
     /* A single sample has an undefined sample variance, and identical samples have zero spread. Both must
      * produce a finite, parseable value instead of casting NaN or infinity to int for the precision. */
     const auto oneSample = Statistics<double>( std::vector<double>{ 2.0 } ).formatAverageWithUncertainty();
-    REQUIRE( oneSample.find( "nan" ) == std::string::npos );
+    REQUIRE( !oneSample.contains( "nan" ) );
     REQUIRE( std::isfinite( std::stod( oneSample ) ) );
 
     const auto identicalSamples =
         Statistics<double>( std::vector<double>{ 2.0, 2.0 } ).formatAverageWithUncertainty();
-    REQUIRE( identicalSamples.find( "nan" ) == std::string::npos );
+    REQUIRE( !identicalSamples.contains( "nan" ) );
     REQUIRE_EQUAL( std::stod( identicalSamples ), 2.0 );
 
     const auto withBounds = Statistics<double>( std::vector<double>{ 2.0, 2.0 } )
                             .formatAverageWithUncertainty( true );
-    REQUIRE( withBounds.find( "nan" ) == std::string::npos );
+    REQUIRE( !withBounds.contains( "nan" ) );
 }
 
 

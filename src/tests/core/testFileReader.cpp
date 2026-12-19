@@ -1033,7 +1033,7 @@ testSinglePassReaderPropagatesReadFailure()
     try {
         while ( reader.read( buffer.data(), buffer.size() ) > 0 ) {}
     } catch ( const std::runtime_error& exception ) {
-        threw = std::string( exception.what() ).find( "Simulated read failure" ) != std::string::npos;
+        threw = std::string( exception.what() ).contains( "Simulated read failure" );
     }
     REQUIRE( threw );
 }
@@ -1049,7 +1049,7 @@ testSinglePassReaderFailFlagIsError()
     try {
         while ( reader.read( buffer.data(), buffer.size() ) > 0 ) {}
     } catch ( const std::runtime_error& exception ) {
-        threw = std::string( exception.what() ).find( "Failed to read" ) != std::string::npos;
+        threw = std::string( exception.what() ).contains( "Failed to read" );
     }
     REQUIRE( threw );
 }
@@ -1070,7 +1070,7 @@ testStandardFileReaderFreadError()
         try {
             (void)reader.read( &byte, 1 );
         } catch ( const std::runtime_error& exception ) {
-            threw = std::string( exception.what() ).find( "Failed to read" ) != std::string::npos;
+            threw = std::string( exception.what() ).contains( "Failed to read" );
         }
         REQUIRE( threw );
         REQUIRE( reader.fail() );
@@ -1083,7 +1083,7 @@ testStandardFileReaderFreadError()
         try {
             (void)reader.read( nullptr, 1 );
         } catch ( const std::runtime_error& exception ) {
-            threw = std::string( exception.what() ).find( "Failed to read" ) != std::string::npos;
+            threw = std::string( exception.what() ).contains( "Failed to read" );
         }
         REQUIRE( threw );
     }
@@ -1101,7 +1101,7 @@ testSinglePassReaderFailureIsNotEof()
     try {
         while ( finder.find() != std::numeric_limits<size_t>::max() ) {}
     } catch ( const std::runtime_error& exception ) {
-        threw = std::string( exception.what() ).find( "Simulated read failure" ) != std::string::npos;
+        threw = std::string( exception.what() ).contains( "Simulated read failure" );
     }
     REQUIRE( threw );
 }

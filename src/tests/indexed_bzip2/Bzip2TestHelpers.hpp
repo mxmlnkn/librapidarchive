@@ -152,17 +152,17 @@ readToEndAndCaptureMessage( Reader& reader )
 inline void
 requireBlockCRCError( const std::string& message )
 {
-    REQUIRE( message.find( "CRC" ) != std::string::npos );
+    REQUIRE( message.contains( "CRC" ) );
     /* The stream CRC is accumulated from the calculated block CRCs, so a corrupted stored block CRC would
      * otherwise go unnoticed. The block-specific text proves that the per-block comparison itself ran. */
-    REQUIRE( message.find( "block mismatches" ) != std::string::npos );
+    REQUIRE( message.contains( "block mismatches" ) );
 }
 
 
 inline void
 requireStreamCRCError( const std::string& message )
 {
-    REQUIRE( message.find( "Stream CRC" ) != std::string::npos );
+    REQUIRE( message.contains( "Stream CRC" ) );
 }
 
 

@@ -473,7 +473,7 @@ encodeTestFile( const std::string&           filePath,
         return filePath + ".gz";
     }
 
-    if ( ( command.find( " --zlib" ) != std::string::npos ) && std::filesystem::exists( filePath + ".zz" ) ) {
+    if ( ( command.contains( " --zlib" ) ) && std::filesystem::exists( filePath + ".zz" ) ) {
         return filePath + ".zz";
     }
 
@@ -1452,7 +1452,7 @@ requireReadError( const std::vector<uint8_t>& data,
         what = exception.what();
     }
 
-    if ( !threw || ( what.find( expectedMessage ) == std::string::npos ) ) {
+    if ( !threw || !what.contains( expectedMessage ) ) {
         std::cerr << "Expected an exception containing '" << expectedMessage << "' for chunk size "
                   << chunkSize << ", read buffer " << readBufferSize << ", index "
                   << ( indexData != nullptr ? "yes" : "no" ) << ", pre-read " << preReadBytes
@@ -1460,7 +1460,7 @@ requireReadError( const std::vector<uint8_t>& data,
                   << " but got: " << ( threw ? what : "no exception" ) << "\n";
     }
     REQUIRE( threw );
-    REQUIRE( what.find( expectedMessage ) != std::string::npos );
+    REQUIRE( what.contains( expectedMessage ) );
 }
 
 
@@ -1645,7 +1645,7 @@ testChecksumStateAfterFailedSeek( const std::filesystem::path& rootFolder )
         while ( reader.read( buffer.data(), buffer.size() ) > 0 ) {}
     } catch ( const std::exception& exception ) {
         what = exception.what();
-        checksumThrew = what.find( "Mismatching CRC32" ) != std::string::npos;
+        checksumThrew = what.contains( "Mismatching CRC32" );
     }
     if ( !checksumThrew ) {
         std::cerr << "Failed seek discarded the checksum state: " << ( what.empty() ? "no exception" : what ) << "\n";
@@ -1676,7 +1676,7 @@ testChecksumErrorIsRepeatable( const std::filesystem::path& rootFolder )
                 while ( reader.read( buffer.data(), buffer.size() ) > 0 ) {}
             } catch ( const std::exception& exception ) {
                 what = exception.what();
-                threw = what.find( "Mismatching CRC32" ) != std::string::npos;
+                threw = what.contains( "Mismatching CRC32" );
             }
             if ( !threw ) {
                 std::cerr << "Retry after checksum error did not fail again: "
@@ -1884,7 +1884,7 @@ testChecksumVerifierLargeDecodedOffset()
             message = exception.what();
         }
         REQUIRE( threw );
-        REQUIRE( message.find( "Mismatching size" ) != std::string::npos );
+        REQUIRE( message.contains( "Mismatching size" ) );
     }
 
     /* Non-BGZF out-of-sync chunks must keep the modulo-2^32 ambiguity guard. */
@@ -1959,7 +1959,7 @@ testRawDeflateExternalCRC( const std::filesystem::path& rootFolder )
         what = exception.what();
     }
     REQUIRE( threw );
-    REQUIRE( what.find( "Mismatching CRC32" ) != std::string::npos );
+    REQUIRE( what.contains( "Mismatching CRC32" ) );
 }
 
 void
@@ -2059,12 +2059,12 @@ testChecksumEnableAfterReadingWithPrefetch( const std::filesystem::path& rootFol
         what = exception.what();
     }
 
-    if ( !threw || ( what.find( "Mismatching CRC32" ) == std::string::npos ) ) {
+    if ( !threw || !what.contains( "Mismatching CRC32" ) ) {
         std::cerr << "Enabling checksums after reading did not invalidate prefetched chunks: "
                   << ( threw ? what : "no exception" ) << "\n";
     }
     REQUIRE( threw );
-    REQUIRE( what.find( "Mismatching CRC32" ) != std::string::npos );
+    REQUIRE( what.contains( "Mismatching CRC32" ) );
 }
 
 
@@ -2416,7 +2416,7 @@ testImportedFirstCheckpointDecodedSizeIsValidated( const std::filesystem::path& 
         message = exception.what();
     }
     REQUIRE( threw );
-    REQUIRE( message.find( "Decoded chunk size" ) != std::string::npos );
+    REQUIRE( message.contains( "Decoded chunk size" ) );
 }
 
 

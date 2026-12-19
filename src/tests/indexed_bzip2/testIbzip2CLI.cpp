@@ -68,13 +68,13 @@ testOssAttributions()
 {
     const auto yaml = callCLI( "./ibzip2", ibzip2CLI, { "--oss-attributions-yaml" } );
     REQUIRE_EQUAL( yaml.exitCode, 0 );
-    REQUIRE( yaml.out.find( "root_name: indexed_bzip2" ) != std::string::npos );
-    REQUIRE( yaml.out.find( "package_name: cxxopts" ) != std::string::npos );
-    REQUIRE( yaml.out.find( "license: MIT" ) != std::string::npos );
-    REQUIRE( yaml.out.find( "package_name: libsais" ) != std::string::npos );
-    REQUIRE( yaml.out.find( "license: Apache-2.0 WITH LLVM-exception" ) != std::string::npos );
-    REQUIRE( yaml.out.find( "package_name: toybox" ) != std::string::npos );
-    REQUIRE( yaml.out.find( "license: 0BSD" ) != std::string::npos );
+    REQUIRE( yaml.out.contains( "root_name: indexed_bzip2" ) );
+    REQUIRE( yaml.out.contains( "package_name: cxxopts" ) );
+    REQUIRE( yaml.out.contains( "license: MIT" ) );
+    REQUIRE( yaml.out.contains( "package_name: libsais" ) );
+    REQUIRE( yaml.out.contains( "license: Apache-2.0 WITH LLVM-exception" ) );
+    REQUIRE( yaml.out.contains( "package_name: toybox" ) );
+    REQUIRE( yaml.out.contains( "license: 0BSD" ) );
 }
 
 
@@ -108,7 +108,7 @@ testWriteFailure( const std::filesystem::path& dataFolder )
     const ScopedStandardOutputRedirect redirect( "/dev/full" );
     const auto result = callCLI( "./ibzip2", ibzip2CLI, { "-d", "-c", compressedPath }, /* expectSuccess */ false );
     REQUIRE( result.exitCode != 0 );
-    REQUIRE( result.err.find( "Could not write all the decoded data" ) != std::string::npos );
+    REQUIRE( result.err.contains( "Could not write all the decoded data" ) );
 }
 #endif
 
@@ -138,7 +138,7 @@ testRanges( const std::filesystem::path& dataFolder )
     const auto lineRange = callCLI( "./ibzip2", ibzip2CLI, { "--ranges", "1L@0", compressedPath },
                                     /* expectSuccess */ false );
     REQUIRE( lineRange.exitCode != 0 );
-    REQUIRE( lineRange.err.find( "Line-based ranges are not supported for bzip2" ) != std::string::npos );
+    REQUIRE( lineRange.err.contains( "Line-based ranges are not supported for bzip2" ) );
 }
 
 
@@ -176,7 +176,7 @@ testInputOutputAliasing( const std::filesystem::path& dataFolder )
     for ( const auto& arguments : argumentLists ) {
         const auto result = callCLI( "./ibzip2", ibzip2CLI, arguments, /* expectSuccess */ false );
         REQUIRE( result.exitCode != 0 );
-        REQUIRE( result.err.find( "Refusing to overwrite the input" ) != std::string::npos );
+        REQUIRE( result.err.contains( "Refusing to overwrite the input" ) );
     }
 
     REQUIRE( readFile<std::vector<char> >( compressedPath ) == compressed );
@@ -195,7 +195,7 @@ testDistinctOutputPaths( const std::filesystem::path& dataFolder )
             { "-d", "-o", outputPath, "--export-index", outputPath, compressedPath } } ) {
         const auto result = callCLI( "./ibzip2", ibzip2CLI, arguments, /* expectSuccess */ false );
         REQUIRE( result.exitCode != 0 );
-        REQUIRE( result.err.find( "same file" ) != std::string::npos );
+        REQUIRE( result.err.contains( "same file" ) );
         REQUIRE( !std::filesystem::exists( outputPath ) );
     }
 }
@@ -214,7 +214,7 @@ testIndex( const std::filesystem::path& dataFolder )
     REQUIRE( std::filesystem::is_regular_file( indexPath ) );
     const auto indexBytes = readFile<std::vector<char> >( indexPath );
     const std::string index( indexBytes.begin(), indexBytes.end() );
-    REQUIRE( index.find( ',' ) != std::string::npos );
+    REQUIRE( index.contains( ',' ) );
 
     callCLI( "./ibzip2", ibzip2CLI, { "-d", "-f", "-o", outputPath, "--import-index", indexPath, compressedPath } );
     REQUIRE( readFile<std::vector<char> >( outputPath ) == data );
@@ -226,12 +226,12 @@ testIndex( const std::filesystem::path& dataFolder )
                                   { "--import-index", ( tmpFolder.path() / "missing.index" ).string(),
                                     "--count", compressedPath }, /* expectSuccess */ false );
     REQUIRE( missing.exitCode != 0 );
-    REQUIRE( missing.err.find( "not found" ) != std::string::npos );
+    REQUIRE( missing.err.contains( "not found" ) );
 
     const auto overwrite = callCLI( "./ibzip2", ibzip2CLI, { "--export-index", indexPath, compressedPath },
                                     /* expectSuccess */ false );
     REQUIRE( overwrite.exitCode != 0 );
-    REQUIRE( overwrite.err.find( "already exists" ) != std::string::npos );
+    REQUIRE( overwrite.err.contains( "already exists" ) );
 }
 
 
@@ -368,7 +368,7 @@ testStreamingOffsets( const std::filesystem::path& dataFolder )
         const ScopedStandardOutputRedirect redirect( countIndexPath );
         const auto result = callCLI( "./ibzip2", ibzip2CLI,
                                      { "-P", "2", "--count", "--export-index", "-", compressedPath } );
-        REQUIRE( result.err.find( std::to_string( data.size() ) ) != std::string::npos );
+        REQUIRE( result.err.contains( std::to_string( data.size() ) ) );
     }
     callCLI( "./ibzip2", ibzip2CLI,
              { "-d", "-f", "-o", decodedPath, "--import-index", countIndexPath, compressedPath } );
@@ -380,17 +380,17 @@ testStreamingOffsets( const std::filesystem::path& dataFolder )
         const ScopedStandardOutputRedirect redirect( verboseStdoutPath );
         const auto result = callCLI( "./ibzip2", ibzip2CLI,
                                      { "-v", "-l", "-", compressedPath } );
-        REQUIRE( result.err.find( "Found" ) != std::string::npos );
+        REQUIRE( result.err.contains( "Found" ) );
     }
     const auto verboseStdout = readTextFile( verboseStdoutPath );
     REQUIRE( !verboseStdout.empty() );
-    REQUIRE( verboseStdout.find( "Found" ) == std::string::npos );
+    REQUIRE( !verboseStdout.contains( "Found" ) );
 #endif
 
     const auto invalidIoReadMethod = callCLI(
         "./ibzip2", ibzip2CLI, { "--io-read-method", "bogus", compressedPath }, /* expectSuccess */ false );
     REQUIRE( invalidIoReadMethod.exitCode != 0 );
-    REQUIRE( invalidIoReadMethod.err.find( "Unknown I/O read method" ) != std::string::npos );
+    REQUIRE( invalidIoReadMethod.err.contains( "Unknown I/O read method" ) );
 }
 
 void

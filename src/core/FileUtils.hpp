@@ -114,7 +114,7 @@ struct BrokenPipeException :
 [[nodiscard]] inline std::wstring
 pathToWide( const std::string& filePath )
 {
-    if ( filePath.find( '\0' ) != std::string::npos ) {
+    if ( filePath.contains( '\0' ) ) {
         throw std::invalid_argument( "Embedded null byte in file path!" );
     }
     if ( filePath.empty() ) {
@@ -184,7 +184,7 @@ pathToUtf8( const std::filesystem::path& filePath )
 pathContainsNullByte( const std::filesystem::path& filePath )
 {
     using PathChar = std::filesystem::path::value_type;
-    return filePath.native().find( PathChar{ 0 } ) != std::filesystem::path::string_type::npos;
+    return filePath.native().contains( PathChar{ 0 } );
 }
 
 

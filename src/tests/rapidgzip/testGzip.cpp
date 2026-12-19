@@ -680,7 +680,7 @@ testSeekingToStartVerifiesChecksum( const std::filesystem::path& encodedFilePath
         message = exception.what();
     }
     REQUIRE( threw );
-    REQUIRE( message.find( "Mismatching CRC32" ) != std::string::npos );
+    REQUIRE( message.contains( "Mismatching CRC32" ) );
 }
 
 
@@ -1143,7 +1143,7 @@ testSerialDecoderZlibAdler32( const std::filesystem::path& rootFolder )
         message = exception.what();
     }
     REQUIRE( threw );
-    REQUIRE( message.find( "Mismatching Adler32" ) != std::string::npos );
+    REQUIRE( message.contains( "Mismatching Adler32" ) );
 }
 
 

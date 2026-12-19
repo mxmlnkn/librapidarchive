@@ -65,9 +65,9 @@ testMalformedBzip2( const std::filesystem::path& dataFolder,
         message = exception.what();
     }
     REQUIRE( !message.empty() );
-    REQUIRE( message.find( "bad optional access" ) == std::string::npos );
+    REQUIRE( !message.contains( "bad optional access" ) );
     if ( !expectedMessageFragment.empty() ) {
-        REQUIRE( message.find( expectedMessageFragment ) != std::string::npos );
+        REQUIRE( message.contains( expectedMessageFragment ) );
     }
 }
 

@@ -36,7 +36,7 @@ checkEmptySymbolMap( Factory makeReader )
     } catch ( const std::exception& exception ) {
         message = exception.what();
     }
-    REQUIRE( message.find( "symbol map is empty" ) != std::string::npos );
+    REQUIRE( message.contains( "symbol map is empty" ) );
 }
 }  // namespace
 

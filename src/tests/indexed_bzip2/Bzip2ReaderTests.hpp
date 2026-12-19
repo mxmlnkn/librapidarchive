@@ -472,7 +472,7 @@ testOverlongIndexLineIsRejected()
                 static_cast<void>( indexed_bzip2::readBzip2Index(
                                        std::make_unique<BufferViewFileReader>( index ) ) );
             } catch ( const std::runtime_error& exception ) {
-                threw = std::string( exception.what() ).find( "too long" ) != std::string::npos;
+                threw = std::string( exception.what() ).contains( "too long" );
             }
             REQUIRE( threw );
         };
@@ -503,7 +503,7 @@ testRunLengthOverflow( const size_t parallelization )
 
     auto reader = Policy::make( std::make_unique<BufferViewFileReader>( compressed ), parallelization );
     const auto message = bzip2_test::readToEndAndCaptureMessage( *reader );
-    REQUIRE( message.find( "run length" ) != std::string::npos );
+    REQUIRE( message.contains( "run length" ) );
 }
 
 
@@ -521,7 +521,7 @@ testOversizedCodeLength( const size_t parallelization )
     };
     auto reader = Policy::make( std::make_unique<BufferViewFileReader>( compressed ), parallelization );
     const auto message = bzip2_test::readToEndAndCaptureMessage( *reader );
-    REQUIRE( message.find( "start_huffman_length 21" ) != std::string::npos );
+    REQUIRE( message.contains( "start_huffman_length 21" ) );
 }
 
 
@@ -682,7 +682,7 @@ testImportedDecodedSizesAreValidated( const std::string& encodedTestFilePath,
         } catch ( const std::exception& exception ) {
             message = exception.what();
         }
-        REQUIRE( message.find( "decoded block size" ) != std::string::npos );
+        REQUIRE( message.contains( "decoded block size" ) );
     }
 }
 
@@ -834,7 +834,7 @@ testRejectsIndexForFirstConcatenatedStream( const std::string& encodedTestFilePa
             message = exception.what();
         }
         REQUIRE( threw );
-        REQUIRE( message.find( "another bzip2 stream" ) != std::string::npos );
+        REQUIRE( message.contains( "another bzip2 stream" ) );
     }
 }
 

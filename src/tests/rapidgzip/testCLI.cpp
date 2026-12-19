@@ -294,7 +294,7 @@ testCLI()
                                         { "--export-index"s, indexFilePath, compressedFilePath },
                                         /* expectSuccess */ false );
         REQUIRE( overwrite.exitCode != 0 );
-        REQUIRE( overwrite.err.find( "already exists" ) != std::string::npos );
+        REQUIRE( overwrite.err.contains( "already exists" ) );
 
         callCLI( "./rapidgzip", rapidgzipCLI,
                  { "--force"s, "--export-index"s, indexFilePath, compressedFilePath } );
@@ -316,7 +316,7 @@ testCLI()
         const ScopedStandardOutputRedirect redirect( countIndexPath );
         const auto result = callCLI( "./rapidgzip", rapidgzipCLI,
                                      { "--export-index"s, "-", "--count"s, compressedFilePath } );
-        REQUIRE( result.err.find( std::to_string( decompressed.size() ) ) != std::string::npos );
+        REQUIRE( result.err.contains( std::to_string( decompressed.size() ) ) );
     }
     callCLI( "./rapidgzip", rapidgzipCLI,
              { "-d"s, "-f"s, "--import-index"s, countIndexPath, "-o"s, countOutputPath, compressedFilePath } );
@@ -339,12 +339,12 @@ testCLI()
 
     const auto ossAttributionsYaml = callCLI( "./rapidgzip", rapidgzipCLI, { "--oss-attributions-yaml" } );
     REQUIRE_EQUAL( ossAttributionsYaml.exitCode, 0 );
-    REQUIRE( ossAttributionsYaml.out.find( "root_name: rapidgzip" ) != std::string::npos );
-    REQUIRE( ossAttributionsYaml.out.find( "package_name: toybox" ) != std::string::npos );
+    REQUIRE( ossAttributionsYaml.out.contains( "root_name: rapidgzip" ) );
+    REQUIRE( ossAttributionsYaml.out.contains( "package_name: toybox" ) );
 #ifdef ZLIB_COMPAT
-    REQUIRE( ossAttributionsYaml.out.find( "  - package_name: zlib-ng\n" ) != std::string::npos );
+    REQUIRE( ossAttributionsYaml.out.contains( "  - package_name: zlib-ng\n" ) );
 #else
-    REQUIRE( ossAttributionsYaml.out.find( "  - package_name: zlib\n" ) != std::string::npos );
+    REQUIRE( ossAttributionsYaml.out.contains( "  - package_name: zlib\n" ) );
 #endif
 
     /* Special subcommand that will ignore most of the other output options. */
@@ -553,7 +553,7 @@ testCountDoesNotPolluteStdout( const std::string&       compressedFilePath,
 
     /* The payload is written to the stdout file descriptor, while the count must go to stderr. */
     REQUIRE( result.out.empty() );
-    REQUIRE( result.err.find( std::to_string( decompressed.size() ) ) != std::string::npos );
+    REQUIRE( result.err.contains( std::to_string( decompressed.size() ) ) );
 
     const auto output = readFile<std::vector<char> >( outputPath );
     REQUIRE_EQUAL( output.size(), decompressed.size() );
@@ -620,43 +620,42 @@ void
 testAnalyzeFeatureSelection( const std::filesystem::path& dataFolder )
 {
     const auto compressedFilePath = ( dataFolder / "base64-256KiB.bgz" ).string();
-    const auto npos = std::string::npos;
 
     const auto statsOnly =
         callCLI( "./rapidgzip", rapidgzipCLI,
                  { "--analyze", "--analyze-features", "block-stats,huffman-stats", compressedFilePath } );
-    REQUIRE( statsOnly.out.find( "== Encoded Block Size Distribution ==" ) != npos );
-    REQUIRE( statsOnly.out.find( "Count: " ) != npos );
-    REQUIRE( statsOnly.out.find( "Deflate block:" ) == npos );
-    REQUIRE( statsOnly.out.find( "Huffman Alphabets:" ) == npos );
-    REQUIRE( statsOnly.out.find( "Gzip header:" ) == npos );
-    REQUIRE( statsOnly.out.find( "== Benchmark Profile" ) == npos );
+    REQUIRE( statsOnly.out.contains( "== Encoded Block Size Distribution ==" ) );
+    REQUIRE( statsOnly.out.contains( "Count: " ) );
+    REQUIRE( !statsOnly.out.contains( "Deflate block:" ) );
+    REQUIRE( !statsOnly.out.contains( "Huffman Alphabets:" ) );
+    REQUIRE( !statsOnly.out.contains( "Gzip header:" ) );
+    REQUIRE( !statsOnly.out.contains( "== Benchmark Profile" ) );
 
     const auto blockOnly =
         callCLI( "./rapidgzip", rapidgzipCLI, { "--analyze", "--analyze-features", "block-info", compressedFilePath } );
-    REQUIRE( blockOnly.out.find( "Deflate block:" ) != npos );
-    REQUIRE( blockOnly.out.find( "Huffman Alphabets:" ) == npos );
-    REQUIRE( blockOnly.out.find( "== Encoded Block Size Distribution ==" ) == npos );
-    REQUIRE( blockOnly.out.find( "Gzip header:" ) == npos );
+    REQUIRE( blockOnly.out.contains( "Deflate block:" ) );
+    REQUIRE( !blockOnly.out.contains( "Huffman Alphabets:" ) );
+    REQUIRE( !blockOnly.out.contains( "== Encoded Block Size Distribution ==" ) );
+    REQUIRE( !blockOnly.out.contains( "Gzip header:" ) );
 
     const auto relative =
         callCLI( "./rapidgzip", rapidgzipCLI,
                  { "--analyze", "--analyze-features", "+huffman-stats,-block-info", compressedFilePath } );
-    REQUIRE( relative.out.find( "== Encoded Block Size Distribution ==" ) != npos );
-    REQUIRE( relative.out.find( "Deflate block:" ) == npos );
-    REQUIRE( relative.out.find( "Gzip header:" ) != npos );
+    REQUIRE( relative.out.contains( "== Encoded Block Size Distribution ==" ) );
+    REQUIRE( !relative.out.contains( "Deflate block:" ) );
+    REQUIRE( relative.out.contains( "Gzip header:" ) );
 
     const auto impliedAnalyze =
         callCLI( "./rapidgzip", rapidgzipCLI, { "--analyze-features", "block-stats", compressedFilePath } );
-    REQUIRE( impliedAnalyze.out.find( "== Encoded Block Size Distribution ==" ) != npos );
+    REQUIRE( impliedAnalyze.out.contains( "== Encoded Block Size Distribution ==" ) );
 
     const auto defaultFeatures = callCLI( "./rapidgzip", rapidgzipCLI, { "--analyze", compressedFilePath } );
     const auto allFeatures =
         callCLI( "./rapidgzip", rapidgzipCLI,
                  { "--analyze", "--analyze-features",
                    "block-info,huffman-info,block-stats,huffman-stats,stream-info,profile", compressedFilePath } );
-    REQUIRE( defaultFeatures.out.find( "== Benchmark Profile" ) != npos );
-    REQUIRE( allFeatures.out.find( "== Benchmark Profile" ) != npos );
+    REQUIRE( defaultFeatures.out.contains( "== Benchmark Profile" ) );
+    REQUIRE( allFeatures.out.contains( "== Benchmark Profile" ) );
     REQUIRE( removeBenchmarkProfile( defaultFeatures.out ) == removeBenchmarkProfile( allFeatures.out ) );
 }
 
@@ -673,7 +672,7 @@ testVmspliceOptions( const std::filesystem::path& dataFolder )
                                     { "--count", "--vmsplice", compressedFilePath },
                                     /* expectSuccess */ false );
     REQUIRE( requested.exitCode != 0 );
-    REQUIRE( requested.err.find( "without vmsplice support" ) != std::string::npos );
+    REQUIRE( requested.err.contains( "without vmsplice support" ) );
 #endif
     callCLI( "./rapidgzip", rapidgzipCLI, { "--count", "--no-vmsplice", compressedFilePath } );
 
@@ -681,7 +680,7 @@ testVmspliceOptions( const std::filesystem::path& dataFolder )
                                    { "--count", "--vmsplice", "--no-vmsplice", compressedFilePath },
                                    /* expectSuccess */ false );
     REQUIRE( combined.exitCode != 0 );
-    REQUIRE( combined.err.find( "cannot be combined" ) != std::string::npos );
+    REQUIRE( combined.err.contains( "cannot be combined" ) );
 }
 
 
@@ -768,7 +767,7 @@ testWriteOnlyOutputIsNotOverwritten( const std::filesystem::path& dataFolder )
     const auto result = callCLI( "./rapidgzip", rapidgzipCLI, { "-d", "-o", outputPath, compressedPath },
                                  /* expectSuccess */ false );
     REQUIRE( result.exitCode != 0 );
-    REQUIRE( result.err.find( "already exists" ) != std::string::npos );
+    REQUIRE( result.err.contains( "already exists" ) );
 
     std::filesystem::permissions( outputPath,
                                   std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
@@ -790,7 +789,7 @@ testDistinctOutputPaths( const std::filesystem::path& dataFolder )
                                  { "-d", "-o", outputPath, "--export-index", outputPath, compressedPath },
                                  /* expectSuccess */ false );
     REQUIRE( result.exitCode != 0 );
-    REQUIRE( result.err.find( "same file" ) != std::string::npos );
+    REQUIRE( result.err.contains( "same file" ) );
     REQUIRE( !std::filesystem::exists( outputPath ) );
 
     /* The imported index must survive an aliased export. The export would otherwise be truncated before
@@ -804,7 +803,7 @@ testDistinctOutputPaths( const std::filesystem::path& dataFolder )
           "--force", compressedPath },
         /* expectSuccess */ false );
     REQUIRE( aliasResult.exitCode != 0 );
-    REQUIRE( aliasResult.err.find( "same file" ) != std::string::npos );
+    REQUIRE( aliasResult.err.contains( "same file" ) );
     REQUIRE_EQUAL( std::filesystem::file_size( importedIndexPath ), indexSize );
 }
 
@@ -848,7 +847,7 @@ testInputOutputAliasing( const std::filesystem::path& dataFolder )
     for ( const auto& arguments : argumentLists ) {
         const auto result = callCLI( "./rapidgzip", rapidgzipCLI, arguments, /* expectSuccess */ false );
         REQUIRE( result.exitCode != 0 );
-        REQUIRE( result.err.find( "Refusing to overwrite the input" ) != std::string::npos );
+        REQUIRE( result.err.contains( "Refusing to overwrite the input" ) );
     }
 
     REQUIRE( readFile<std::vector<char> >( compressedPath ) == compressed );
@@ -966,7 +965,7 @@ testLargeRangesAndBzip2SequentialFastPath( const std::filesystem::path& dataFold
 
     const auto countResult = callCLI( "./rapidgzip", rapidgzipCLI, { "--count", "-P", "1", bzip2Path } );
     REQUIRE_EQUAL( countResult.exitCode, 0 );
-    REQUIRE( countResult.out.find( std::to_string( expected.size() ) ) != std::string::npos );
+    REQUIRE( countResult.out.contains( std::to_string( expected.size() ) ) );
 }
 
 

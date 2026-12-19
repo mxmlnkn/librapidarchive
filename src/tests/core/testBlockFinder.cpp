@@ -27,7 +27,7 @@ testExceptionPropagation()
     try {
         static_cast<void>( blockFinder.get( 0, 10 ) );
     } catch ( const std::runtime_error& exception ) {
-        threw = std::string( exception.what() ).find( "Simulated read failure" ) != std::string::npos;
+        threw = std::string( exception.what() ).contains( "Simulated read failure" );
     }
     REQUIRE( threw );
 }
