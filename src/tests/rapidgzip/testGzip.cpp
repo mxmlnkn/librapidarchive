@@ -1238,7 +1238,7 @@ main( int    argc,
         const std::unordered_set<std::string> validExtensions = {
             ".deflate", ".gz", ".bgz", ".igz", ".migz", ".pgzf", ".pigz", ".zlib",
         };
-        if ( validExtensions.find( extension ) == validExtensions.end() ) {
+        if ( !validExtensions.contains( extension ) ) {
             continue;
         }
 

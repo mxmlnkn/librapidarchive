@@ -50,8 +50,6 @@ Checks: |
     -readability-magic-numbers,
     # Operator precedence is basic knowledge; the suggestions are mostly noise.
     -readability-math-missing-parentheses,
-    # C++17 only: std::map/set::contains is C++20, and cxxopts::ParseResult has no contains().
-    -readability-container-contains,
     # Why?! _KiB makes perfect sense, or "_s" for seconds, and so on.
     -readability-uppercase-literal-suffix,
     -readability-use-anyofallof,

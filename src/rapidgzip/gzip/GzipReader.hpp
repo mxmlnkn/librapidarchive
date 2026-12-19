@@ -617,7 +617,7 @@ private:
 
         /* Input file-end offset if not included in checkpoints. validate() already checked that a checkpoint
          * at the file end matches the uncompressed size. */
-        if ( newBlockOffsets.find( index.compressedSizeInBytes * 8 ) == newBlockOffsets.end() ) {
+        if ( !newBlockOffsets.contains( index.compressedSizeInBytes * 8 ) ) {
             newBlockOffsets.emplace( index.compressedSizeInBytes * 8, index.uncompressedSizeInBytes );
             windowMap->emplace( index.compressedSizeInBytes * 8, {}, CompressionType::NONE );
         }

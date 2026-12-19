@@ -585,7 +585,7 @@ private:
             const auto chunkData = cacheElements.at( triedStartOffset );
 
             /* Ignore blocks already enqueued for marker replacement. */
-            if ( m_markersBeingReplaced.find( chunkData.get() ) != m_markersBeingReplaced.end() ) {
+            if ( m_markersBeingReplaced.contains( chunkData.get() ) ) {
                 continue;
             }
 

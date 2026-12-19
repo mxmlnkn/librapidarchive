@@ -182,9 +182,7 @@ public:
             existingEntry->second = std::move( value );
         }
 
-        if ( const auto match = m_accesses.find( key ); match == m_accesses.end() ) {
-            m_accesses[key] = 0;
-        }
+        m_accesses.try_emplace( key, 0 );
 
         m_cacheStrategy.touch( key );
     }
@@ -202,7 +200,7 @@ public:
     [[nodiscard]] bool
     test( const Key& key ) const
     {
-        return m_cache.find( key ) != m_cache.end();
+        return m_cache.contains( key );
     }
 
     void

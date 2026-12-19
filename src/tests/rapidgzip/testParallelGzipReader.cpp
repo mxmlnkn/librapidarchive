@@ -512,7 +512,7 @@ testWithLargeFiles( const TemporaryDirectory&        tmpFolder,
     try {
         for ( const auto& fileName : filePaths ) {
             for ( const auto& [name, getVersion, command, extension] : TEST_ENCODERS ) {
-                if ( installedEncoders.count( std::make_tuple( name, getVersion, command, extension ) ) == 0 ) {
+                if ( !installedEncoders.contains( std::make_tuple( name, getVersion, command, extension ) ) ) {
                     continue;
                 }
                 const auto encodedFilePath = encodeTestFile( fileName, tmpFolder, command );

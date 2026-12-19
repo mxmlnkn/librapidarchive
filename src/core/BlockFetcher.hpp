@@ -246,7 +246,7 @@ public:
     [[nodiscard]] bool
     test( const uint64_t blockOffset ) const
     {
-        return ( m_prefetching.find( blockOffset ) != m_prefetching.end() )
+        return m_prefetching.contains( blockOffset )
                || m_cache.test( blockOffset )
                || m_prefetchCache.test( blockOffset );
     }
@@ -427,7 +427,7 @@ private:
     [[nodiscard]] bool
     isInCacheOrQueue( const uint64_t blockOffset ) const
     {
-        return ( m_prefetching.find( blockOffset ) != m_prefetching.end() )
+        return m_prefetching.contains( blockOffset )
                || m_cache.test( blockOffset )
                || m_prefetchCache.test( blockOffset );
     }
