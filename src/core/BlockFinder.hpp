@@ -14,7 +14,6 @@
 #include <utility>
 
 #include <core/BlockFinderInterface.hpp>
-#include <core/JoiningThread.hpp>
 #include <core/StreamedResults.hpp>
 #ifdef WITH_PYTHON_SUPPORT
     #include <core/ScopedGIL.hpp>
@@ -61,8 +60,8 @@ public:
             throw std::invalid_argument( "You may not start the block finder without a valid bit string finder!" );
         }
 
-        if ( !m_blockFinder ) {
-            m_blockFinder = std::make_unique<JoiningThread>( [this] () { blockFinderMain(); } );
+        if ( !m_blockFinder.joinable() ) {
+            m_blockFinder = std::jthread( [this] () { blockFinderMain(); } );
         }
     }
 
@@ -75,15 +74,15 @@ public:
             m_changed.notify_all();
         }
 
-        if ( m_blockFinder && m_blockFinder->joinable() ) {
+        if ( m_blockFinder.joinable() ) {
         #ifdef WITH_PYTHON_SUPPORT
             /* The finder thread reacquires the GIL when its find() call returns. A caller such as close()
              * or joinThreads() may hold it, which would deadlock this join. */
             const ScopedGILUnlock unlockedGIL;
         #endif
-            m_blockFinder->join();
+            m_blockFinder.join();
         }
-        m_blockFinder.reset();
+        m_blockFinder = std::jthread{};
         m_cancelThread = false;
 
         if ( m_rawBlockFinder ) {
@@ -247,6 +246,6 @@ private:
     std::unique_ptr<RawBlockFinder> m_rawBlockFinder;
     std::atomic<bool> m_cancelThread{ false };
 
-    std::unique_ptr<JoiningThread> m_blockFinder;
+    std::jthread m_blockFinder;
 };
 }  // namespace rapidgzip

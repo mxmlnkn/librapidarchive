@@ -11,11 +11,11 @@
 #include <mutex>
 #include <sstream>
 #include <stdexcept>
+#include <thread>
 #include <utility>
 
 #include <core/common.hpp>
 #include <core/FasterVector.hpp>
-#include <core/JoiningThread.hpp>
 
 #ifdef WITH_PYTHON_SUPPORT
     #include <core/ScopedGIL.hpp>
@@ -147,7 +147,7 @@ public:
          * Python file object, so it may be blocked waiting for that GIL while we join it here. */
         const ScopedGILUnlock gilUnlock;
     #endif
-        m_readerThread.reset();
+        m_readerThread = std::jthread{};
 
         if ( m_file ) {
             m_file->close();
@@ -561,9 +561,7 @@ protected:
     std::condition_variable m_notifyReaderThread;
 
     /** Fills m_buffer on demand. */
-    std::unique_ptr<JoiningThread> m_readerThread{
-        std::make_unique<JoiningThread>( [this] () { readerThreadMain(); } )
-    };
+    std::jthread m_readerThread{ [this] () { readerThreadMain(); } };
 };
 
 

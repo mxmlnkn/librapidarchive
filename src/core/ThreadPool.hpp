@@ -19,7 +19,6 @@
 #include <vector>
 
 #include "AffinityHelpers.hpp"
-#include "JoiningThread.hpp"
 
 #ifdef WITH_PYTHON_SUPPORT
     #include "ScopedGIL.hpp"
@@ -362,6 +361,6 @@ private:
      * Should come last so that it's lifetime is the shortest, i.e., there is no danger for the other
      * members to not yet be constructed or be already destructed while a task is still running.
      */
-    std::vector<JoiningThread> m_threads;
+    std::vector<std::jthread> m_threads;
 };
 }  // namespace rapidgzip
