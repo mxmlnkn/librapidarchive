@@ -6,7 +6,7 @@
 #include <random>
 #include <vector>
 
-#include <core/BitManipulation.hpp>
+#include <core/common.hpp>
 
 
 using namespace rapidgzip;
@@ -94,8 +94,8 @@ main()
         value = randomEngine();
     }
 
-    const auto currentByteSwap = [] ( const uint64_t value ) { return byteSwap( value ); };
-    const std::array<const char*, VARIANT_COUNT> names{ "previous", "refill fallback", "builtin", "current core" };
+    const auto currentByteSwap = [] ( const uint64_t value ) { return detail::reverseByteOrder( value ); };
+    const std::array<const char*, VARIANT_COUNT> names{ "previous", "refill fallback", "builtin", "reverseByteOrder" };
     std::array<std::vector<double>, VARIANT_COUNT> samples;
 
     for ( size_t round = 0; round < ROUNDS; ++round ) {

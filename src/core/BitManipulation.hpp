@@ -10,41 +10,6 @@
 
 namespace rapidgzip
 {
-[[nodiscard]] constexpr uint64_t
-byteSwap( uint64_t value )
-{
-#if defined( __GNUC__ ) || defined( __clang__ )
-    return __builtin_bswap64( value );
-#else
-    /* _byteswap_uint64 is not constexpr on MSVC, so keep the shift/mask form there. */
-    value = ( ( value & uint64_t( 0x0000'0000'FFFF'FFFFULL ) ) << 32U ) |
-            ( ( value & uint64_t( 0xFFFF'FFFF'0000'0000ULL ) ) >> 32U );
-    value = ( ( value & uint64_t( 0x0000'FFFF'0000'FFFFULL ) ) << 16U ) |
-            ( ( value & uint64_t( 0xFFFF'0000'FFFF'0000ULL ) ) >> 16U );
-    value = ( ( value & uint64_t( 0x00FF'00FF'00FF'00FFULL ) ) << 8U  ) |
-            ( ( value & uint64_t( 0xFF00'FF00'FF00'FF00ULL ) ) >> 8U  );
-    return value;
-#endif
-}
-
-
-[[nodiscard]] constexpr uint32_t
-byteSwap( uint32_t value )
-{
-    value = ( ( value & uint32_t( 0x0000'FFFFUL ) ) << 16U ) | ( ( value & uint32_t( 0xFFFF'0000UL ) ) >> 16U );
-    value = ( ( value & uint32_t( 0x00FF'00FFUL ) ) << 8U  ) | ( ( value & uint32_t( 0xFF00'FF00UL ) ) >> 8U  );
-    return value;
-}
-
-
-[[nodiscard]] constexpr uint16_t
-byteSwap( uint16_t value )
-{
-    return static_cast<uint16_t>( ( ( static_cast<uint32_t>( value ) & 0x00FFU ) << 8U ) |
-                                  ( ( static_cast<uint32_t>( value ) & 0xFF00U ) >> 8U ) );
-}
-
-
 /**
  * @verbatim
  * 63                48                  32                  16        8         0

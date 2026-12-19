@@ -4,6 +4,7 @@
 #include <iostream>
 
 #include <core/BitManipulation.hpp>
+#include <core/common.hpp>
 #include <core/TestHelpers.hpp>
 
 
@@ -13,9 +14,9 @@ using namespace rapidgzip;
 void
 testByteSwap()
 {
-    REQUIRE_EQUAL( byteSwap( uint16_t( 0xABCD ) ), 0xCDABU );
-    REQUIRE_EQUAL( byteSwap( uint32_t( 0xABCDEF01 ) ), 0x01EFCDABUL );
-    REQUIRE_EQUAL( byteSwap( uint64_t( 0xABCDEF01'23456789 ) ), 0x89674523'01EFCDABULL );
+    REQUIRE_EQUAL( detail::reverseByteOrder( uint16_t( 0xABCD ) ), 0xCDABU );
+    REQUIRE_EQUAL( detail::reverseByteOrder( uint32_t( 0xABCDEF01 ) ), 0x01EFCDABUL );
+    REQUIRE_EQUAL( detail::reverseByteOrder( uint64_t( 0xABCDEF01'23456789 ) ), 0x89674523'01EFCDABULL );
 }
 
 
