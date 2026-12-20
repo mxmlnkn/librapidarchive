@@ -408,7 +408,7 @@ private:
          * only affects offsets that have not been generated yet. */
         if ( !m_isBgzfFile ) {
             const auto maxDecompressedChunkSize =
-                [&] () {
+                [&, this] () {
                     const std::scoped_lock lock{ m_chunkConfigurationMutex };
                     return m_chunkConfiguration.maxDecompressedChunkSize;
                 }();

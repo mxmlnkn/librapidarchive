@@ -79,7 +79,7 @@ public:
     {
         std::unique_lock lock( m_mutex );
 
-        const auto predicate = [&] () { return m_finalized || ( position < m_results.size() ); };
+        const auto predicate = [&, this] () { return m_finalized || ( position < m_results.size() ); };
 
         if ( timeoutInSeconds < 0 ) {
             m_changed.wait( lock, predicate );

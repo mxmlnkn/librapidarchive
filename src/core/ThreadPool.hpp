@@ -255,7 +255,7 @@ public:
         std::unique_lock lock( m_completionMutex );
         const auto changed = m_completionCondition.wait_for(
             lock, timeout,
-            [&] () {
+            [&, this] () {
                 return ( m_completedTaskCount != observedCompletedTaskCount )
                        || !m_threadPoolRunning.load();
             } );

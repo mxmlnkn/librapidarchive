@@ -194,8 +194,8 @@ public:
              *        represented by mergedCode. This is used to avoid reinserting the same symbol
              *        vector for all garbage bits for further Huffman codes not fitting inside CACHED_BIT_COUNT
              */
-            [&] ( uint16_t mergedCode,
-                  uint8_t  mergedCodeLength )
+            [&, this] ( uint16_t mergedCode,
+                        uint8_t  mergedCodeLength )
             {
                 assert( mergedCodeLength <= CACHED_BIT_COUNT );
 

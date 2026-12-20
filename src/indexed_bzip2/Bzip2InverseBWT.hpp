@@ -325,8 +325,8 @@ private:
             }
             auto* target = m_overflow.data() + m_overflow.size();
             const auto followChain =
-                [&] ( Chain&   chain,
-                      uint32_t entry )
+                [&, this] ( Chain&   chain,
+                            uint32_t entry )
                 {
                     const auto* const end = target;
                     while ( ( entry & CHAIN_START ) == 0 ) {

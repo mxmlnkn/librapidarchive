@@ -2409,7 +2409,7 @@ Block<ENABLE_STATISTICS>::setInitialWindow( VectorView<uint8_t> const& initialWi
                         narrow );
     } else {
         const auto conflate =
-            [&] ( auto&& mapMarkers )
+            [&, this] ( auto&& mapMarkers )
             {
                 for ( size_t i = 0; i < validCount; ++i ) {
                     conflatedBuffer[i] = mapMarkers( m_window16[( sourceOffset + i ) % WINDOW_SIZE] );

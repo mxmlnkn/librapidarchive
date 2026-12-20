@@ -529,7 +529,7 @@ private:
         processReadyPrefetches();
 
         const auto threadPoolSaturated =
-            [&] () {
+            [&, this] () {
                 return m_prefetching.size() + /* thread with the requested block */ 1 >= m_threadPool.capacity();
             };
 
