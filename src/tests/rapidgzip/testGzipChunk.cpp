@@ -307,7 +307,7 @@ testLargeEncodedOffsetBoundary()
     GzipChunk<ChunkData>::startNewSubchunk( subchunks, chunk.encodedOffsetInBits );
     subchunks.back().decodedSize = 1024;
 
-    gzip::BitReader bitReader{ std::make_unique<BufferedFileReader>( std::vector<char>( 1024, 0 ) ) };
+    gzip::BitReader bitReader{ std::make_unique<BufferedFileReader>( std::vector<std::byte>( 1024, std::byte( 0 ) ) ) };
 
     GzipChunk<ChunkData>::appendDeflateBlockBoundary( chunk, subchunks, bitReader, largeOffset,
                                                       /* decodedOffset */ 1024 );

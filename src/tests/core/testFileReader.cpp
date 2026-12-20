@@ -671,13 +671,14 @@ testBufferedFileReaderDifferential( const std::string& tmpFileName )
     constexpr size_t FILE_SIZE = 256_Ki;
     constexpr size_t BUFFER_SIZE = 4_Ki;
 
-    std::vector<char> fileContents( FILE_SIZE );
+    std::vector<std::byte> fileContents( FILE_SIZE );
     for ( size_t i = 0; i < fileContents.size(); ++i ) {
-        fileContents[i] = static_cast<char>( ( i * 17 + i / 251 ) % 251 );
+        fileContents[i] = static_cast<std::byte>( static_cast<char>( ( i * 17 + i / 251 ) % 251 ) );
     }
     {
         std::ofstream outFile( tmpFileName, std::ios_base::out | std::ios_base::binary );
-        outFile.write( fileContents.data(), static_cast<std::streamsize>( fileContents.size() ) );
+        outFile.write( reinterpret_cast<const char*>( fileContents.data() ),
+                       static_cast<std::streamsize>( fileContents.size() ) );
     }
 
     const std::vector<size_t> readSizes = {

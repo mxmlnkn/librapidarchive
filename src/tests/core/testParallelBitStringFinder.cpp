@@ -162,8 +162,8 @@ testSingleByteAtFileBufferBoundary()
     }
 
     for ( const auto bytePosition : bytePositions ) {
-        std::vector<char> buffer( 4'000'000, '\0' );
-        reinterpret_cast<uint8_t&>( buffer[bytePosition] ) = 0xFFU;
+        std::vector<std::byte> buffer( 4'000'000, std::byte( 0 ) );
+        buffer[bytePosition] = std::byte( 0xFFU );
         ParallelBitStringFinder<CHAR_BIT> bitStringFinder( std::make_unique<BufferedFileReader>( buffer ), 0xFF, 8 );
         if ( !testBitStringFinder( std::move( bitStringFinder ), { bytePosition * CHAR_BIT } ) ) {
             std::cerr << "ParallelBitStringFinder failed for buffer sized " << buffer.size() << " with single bit "

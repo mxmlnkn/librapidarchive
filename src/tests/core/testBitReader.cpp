@@ -120,14 +120,26 @@ private:
 };
 
 
+const std::vector<std::byte> TEST_FILE_CONTENTS = {
+    /* Alternates bits, so reading 1, 2, and 4 bits immediately reveals whether the reader consumes bits MSB or LSB. */
+    std::byte( 0b0101'1010 ),  // 0x5A
+    /* Continues the alternating pattern and makes byte-boundary and byte-swap mistakes obvious. */
+    std::byte( 0b1010'1010 ),  // 0xAA
+    /* Repeated gives clean 4-bit groups and makes 24/32-bit reads easy to verify (`0x5AAA0F`, `0x5AAA0F0F`,
+     * and the LSB-reversed variants), while also checking zero/one sign-extension mistakes.
+     * Five bytes (40 bits) are enough to test unaligned 32-bit reads such as `seek(4); read<32>()`,
+     * reads crossing multiple bytes, seeking relative to the end, and hitting EOF exactly at bit 40
+     * without needing a large fixture.*/
+    std::byte( 0b0000'1111 ),  // 0x0F
+    std::byte( 0b0000'1111 ),  // 0x0F
+    std::byte( 0b0000'1111 ),  // 0x0F
+};
+
+
 void
 testMSBBitReader()
 {
-    const std::vector<char> fileContents = {
-        /*       0x5A                0xAA               0x0F               0x0F               0x0F */
-        (char)0b0101'1010, (char)0b1010'1010, (char)0b0000'1111, (char)0b0000'1111, (char)0b0000'1111
-    };
-    BitReader<true, uint64_t> bitReader( std::make_unique<BufferedFileReader>( fileContents ) );
+    BitReader<true, uint64_t> bitReader( std::make_unique<BufferedFileReader>( TEST_FILE_CONTENTS ) );
 
     REQUIRE( bitReader.read<0>() == 0b0UL );
     REQUIRE( bitReader.read<1>() == 0b0UL );
@@ -198,11 +210,7 @@ testMSBBitReader()
 void
 testLSBBitReader()
 {
-    const std::vector<char> fileContents = {
-        /*       0x5A                0xAA               0x0F               0x0F               0x0F    */
-        (char)0b0101'1010, (char)0b1010'1010, (char)0b0000'1111, (char)0b0000'1111, (char)0b0000'1111
-    };
-    BitReader<false, uint64_t> bitReader( std::make_unique<BufferedFileReader>( fileContents ) );
+    BitReader<false, uint64_t> bitReader( std::make_unique<BufferedFileReader>( TEST_FILE_CONTENTS ) );
 
     REQUIRE( bitReader.read<0>() == 0b0UL );
     REQUIRE( bitReader.read<1>() == 0b0UL );
@@ -274,12 +282,8 @@ testLSBBitReader()
 void
 testMSBBitReaderPeek()
 {
-    const std::vector<char> fileContents = {
-        /*       0x5A                0xAA               0x0F               0x0F               0x0F */
-        (char)0b0101'1010, (char)0b1010'1010, (char)0b0000'1111, (char)0b0000'1111, (char)0b0000'1111
-    };
     /* Bit buffer must be uint64_t or else the peek 32-bits might feel if it is not aligned to byte boundary! */
-    BitReader<true, uint64_t> bitReader( std::make_unique<BufferedFileReader>( fileContents ) );
+    BitReader<true, uint64_t> bitReader( std::make_unique<BufferedFileReader>( TEST_FILE_CONTENTS ) );
 
     REQUIRE( bitReader.peek<0>() == 0b0UL );
     REQUIRE( bitReader.read<0>() == 0b0UL );
@@ -366,12 +370,8 @@ testMSBBitReaderPeek()
 void
 testLSBBitReaderPeek()
 {
-    const std::vector<char> fileContents = {
-        /*       0x5A                0xAA               0x0F               0x0F               0x0F    */
-        (char)0b0101'1010, (char)0b1010'1010, (char)0b0000'1111, (char)0b0000'1111, (char)0b0000'1111
-    };
     /* Bit buffer must be uint64_t or else the peek 32-bits might feel if it is not aligned to byte boundary! */
-    BitReader<false, uint64_t> bitReader( std::make_unique<BufferedFileReader>( fileContents ) );
+    BitReader<false, uint64_t> bitReader( std::make_unique<BufferedFileReader>( TEST_FILE_CONTENTS ) );
 
     REQUIRE( bitReader.peek<0>() == 0b0UL );
     REQUIRE( bitReader.read<0>() == 0b0UL );
