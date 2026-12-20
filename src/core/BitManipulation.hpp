@@ -308,10 +308,6 @@ requiredBits( const uint64_t stateCount )
         return 1;
     }
 
-    uint8_t result{ 0 };
-    for ( auto maxValue = stateCount - 1; maxValue != 0; maxValue >>= 1U ) {
-        ++result;
-    }
-    return result;
+    return std::max<uint8_t>( 1, static_cast<uint8_t>( std::bit_width( stateCount - 1 ) ) );
 }
 }  // namespace rapidgzip

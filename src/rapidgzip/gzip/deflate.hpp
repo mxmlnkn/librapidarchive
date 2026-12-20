@@ -555,25 +555,6 @@ public:
 
 
 /**
- * @return Index of the highest set bit. The result is undefined for zero, matching the hardware
- *         instruction. C++20 provides std::countl_zero, which is well-defined for zero.
- */
-[[nodiscard]] forceinline unsigned int
-highestSetBit( const uint64_t value ) noexcept
-{
-#if defined( __GNUC__ ) || defined( __clang__ )
-    return 63U - static_cast<unsigned int>( __builtin_clzll( value ) );
-#else
-    unsigned int result{ 63 };
-    for ( auto mask = uint64_t( 1 ) << 63U; ( value & mask ) == 0; mask >>= 1U ) {
-        --result;
-    }
-    return result;
-#endif
-}
-
-
-/**
  * @return Index of the last marker within the up-to-four 16-bit lanes packed into @p word, counted from the
  *         lowest-address symbol, or std::numeric_limits<size_t>::max() if there is no marker.
  *
@@ -593,7 +574,7 @@ lastMarkerIndexInWord( const uint64_t word ) noexcept
     if constexpr ( std::endian::native == std::endian::big ) {
         return 3U - static_cast<size_t>( std::countr_zero( markerBits ) ) / 16U;
     }
-    return ( highestSetBit( markerBits ) - 8U ) / 16U;
+    return ( static_cast<size_t>( std::bit_width( markerBits ) ) - 1U - 8U ) / 16U;
 }
 
 
