@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cassert>
 #include <cstring>
 #include <limits>
@@ -122,7 +123,7 @@ expandRLEAvx512( const uint8_t* source,
             continue;
         }
 
-        const auto literalCount = static_cast<size_t>( __builtin_ctzll( runStarts ) );
+        const auto literalCount = static_cast<size_t>( std::countr_zero( runStarts ) );
         if ( literalCount > 0 ) {
             const auto literalMask = ( __mmask64( 1 ) << literalCount ) - 1;
             _mm512_mask_storeu_epi8( output + nBytesDecoded, literalMask, v0 );
@@ -454,7 +455,7 @@ public:
                     continue;
                 }
 
-                const auto literalCount = static_cast<uint32_t>( rapidgzip::trailingZeroCount( runStartMask ) );
+                const auto literalCount = static_cast<uint32_t>( std::countr_zero( runStartMask ) );
                 decodedSize += literalCount;
                 position += literalCount;
                 decodedSize += 4 + bwtData[position + 4];
@@ -1018,7 +1019,7 @@ Block::BurrowsWheelerTransformData::decodeBlock( const size_t nMaxBytesToDecode,
                     continue;
                 }
 
-                const auto literalCount = static_cast<size_t>( rapidgzip::trailingZeroCount( runStartMask ) );
+                const auto literalCount = static_cast<size_t>( std::countr_zero( runStartMask ) );
             #else
                 const auto v0 = vld1q_u8( source );
                 const auto v1 = vld1q_u8( source + 1 );
@@ -1036,7 +1037,7 @@ Block::BurrowsWheelerTransformData::decodeBlock( const size_t nMaxBytesToDecode,
                     continue;
                 }
 
-                const auto literalCount = static_cast<size_t>( __builtin_ctzll( runStartMask ) / 4 );
+                const auto literalCount = static_cast<size_t>( std::countr_zero( runStartMask ) / 4 );
             #endif
                 for ( size_t i = 0; i < literalCount; ++i ) {
                     outputBuffer[nBytesDecoded + i] = static_cast<char>( source[i] );

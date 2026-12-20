@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cassert>
 #include <climits>
 #include <cstring>
@@ -123,21 +124,6 @@ namespace detail
 using BitStringFinderKernel = simd::SimdKernel;
 
 
-[[nodiscard]] inline unsigned int
-trailingZeroCount64( const uint64_t value ) noexcept
-{
-#if defined( __GNUC__ ) || defined( __clang__ )
-    return static_cast<unsigned int>( __builtin_ctzll( value ) );
-#else
-    const auto lower = static_cast<uint32_t>( value );
-    if ( lower != 0 ) {
-        return trailingZeroCount( lower );
-    }
-    return 32U + trailingZeroCount( static_cast<uint32_t>( value >> 32U ) );
-#endif
-}
-
-
 struct BitStringSearchPattern
 {
     uint64_t bitString{ 0 };
@@ -216,7 +202,7 @@ appendMatchingShiftsAt( const uint8_t*                buffer,
                         std::vector<size_t>&          offsets )
 {
     while ( shifts != 0 ) {
-        const auto shift = static_cast<uint8_t>( trailingZeroCount( shifts ) );
+        const auto shift = static_cast<uint8_t>( std::countr_zero( shifts ) );
         shifts &= static_cast<uint8_t>( shifts - 1U );
         if ( matchesBitStringAt( buffer, bufferSize, needleOffset, shift, pattern ) ) {
             offsets.push_back( ( needleOffset - 1U ) * CHAR_BIT + shift );
@@ -235,7 +221,7 @@ appendMatchingCandidates( const uint8_t*                buffer,
 {
     auto remaining = candidateMask;
     while ( remaining != 0 ) {
-        const auto bit = static_cast<size_t>( trailingZeroCount64( remaining ) );
+        const auto bit = static_cast<size_t>( std::countr_zero( remaining ) );
         remaining &= remaining - 1U;
 
         const auto needleOffset = firstNeedleOffset + bit;

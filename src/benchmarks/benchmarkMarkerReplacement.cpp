@@ -619,7 +619,7 @@ replaceInPlaceAVX2Shave( const std::uint16_t* source,
             continue;
         }
 
-        const auto firstMarker = static_cast<std::size_t>( __builtin_ctz( markerBits ) / 2 );
+        const auto firstMarker = static_cast<std::size_t>( std::countr_zero( markerBits ) / 2 );
         const auto lastMarker = static_cast<std::size_t>( ( 31 - __builtin_clz( markerBits ) ) / 2 );
         for ( std::size_t j = 0; j < firstMarker; ++j ) {
             target[i + j] = source[i + j];
@@ -690,7 +690,7 @@ replaceInPlaceAVX512Shave( const std::uint16_t* source,
             continue;
         }
 
-        const auto firstMarker = static_cast<std::size_t>( __builtin_ctzll( markerBits ) / 2 );
+        const auto firstMarker = static_cast<std::size_t>( std::countr_zero( markerBits ) / 2 );
         const auto lastMarker = static_cast<std::size_t>( ( 63 - __builtin_clzll( markerBits ) ) / 2 );
         for ( std::size_t j = 0; j < firstMarker; ++j ) {
             target[i + j] = source[i + j];

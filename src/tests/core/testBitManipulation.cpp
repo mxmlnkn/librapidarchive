@@ -1,3 +1,4 @@
+#include <bit>
 #include <cstdint>
 #include <cstdio>
 #include <iostream>
@@ -21,22 +22,24 @@ testByteSwap()
 void
 testTrailingZeroCount()
 {
-    for ( unsigned int i = 0; i < 32; ++i ) {
-        REQUIRE_EQUAL( trailingZeroCount( 1U << i ), i );
+    for ( int i = 0; i < 32; ++i ) {
+        REQUIRE_EQUAL( std::countr_zero( 1U << i ), i );
     }
-    REQUIRE_EQUAL( trailingZeroCount( 0x8000'0000U ), 31U );
-    REQUIRE_EQUAL( trailingZeroCount( 0xFFFF'FFFFU ), 0U );
+    REQUIRE_EQUAL( std::countr_zero( 0x8000'0000U ), 31 );
+    REQUIRE_EQUAL( std::countr_zero( 0xFFFF'FFFFU ), 0 );
+    REQUIRE_EQUAL( std::countr_zero( 0U ), 32 );
 }
 
 
 void
 testLowestSetBit()
 {
-    for ( unsigned int i = 0; i < 64; ++i ) {
-        REQUIRE_EQUAL( lowestSetBit( uint64_t( 1 ) << i ), i );
+    for ( int i = 0; i < 64; ++i ) {
+        REQUIRE_EQUAL( std::countr_zero( uint64_t( 1 ) << i ), i );
     }
-    REQUIRE_EQUAL( lowestSetBit( 0x8000'0000'0000'0000ULL ), 63U );
-    REQUIRE_EQUAL( lowestSetBit( 0xFFFF'FFFF'FFFF'FFFFULL ), 0U );
+    REQUIRE_EQUAL( std::countr_zero( 0x8000'0000'0000'0000ULL ), 63 );
+    REQUIRE_EQUAL( std::countr_zero( 0xFFFF'FFFF'FFFF'FFFFULL ), 0 );
+    REQUIRE_EQUAL( std::countr_zero( uint64_t( 0 ) ), 64 );
 }
 
 

@@ -591,7 +591,7 @@ lastMarkerIndexInWord( const uint64_t word ) noexcept
         return std::numeric_limits<size_t>::max();
     }
     if constexpr ( std::endian::native == std::endian::big ) {
-        return 3U - lowestSetBit( markerBits ) / 16U;
+        return 3U - static_cast<size_t>( std::countr_zero( markerBits ) ) / 16U;
     }
     return ( highestSetBit( markerBits ) - 8U ) / 16U;
 }
