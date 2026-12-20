@@ -136,11 +136,12 @@ public:
     close() override
     {
         {
-            const std::scoped_lock lock( m_bufferUntilOffsetMutex );
+            /* m_notifyReaderThread waits on m_bufferUntilOffsetMutex and m_bufferChanged waits on
+             * m_bufferMutex. Update cancellation under both so that neither wait can miss the wakeup. */
+            const std::scoped_lock lock( m_bufferUntilOffsetMutex, m_bufferMutex );
             m_cancelReaderThread = true;
         }
         m_notifyReaderThread.notify_one();
-        /* A thread already waiting in bufferUpTo() waits on m_bufferChanged, not on m_notifyReaderThread. */
         m_bufferChanged.notify_all();
     #ifdef WITH_PYTHON_SUPPORT
         /* close() runs on the Python thread that holds the GIL. The reader thread calls back into a
