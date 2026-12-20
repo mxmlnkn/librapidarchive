@@ -13,29 +13,6 @@ using namespace rapidgzip;
 
 
 void
-testIsBase64()
-{
-    std::string test;
-    REQUIRE( isBase64( test ) );
-
-    test = "b";
-    REQUIRE( isBase64( test ) );
-
-    test = "6";
-    REQUIRE( isBase64( test ) );
-
-    test = "\n";
-    REQUIRE( isBase64( test ) );
-
-    test = "/";
-    REQUIRE( isBase64( test ) );
-
-    test = "\2";
-    REQUIRE( !isBase64( test ) );
-}
-
-
-void
 testUnsignedSaturatingAddition()
 {
     REQUIRE_EQUAL( saturatingAddition( 0U, 0U ), 0U );
@@ -285,7 +262,6 @@ testCaseInsensitiveStringComparison()
 int
 main()
 {
-    testIsBase64();
     testUnsignedSaturatingAddition();
     testUnsignedSaturatingMultiplication();
     testUnsignedSaturatingSubtraction();

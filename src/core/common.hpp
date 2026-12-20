@@ -968,12 +968,4 @@ rangesIntersect( const PairA& rangeA,
 
 
 constexpr std::string_view BASE64_SYMBOLS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+/";
-
-
-[[nodiscard]] inline bool
-isBase64( const std::string_view data )
-{
-    static const std::string base64Symbols = std::string( BASE64_SYMBOLS ) + '\n';
-    return data.find_first_not_of( base64Symbols ) == std::string_view::npos;
-}
 }  // namespace rapidgzip
