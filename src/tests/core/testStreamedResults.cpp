@@ -33,7 +33,7 @@ main()
 
     REQUIRE( code == BlockFinderInterface::GetReturnCode::SUCCESS );
     REQUIRE( value.has_value() );
-    REQUIRE_EQUAL( *value, size_t( 42 ) );
+    REQUIRE_EQUAL( *value, 42UZ );
     REQUIRE( elapsed >= std::chrono::milliseconds( 50 ) );
 
     /* A zero timeout must not block on a result that is not there yet. */

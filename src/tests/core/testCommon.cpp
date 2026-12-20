@@ -46,8 +46,8 @@ testUnsignedSaturatingAddition()
 
     /* Mixed unsigned types use their common type instead of requiring a call-site cast. */
     REQUIRE_EQUAL( saturatingAddition( uint32_t( 1 ), uint64_t( 2 ) ), uint64_t( 3 ) );
-    REQUIRE_EQUAL( saturatingAddition( uint64_t( 1 ), size_t( 2 ) ), uint64_t( 3 ) );
-    REQUIRE_EQUAL( saturatingAddition( MAX, size_t( 1 ) ), MAX );
+    REQUIRE_EQUAL( saturatingAddition( uint64_t( 1 ), 2UZ ), uint64_t( 3 ) );
+    REQUIRE_EQUAL( saturatingAddition( MAX, 1UZ ), MAX );
 }
 
 
@@ -78,8 +78,8 @@ testUnsignedSaturatingMultiplication()
 
     /* Mixed unsigned types use their common type instead of requiring a call-site cast. */
     REQUIRE_EQUAL( saturatingMultiply( uint32_t( 2 ), uint64_t( 3 ) ), uint64_t( 6 ) );
-    REQUIRE_EQUAL( saturatingMultiply( uint64_t( 2 ), size_t( 3 ) ), uint64_t( 6 ) );
-    REQUIRE_EQUAL( saturatingMultiply( MAX, size_t( 2 ) ), MAX );
+    REQUIRE_EQUAL( saturatingMultiply( uint64_t( 2 ), 3UZ ), uint64_t( 6 ) );
+    REQUIRE_EQUAL( saturatingMultiply( MAX, 2UZ ), MAX );
 }
 
 
@@ -103,7 +103,7 @@ testUnsignedSaturatingSubtraction()
 
     /* Mixed unsigned types use their common type instead of requiring a call-site cast. */
     REQUIRE_EQUAL( saturatingSubtraction( uint64_t( 3 ), uint32_t( 2 ) ), uint64_t( 1 ) );
-    REQUIRE_EQUAL( saturatingSubtraction( uint64_t( 2 ), size_t( 3 ) ), uint64_t( 0 ) );
+    REQUIRE_EQUAL( saturatingSubtraction( uint64_t( 2 ), 3UZ ), uint64_t( 0 ) );
 }
 
 

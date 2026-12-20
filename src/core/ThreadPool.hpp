@@ -188,7 +188,7 @@ public:
          * The old check only spawned when no worker was idle at the submit instant, so a burst of
          * submits made while one worker was still idle kept that single worker, and no later submit
          * was guaranteed to repair the pool. */
-        const auto queuedTasks = std::accumulate( m_tasks.begin(), m_tasks.end(), size_t( 0 ),
+        const auto queuedTasks = std::accumulate( m_tasks.begin(), m_tasks.end(), 0UZ,
                                                   [] ( auto sum, auto& pair ) { return sum + pair.second.size(); } );
         const auto busyThreadCount = m_threads.size() - m_idleThreadCount.load();
         const auto requiredThreadCount = std::min( m_threadCount, busyThreadCount + queuedTasks );
@@ -230,7 +230,7 @@ public:
             const auto tasks = m_tasks.find( *priority );
             return tasks == m_tasks.end() ? 0 : tasks->second.size();
         }
-        return std::accumulate( m_tasks.begin(), m_tasks.end(), size_t( 0 ),
+        return std::accumulate( m_tasks.begin(), m_tasks.end(), 0UZ,
                                 [] ( size_t sum, const auto& tasks ) { return sum + tasks.second.size(); } );
     }
 

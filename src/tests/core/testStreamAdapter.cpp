@@ -76,7 +76,7 @@ testFileStream( const std::string& tmpFileContents,
 
         fileStream.read( readData.data(), readData.size() );
         const auto nBytesRead = static_cast<size_t>( fileStream.gcount() );
-        REQUIRE_EQUAL( nBytesRead, size_t( 1 ) );
+        REQUIRE_EQUAL( nBytesRead, 1UZ );
         REQUIRE( std::equal( tmpFileContents.end() - middleToEnd,
                              tmpFileContents.end() - middleToEnd + 1,
                              readData.begin() ) );
@@ -87,7 +87,7 @@ testFileStream( const std::string& tmpFileContents,
         REQUIRE_EQUAL( static_cast<size_t>( fileStream.tellg() ), middle + 1 );
         fileStream.read( readData.data(), readData.size() );
         const auto nBytesRead = static_cast<size_t>( fileStream.gcount() );
-        REQUIRE_EQUAL( nBytesRead, size_t( 1 ) );
+        REQUIRE_EQUAL( nBytesRead, 1UZ );
         REQUIRE_EQUAL( tmpFileContents[middle + 1], readData[0] );
         REQUIRE_EQUAL( static_cast<size_t>( fileStream.tellg() ), middle + 2 );
     }
@@ -111,7 +111,7 @@ testFileStream( const std::string& tmpFileContents,
     /* Large relative seek. */
     {
         fileStream.seekg( -fileStream.tellg() + 1, std::ios_base::cur );
-        REQUIRE_EQUAL( static_cast<size_t>( fileStream.tellg() ), size_t( 1 ) );
+        REQUIRE_EQUAL( static_cast<size_t>( fileStream.tellg() ), 1UZ );
 
         readData.assign( 10'000, '\0' );
         fileStream.read( readData.data(), readData.size() );
@@ -130,20 +130,20 @@ testRelativeSeekWithEmptyBuffer( const std::vector<char>& fileContents )
     FileReaderStream fileStream( std::make_unique<BufferViewFileReader>( fileContents ) );
 
     /* Before the first read the get area is empty, but a relative seek must still apply its offset. */
-    REQUIRE_EQUAL( static_cast<size_t>( fileStream.tellg() ), size_t( 0 ) );
+    REQUIRE_EQUAL( static_cast<size_t>( fileStream.tellg() ), 0UZ );
     fileStream.seekg( 5, std::ios_base::cur );
-    REQUIRE_EQUAL( static_cast<size_t>( fileStream.tellg() ), size_t( 5 ) );
+    REQUIRE_EQUAL( static_cast<size_t>( fileStream.tellg() ), 5UZ );
     char byte{ 0 };
     fileStream.read( &byte, 1 );
-    REQUIRE_EQUAL( static_cast<size_t>( fileStream.gcount() ), size_t( 1 ) );
+    REQUIRE_EQUAL( static_cast<size_t>( fileStream.gcount() ), 1UZ );
     REQUIRE_EQUAL( byte, fileContents[5] );
 
     /* After an absolute seek the get area is empty again, so the offset applies to the new position. */
     fileStream.clear();
     fileStream.seekg( 100, std::ios_base::beg );
-    REQUIRE_EQUAL( static_cast<size_t>( fileStream.tellg() ), size_t( 100 ) );
+    REQUIRE_EQUAL( static_cast<size_t>( fileStream.tellg() ), 100UZ );
     fileStream.seekg( 5, std::ios_base::cur );
-    REQUIRE_EQUAL( static_cast<size_t>( fileStream.tellg() ), size_t( 105 ) );
+    REQUIRE_EQUAL( static_cast<size_t>( fileStream.tellg() ), 105UZ );
     fileStream.read( &byte, 1 );
     REQUIRE_EQUAL( byte, fileContents[105] );
 }
@@ -169,7 +169,7 @@ testOverflowingRelativeSeek( const std::vector<char>& fileContents )
 
         fileStream.clear();
         fileStream.seekg( 0 );
-        REQUIRE_EQUAL( static_cast<size_t>( fileStream.tellg() ), size_t( 0 ) );
+        REQUIRE_EQUAL( static_cast<size_t>( fileStream.tellg() ), 0UZ );
         fileStream.read( &byte, 1 );
         REQUIRE_EQUAL( byte, fileContents[0] );
     }

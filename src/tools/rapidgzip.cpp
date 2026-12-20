@@ -129,13 +129,13 @@ printIndexAnalytics( const Reader& reader )
         const auto [lock, windows] = gzipIndex.windows->data();
         const auto compressedWindowSize =
             std::accumulate(
-                windows->begin(), windows->end(), size_t( 0 ),
+                windows->begin(), windows->end(), 0UZ,
                 [] ( size_t sum, const auto& kv ) {
                     return sum + ( kv.second ? kv.second->compressedSize() : 0 );
                 } );
         const auto decompressedWindowSize =
             std::accumulate(
-                windows->begin(), windows->end(), size_t( 0 ),
+                windows->begin(), windows->end(), 0UZ,
                 [] ( size_t sum, const auto& kv ) {
                     return sum + ( kv.second ? kv.second->decompressedSize() : 0 );
                 } );

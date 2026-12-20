@@ -316,7 +316,7 @@ public:
         /* Beware that reserve may invalidate "position"! Do not reallocate when there is enough space.
          * The same guarantee that std::vector provides! */
         if ( size() + inputSize > m_capacity ) {
-            reserve( size_t( 1U ) << static_cast<size_t>( std::ceil( std::log2( size() + inputSize ) ) ) );
+            reserve( 1UZ << static_cast<size_t>( std::ceil( std::log2( size() + inputSize ) ) ) );
         }
         if ( positionIndex < m_size ) {
             std::memmove( m_data + positionIndex + inputSize, m_data + positionIndex, inputSize * sizeof( T ) );

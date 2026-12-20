@@ -757,26 +757,26 @@ benchmarkFileReaderParallel()
         RECURSIVE,
     };
 
-    REQUIRE_EQUAL( getCoreTopDown( 0, 16 ), size_t( 0 ) );
-    REQUIRE_EQUAL( getCoreTopDown( 1, 16 ), size_t( 4 ) );
-    REQUIRE_EQUAL( getCoreTopDown( 2, 16 ), size_t( 2 ) );
-    REQUIRE_EQUAL( getCoreTopDown( 3, 16 ), size_t( 6 ) );
-    REQUIRE_EQUAL( getCoreTopDown( 4, 16 ), size_t( 1 ) );
-    REQUIRE_EQUAL( getCoreTopDown( 5, 16 ), size_t( 5 ) );
+    REQUIRE_EQUAL( getCoreTopDown( 0, 16 ), 0UZ );
+    REQUIRE_EQUAL( getCoreTopDown( 1, 16 ), 4UZ );
+    REQUIRE_EQUAL( getCoreTopDown( 2, 16 ), 2UZ );
+    REQUIRE_EQUAL( getCoreTopDown( 3, 16 ), 6UZ );
+    REQUIRE_EQUAL( getCoreTopDown( 4, 16 ), 1UZ );
+    REQUIRE_EQUAL( getCoreTopDown( 5, 16 ), 5UZ );
 
-    REQUIRE_EQUAL( getCoreTopDown( 0, 24 ), size_t( 0 ) );
-    REQUIRE_EQUAL( getCoreTopDown( 1, 24 ), size_t( 6 ) );
-    REQUIRE_EQUAL( getCoreTopDown( 2, 24 ), size_t( 3 ) );
-    REQUIRE_EQUAL( getCoreTopDown( 3, 24 ), size_t( 9 ) );
-    REQUIRE_EQUAL( getCoreTopDown( 4, 24 ), size_t( 1 ) );
-    REQUIRE_EQUAL( getCoreTopDown( 5, 24 ), size_t( 7 ) );
-    REQUIRE_EQUAL( getCoreTopDown( 6, 24 ), size_t( 4 ) );
-    REQUIRE_EQUAL( getCoreTopDown( 7, 24 ), size_t( 10 ) );
-    REQUIRE_EQUAL( getCoreTopDown( 8, 24 ), size_t( 2 ) );
-    REQUIRE_EQUAL( getCoreTopDown( 9, 24 ), size_t( 8 ) );
-    REQUIRE_EQUAL( getCoreTopDown( 10, 24 ), size_t( 5 ) );
-    REQUIRE_EQUAL( getCoreTopDown( 11, 24 ), size_t( 11 ) );
-    REQUIRE_EQUAL( getCoreTopDown( 12, 24 ), size_t( 12 ) );
+    REQUIRE_EQUAL( getCoreTopDown( 0, 24 ), 0UZ );
+    REQUIRE_EQUAL( getCoreTopDown( 1, 24 ), 6UZ );
+    REQUIRE_EQUAL( getCoreTopDown( 2, 24 ), 3UZ );
+    REQUIRE_EQUAL( getCoreTopDown( 3, 24 ), 9UZ );
+    REQUIRE_EQUAL( getCoreTopDown( 4, 24 ), 1UZ );
+    REQUIRE_EQUAL( getCoreTopDown( 5, 24 ), 7UZ );
+    REQUIRE_EQUAL( getCoreTopDown( 6, 24 ), 4UZ );
+    REQUIRE_EQUAL( getCoreTopDown( 7, 24 ), 10UZ );
+    REQUIRE_EQUAL( getCoreTopDown( 8, 24 ), 2UZ );
+    REQUIRE_EQUAL( getCoreTopDown( 9, 24 ), 8UZ );
+    REQUIRE_EQUAL( getCoreTopDown( 10, 24 ), 5UZ );
+    REQUIRE_EQUAL( getCoreTopDown( 11, 24 ), 11UZ );
+    REQUIRE_EQUAL( getCoreTopDown( 12, 24 ), 12UZ );
 
     const auto toString =
         [] ( const PinningScheme scheme )

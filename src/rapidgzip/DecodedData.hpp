@@ -139,14 +139,14 @@ public:
     dataSize() const noexcept
     {
         const auto addSize = [] ( const size_t size, const auto& container ) { return size + container.size(); };
-        return std::accumulate( data.begin(), data.end(), size_t( 0 ), addSize );
+        return std::accumulate( data.begin(), data.end(), 0UZ, addSize );
     }
 
     [[nodiscard]] size_t
     dataWithMarkersSize() const noexcept
     {
         const auto addSize = [] ( const size_t size, const auto& container ) { return size + container.size(); };
-        return std::accumulate( dataWithMarkers.begin(), dataWithMarkers.end(), size_t( 0 ), addSize );
+        return std::accumulate( dataWithMarkers.begin(), dataWithMarkers.end(), 0UZ, addSize );
     }
 
     [[nodiscard]] size_t

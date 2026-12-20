@@ -251,7 +251,7 @@ testGztoolCheckpointAtDecodedEnd()
         std::make_unique<BufferViewFileReader>( archive ) );
 
     REQUIRE_EQUAL( rereadIndex.uncompressedSizeInBytes, index.uncompressedSizeInBytes );
-    REQUIRE_EQUAL( rereadIndex.checkpoints.size(), size_t( 1 ) );
+    REQUIRE_EQUAL( rereadIndex.checkpoints.size(), 1UZ );
     REQUIRE( rereadIndex.checkpoints.front() == first );
 }
 
@@ -358,7 +358,7 @@ testBgzfIndexLittleEndian( const std::filesystem::path& rootFolder )
         std::make_unique<BufferViewFileReader>( indexData ),
         std::make_unique<StandardFileReader>( ( rootFolder / "base64-256KiB.bgz" ).string() ) );
 
-    REQUIRE_EQUAL( index.checkpoints.size(), size_t( 2 ) );
+    REQUIRE_EQUAL( index.checkpoints.size(), 2UZ );
     REQUIRE_EQUAL( index.checkpoints[0].compressedOffsetInBits, uint64_t( 18 * 8 ) );
     REQUIRE_EQUAL( index.checkpoints[0].uncompressedOffsetInBytes, uint64_t( 0 ) );
     REQUIRE_EQUAL( index.checkpoints[1].compressedOffsetInBits, uint64_t( ( 50482 + 18 ) * 8 ) );

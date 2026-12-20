@@ -398,7 +398,7 @@ testIncompleteIndexIsRejected( const std::string& encodedTestFilePath,
             REQUIRE( decodedOffset >= firstBlockDecodedSize );
             decodedOffset -= firstBlockDecodedSize;
         }
-        REQUIRE_EQUAL( offsets.begin()->second, size_t( 0 ) );
+        REQUIRE_EQUAL( offsets.begin()->second, 0UZ );
         expectRejected( offsets );
     }
 
@@ -413,7 +413,7 @@ testIncompleteIndexIsRejected( const std::string& encodedTestFilePath,
         const std::vector<uint8_t> emptyStream = {
             0x42, 0x5a, 0x68, 0x39, 0x17, 0x72, 0x45, 0x38, 0x50, 0x90, 0x00, 0x00, 0x00, 0x00
         };
-        for ( const auto emptyOffset : { size_t( 0 ), size_t( 32 ) } ) {
+        for ( const auto emptyOffset : { 0UZ, 32UZ } ) {
             auto reader = Policy::make( std::make_unique<BufferViewFileReader>( emptyStream ), parallelization );
             bool threw{ false };
             try {
@@ -450,7 +450,7 @@ testLegacyIndexWithoutSentinelIsAccepted( const std::string& decodedTestFilePath
     {
         auto reader = Policy::make( std::make_unique<StandardFileReader>( encodedTestFilePath ), parallelization );
         reader->setBlockOffsets( legacy );
-        const auto offset = size_t{ 1234 };
+        const auto offset = 1234UZ;
         REQUIRE_EQUAL( reader->seek( static_cast<long long int>( offset ) ), static_cast<uintmax_t>( offset ) );
         std::array<char, 1024> buffer{};
         const auto nBytesRead = reader->read( buffer.data(), buffer.size() );
@@ -482,7 +482,7 @@ testOverlongIndexLineIsRejected()
     const std::string valid = "# comment\n\n0,0\n";
     const auto offsets =
         indexed_bzip2::readBzip2Index( std::make_unique<BufferViewFileReader>( valid ) );
-    REQUIRE_EQUAL( offsets.size(), size_t( 1 ) );
+    REQUIRE_EQUAL( offsets.size(), 1UZ );
     REQUIRE( offsets.begin()->first == 0 );
     REQUIRE( offsets.begin()->second == 0 );
 }

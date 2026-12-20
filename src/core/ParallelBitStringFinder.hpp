@@ -98,7 +98,7 @@ private:
     {
         return parallelization > 0
                ? parallelization
-               : std::max( size_t{ 1 }, static_cast<size_t>( availableCores() ) / 8U );
+               : std::max( 1UZ, static_cast<size_t>( availableCores() ) / 8U );
     }
 
     [[nodiscard]] static constexpr size_t

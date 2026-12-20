@@ -81,10 +81,10 @@ public:
             size_t usedCodeSpace{ 0 };
             for ( const auto length : codeLengths ) {
                 if ( length != 0 ) {
-                    usedCodeSpace += size_t( 1 ) << ( this->m_maxCodeLength - length );
+                    usedCodeSpace += 1UZ << ( this->m_maxCodeLength - length );
                 }
             }
-            const auto isComplete = usedCodeSpace == ( size_t( 1 ) << this->m_maxCodeLength );
+            const auto isComplete = usedCodeSpace == ( 1UZ << this->m_maxCodeLength );
 
             /* The strided fill is constexpr-compatible, unlike memcpy, and is used for tables that must be
              * initialized at compile time. */
@@ -99,7 +99,7 @@ public:
             /* Fill one entry per code in canonical order and double the table after each code-length level.
              * For complete codes every entry is overwritten, so the zeroing pass above can be skipped. */
             auto codeValues = this->m_minimumCodeValuesPerLevel;
-            size_t tableSize{ size_t( 1 ) << this->m_minCodeLength };
+            size_t tableSize{ 1UZ << this->m_minCodeLength };
             for ( uint8_t length = this->m_minCodeLength; length <= this->m_maxCodeLength; ++length ) {
                 if ( length > this->m_minCodeLength ) {
                     std::memcpy( &m_codeCache[tableSize], m_codeCache.data(),

@@ -680,10 +680,10 @@ testSkipBytes()
     BitReader<true, uint64_t> bitReader( std::make_unique<BufferedFileReader>( fileContents ) );
 
     /* FileReader::read(nullptr, n) skips bytes. BitReader::seek works in bits, so this used to skip n bits. */
-    REQUIRE_EQUAL( bitReader.read( nullptr, 2 ), size_t( 2 ) );
-    REQUIRE_EQUAL( bitReader.tell(), size_t( 16 ) );
-    REQUIRE_EQUAL( bitReader.read( nullptr, 3 ), size_t( 3 ) );
-    REQUIRE_EQUAL( bitReader.tell(), size_t( 40 ) );
+    REQUIRE_EQUAL( bitReader.read( nullptr, 2 ), 2UZ );
+    REQUIRE_EQUAL( bitReader.tell(), 16UZ );
+    REQUIRE_EQUAL( bitReader.read( nullptr, 3 ), 3UZ );
+    REQUIRE_EQUAL( bitReader.tell(), 40UZ );
     REQUIRE( bitReader.eof() );
 }
 

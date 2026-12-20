@@ -154,7 +154,7 @@ main( int    argc,
     /* Analyze the windows. */
     const auto [lock, windowMap] = windows.data();
     const auto windowSizeSparseRepresentationAndCompressed =
-        std::accumulate( windowMap->begin(), windowMap->end(), size_t( 0 ),
+        std::accumulate( windowMap->begin(), windowMap->end(), 0UZ,
                          [] ( size_t sum, const auto& kv ) { return sum + kv.second->compressedSize(); } );
     std::cerr << "    Window Count: " << windowMap->size() << "\n"
               << "    Total Window Size Decompressed: " << formatBytes( windowSizeDecompressed ) << "\n"

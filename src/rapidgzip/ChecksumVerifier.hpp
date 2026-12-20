@@ -138,7 +138,7 @@ public:
         }
 
         const auto totalCRC32StreamSize = std::accumulate(
-            chunkData.crc32s.begin(), chunkData.crc32s.end(), size_t( 0 ),
+            chunkData.crc32s.begin(), chunkData.crc32s.end(), 0UZ,
             [] ( size_t sum, const auto& calculator ) { return sum + calculator.streamSize(); } );
         if ( totalCRC32StreamSize != chunkData.decodedSizeInBytes ) {
             std::stringstream message;

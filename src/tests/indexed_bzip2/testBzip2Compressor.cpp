@@ -310,7 +310,7 @@ main()
     auto random = std::vector<uint8_t>( 400000 );
     fillWithRandomData( random.data(), random.size() );
     for ( const auto level : { 1, 9 } ) {
-        for ( const auto parallelism : { size_t( 1 ), size_t( 2 ), size_t( 3 ) } ) {
+        for ( const auto parallelism : { 1UZ, 2UZ, 3UZ } ) {
             testParallelFileCompression( text, level, parallelism );
             testParallelFileCompression( random, level, parallelism );
             testParallelBufferCompression( text, level, parallelism );

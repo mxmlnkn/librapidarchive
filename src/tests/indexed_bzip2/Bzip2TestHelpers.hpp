@@ -260,7 +260,7 @@ checkMultiBlockCRCs( const std::vector<uint8_t>& compressed,
             REQUIRE( readAll( *reader ) == expected );
         }
 
-        for ( const auto blockIndex : { size_t{ 0 }, blockOffsets.size() - 1 } ) {
+        for ( const auto blockIndex : { 0UZ, blockOffsets.size() - 1 } ) {
             auto corrupted = compressed;
             corruptBlockCRC( corrupted, blockIndex );
             auto reader = makeReader( corrupted );

@@ -251,7 +251,7 @@ testExactSizeReadNeedsExtraReadForStreamCRC()
 
     BZ2Reader reader( std::make_unique<BufferViewFileReader>( corrupted ) );
     std::array<char, 1> buffer{};
-    REQUIRE_EQUAL( reader.read( buffer.data(), buffer.size() ), size_t( 1 ) );
+    REQUIRE_EQUAL( reader.read( buffer.data(), buffer.size() ), 1UZ );
     REQUIRE_EQUAL( buffer[0], 'A' );
 
     bzip2_test::requireStreamCRCError( bzip2_test::readToEndAndCaptureMessage( reader ) );
@@ -290,7 +290,7 @@ main()
     const auto uniformEncodedPath = tmpFolder.path() / "uniform-bytes.bz2";
     bzip2_test::compressFile( uniformDecodedPath, uniformEncodedPath );
 
-    constexpr auto parallelization = size_t{ 0 };
+    constexpr auto parallelization = 0UZ;
 
     try
     {

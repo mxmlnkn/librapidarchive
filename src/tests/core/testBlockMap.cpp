@@ -14,15 +14,15 @@ testFinalizeEmptyMap()
 {
     BlockMap blockMap;
     REQUIRE( blockMap.empty() );
-    REQUIRE_EQUAL( blockMap.dataBlockCount(), size_t( 0 ) );
+    REQUIRE_EQUAL( blockMap.dataBlockCount(), 0UZ );
 
     blockMap.finalize();
     REQUIRE( blockMap.finalized() );
-    REQUIRE_EQUAL( blockMap.dataBlockCount(), size_t( 0 ) );
+    REQUIRE_EQUAL( blockMap.dataBlockCount(), 0UZ );
     const auto offsets = blockMap.blockOffsets();
-    REQUIRE_EQUAL( offsets.size(), size_t( 1 ) );
-    REQUIRE_EQUAL( offsets.begin()->first, size_t( 0 ) );
-    REQUIRE_EQUAL( offsets.begin()->second, size_t( 0 ) );
+    REQUIRE_EQUAL( offsets.size(), 1UZ );
+    REQUIRE_EQUAL( offsets.begin()->first, 0UZ );
+    REQUIRE_EQUAL( offsets.begin()->second, 0UZ );
 }
 
 
@@ -44,16 +44,16 @@ void
 testPushAndFinalize()
 {
     BlockMap blockMap;
-    REQUIRE_EQUAL( blockMap.push( 32, 800, 1000 ), size_t( 0 ) );
-    REQUIRE_EQUAL( blockMap.push( 832, 800, 0 ), size_t( 1000 ) );
-    REQUIRE_EQUAL( blockMap.dataBlockCount(), size_t( 1 ) );
+    REQUIRE_EQUAL( blockMap.push( 32, 800, 1000 ), 0UZ );
+    REQUIRE_EQUAL( blockMap.push( 832, 800, 0 ), 1000UZ );
+    REQUIRE_EQUAL( blockMap.dataBlockCount(), 1UZ );
 
     blockMap.finalize();
     REQUIRE( blockMap.finalized() );
     /* finalize() appends the implied end sentinel so that the last real block's size is known. */
-    REQUIRE_EQUAL( blockMap.dataBlockCount(), size_t( 1 ) );
+    REQUIRE_EQUAL( blockMap.dataBlockCount(), 1UZ );
     const auto offsets = blockMap.blockOffsets();
-    REQUIRE_EQUAL( offsets.size(), size_t( 3 ) );
+    REQUIRE_EQUAL( offsets.size(), 3UZ );
 }
 
 

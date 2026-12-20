@@ -564,7 +564,7 @@ testMarkerBackreferenceCopies()
     writeFixedLiteralOrLength( writer, 256 );  /* end of block */
 
     constexpr size_t EXPECTED_SIZE = 3 * 258 + 1 + 258 + 10;
-    static constexpr size_t DISTANCE_1000_MARKER = size_t( 2 ) * deflate::MAX_WINDOW_SIZE - 1000;
+    static constexpr size_t DISTANCE_1000_MARKER = 2UZ * deflate::MAX_WINDOW_SIZE - 1000;
 
     auto compressed = writer.finish();
     /* The grouped Huffman decoder peeks ahead, so keep enough trailing bytes for it to finish the group. */
@@ -858,7 +858,7 @@ testUpdateDistanceToLastMarker()
         copied.assign( size, static_cast<uint16_t>( 'A' ) );
 
         /* A marker-free range must add the copy length, both on the early-out and on the full scan. */
-        for ( const size_t previous : { size_t( 0 ), size_t( 4 ), size_t( 64 ) } ) {
+        for ( const size_t previous : { 0UZ, 4UZ, 64UZ } ) {
             for ( const uint16_t distance : { uint16_t( 0 ), uint16_t( 3 ), uint16_t( 1000 ) } ) {
                 auto actual = previous;
                 updateDistanceToLastMarker( std::span<const uint16_t>{ copied.data(), copied.size() }, distance,
@@ -870,7 +870,7 @@ testUpdateDistanceToLastMarker()
         /* A single marker at every position, including the 1-3 symbol prefix word. */
         for ( size_t markerIndex = 0; markerIndex < size; ++markerIndex ) {
             copied[markerIndex] = static_cast<uint16_t>( MAX_WINDOW_SIZE + 7 );
-            auto actual = size_t( 0 );
+            auto actual = 0UZ;
             updateDistanceToLastMarker( std::span<const uint16_t>{ copied.data(), copied.size() },
                                         uint16_t( MAX_WINDOW_SIZE ), actual );
             REQUIRE_EQUAL( actual, naive( copied, 0 ) );
@@ -880,10 +880,10 @@ testUpdateDistanceToLastMarker()
         /* With several markers only the one closest to the end counts. */
         copied[size - 1] = static_cast<uint16_t>( MAX_WINDOW_SIZE + 1 );
         copied[size / 2] = static_cast<uint16_t>( MAX_WINDOW_SIZE + 2 );
-        auto actual = size_t( 0 );
+        auto actual = 0UZ;
         updateDistanceToLastMarker( std::span<const uint16_t>{ copied.data(), copied.size() },
                                     uint16_t( MAX_WINDOW_SIZE ), actual );
-        REQUIRE_EQUAL( actual, size_t( 0 ) );
+        REQUIRE_EQUAL( actual, 0UZ );
     }
 }
 

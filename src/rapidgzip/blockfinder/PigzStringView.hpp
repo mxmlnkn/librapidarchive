@@ -45,7 +45,7 @@ public:
                     const size_t     readSize = BUFFER_SIZE ) :
         m_fileReader( std::move( fileReader ) ),
         m_fileSize( m_fileReader->size() ),
-        m_readSize( std::clamp( readSize, size_t( 1 ), BUFFER_SIZE ) )
+        m_readSize( std::clamp( readSize, 1UZ, BUFFER_SIZE ) )
     {}
 
     /**

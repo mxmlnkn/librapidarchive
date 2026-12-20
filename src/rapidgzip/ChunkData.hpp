@@ -344,7 +344,7 @@ public:
 
         const auto tChecksumBegin = now();
         const auto alreadyProcessedSize = std::accumulate(
-            crc32s.begin(), crc32s.end(), size_t( 0 ),
+            crc32s.begin(), crc32s.end(), 0UZ,
             [] ( const auto sum, const auto& crc32 ) { return sum + crc32.streamSize(); } );
         if ( crc32s.front().enabled() && ( alreadyProcessedSize < BaseType::dataSize() ) ) {
             /* Markers should only appear up to the first gzip footer because otherwise a new gzip stream
@@ -787,7 +787,7 @@ ChunkData::split( [[maybe_unused]] const size_t spacing ) const
         std::accumulate( result.begin(), result.end(), uint64_t( 0 ),
                          [] ( uint64_t sum, const auto& block ) { return sum + block.encodedSize; } );
     const auto subchunkDecodedSizeSum =
-        std::accumulate( result.begin(), result.end(), size_t( 0 ),
+        std::accumulate( result.begin(), result.end(), 0UZ,
                          [] ( size_t sum, const auto& block ) { return sum + block.decodedSize; } );
     if ( ( subchunkEncodedSizeSum != encodedSizeInBits ) || ( subchunkDecodedSizeSum != decodedSizeInBytes ) ) {
         std::stringstream message;

@@ -332,7 +332,7 @@ public:
             binLabel << std::setw( maxLabelLength ) << std::right << binLabels[i];
 
             const auto binVisualSize = *maxBin == 0
-                                       ? size_t( 0 )
+                                       ? 0UZ
                                        : static_cast<size_t>( static_cast<double>( bin )
                                          / static_cast<double>( *maxBin )
                                          * static_cast<double>( m_barWidth ) );

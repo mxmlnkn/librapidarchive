@@ -586,7 +586,7 @@ testSeekingWithBgzfIndex( const std::vector<uint8_t>& compressed,
             if ( target == 0 ) {
                 /* Avoid the early-return path when the position already matches. */
                 std::array<char, 1> firstByte{};
-                REQUIRE_EQUAL( reader.read( firstByte.data(), firstByte.size() ), size_t( 1 ) );
+                REQUIRE_EQUAL( reader.read( firstByte.data(), firstByte.size() ), 1UZ );
                 REQUIRE_EQUAL( firstByte.front(), expected.front() );
             }
 
@@ -641,7 +641,7 @@ testSeekingToEndWithIndex( const std::filesystem::path& encodedFilePath,
         REQUIRE_EQUAL( reader.tellCompressed(), compressedEnd );
 
         std::array<char, 1> buffer{};
-        REQUIRE_EQUAL( reader.read( buffer.data(), buffer.size() ), size_t( 0 ) );
+        REQUIRE_EQUAL( reader.read( buffer.data(), buffer.size() ), 0UZ );
     } catch ( const std::exception& exception ) {
         std::cerr << "Seeking to the indexed file end threw: " << exception.what() << "\n";
         REQUIRE( false );
@@ -694,7 +694,7 @@ testCloningAfterPartialRead( const std::filesystem::path& encodedFilePath,
     GzipReader reader( std::make_unique<StandardFileReader>( encodedFilePath ) );
 
     std::array<char, 1> firstByte{};
-    REQUIRE_EQUAL( reader.read( firstByte.data(), firstByte.size() ), size_t( 1 ) );
+    REQUIRE_EQUAL( reader.read( firstByte.data(), firstByte.size() ), 1UZ );
     REQUIRE_EQUAL( firstByte[0], expected[0] );
 
     /* The clone must not reference the decoder window of the original reader. */
@@ -1201,7 +1201,7 @@ main( int    argc,
      * gztool index whose magic bytes are eight zero bytes. */
     {
         const auto singleMember = readFile<std::vector<uint8_t> >( testsFolder / "dolorem-ipsum.txt.bgz" );
-        REQUIRE_EQUAL( singleMember.size(), size_t( 497 ) );
+        REQUIRE_EQUAL( singleMember.size(), 497UZ );
         const std::vector<uint8_t> member( singleMember.begin(), singleMember.begin() + 469 );
         std::vector<uint8_t> compressed;
         compressed.insert( compressed.end(), member.begin(), member.end() );

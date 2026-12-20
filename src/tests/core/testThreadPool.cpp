@@ -145,7 +145,7 @@ testStopDiscardsQueuedTasks()
     auto observed = pool.completedTaskCount();
     std::thread stopper( [&] () { pool.stop(); } );
     REQUIRE( pool.waitForAnyCompletion( observed, std::chrono::seconds( 5 ) ) );
-    REQUIRE_EQUAL( pool.unprocessedTasksCount(), size_t( 0 ) );
+    REQUIRE_EQUAL( pool.unprocessedTasksCount(), 0UZ );
 
     release.count_down();
     stopper.join();

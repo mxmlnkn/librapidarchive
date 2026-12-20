@@ -273,7 +273,7 @@ countBitPatterns( const std::filesystem::path& filePath,
         throw std::invalid_argument( "Pattern to search for longer than " + std::to_string( MAX_PATTERN_BITS )
                                      + " bits!" );
     }
-    const auto mask = ( size_t{ 1 } << patternLength ) - 1U;
+    const auto mask = ( 1UZ << patternLength ) - 1U;
 
     std::vector<size_t> counts( mask + 1ULL, 0 );
 
@@ -337,7 +337,7 @@ runBitPatternStats( int    argc,
         }
     }
 
-    const auto tableBytes = ( size_t{ 1 } << bitsPerPattern ) * sizeof( size_t );
+    const auto tableBytes = ( 1UZ << bitsPerPattern ) * sizeof( size_t );
     if ( ( tableBytes > MAX_TOTAL_TABLE_BYTES )
          || ( parallelism > MAX_TOTAL_TABLE_BYTES / tableBytes ) ) {
         std::cerr << "The count tables for " << parallelism << " workers need " << tableBytes

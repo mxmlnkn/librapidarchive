@@ -586,7 +586,7 @@ template<typename Container>
 [[nodiscard]] Container
 interleave( const std::vector<Container>& values )
 {
-    const auto size = std::accumulate( values.begin(), values.end(), size_t{ 0 },
+    const auto size = std::accumulate( values.begin(), values.end(), 0UZ,
                                        [] ( size_t sum, const auto& container ) { return sum + container.size(); } );
     Container result;
     result.reserve( size );

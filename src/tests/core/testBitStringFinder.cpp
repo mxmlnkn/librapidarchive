@@ -135,10 +135,10 @@ testFastFinderDifferential()
     /* Positions around the 16/32/64-byte vector widths and the buffer end. */
     for ( const auto size : { 64, 65, 127, 128, 129, 255, 256, 257, 511, 512, 513, 1023, 1024, 1025 } ) {
         const auto bufferBits = static_cast<size_t>( size ) * CHAR_BIT;
-        for ( const auto position : { size_t{ 0 }, size_t{ 1 }, size_t{ 7 }, size_t{ 8 }, size_t{ 15 },
-                                      size_t{ 16 }, size_t{ 31 }, size_t{ 32 }, size_t{ 63 }, size_t{ 64 },
-                                      size_t{ 127 }, size_t{ 128 }, size_t{ 255 }, size_t{ 256 },
-                                      size_t{ 511 }, size_t{ 512 }, size_t{ 1023 }, bufferBits - bitStringSize } ) {
+        for ( const auto position : { 0UZ, 1UZ, 7UZ, 8UZ, 15UZ,
+                                      16UZ, 31UZ, 32UZ, 63UZ, 64UZ,
+                                      127UZ, 128UZ, 255UZ, 256UZ,
+                                      511UZ, 512UZ, 1023UZ, bufferBits - bitStringSize } ) {
             if ( position + bitStringSize > bufferBits ) {
                 continue;
             }
@@ -150,14 +150,11 @@ testFastFinderDifferential()
     }
 
     /* Unaligned view starts exercise the unaligned SIMD loads. */
-    for ( const auto offset : { size_t{ 0 }, size_t{ 1 }, size_t{ 3 }, size_t{ 7 }, size_t{ 8 }, size_t{ 15 },
-                                size_t{ 16 }, size_t{ 17 }, size_t{ 31 }, size_t{ 32 }, size_t{ 33 }, size_t{ 63 } } ) {
-        for ( const auto size : { size_t{ 64 }, size_t{ 65 }, size_t{ 127 }, size_t{ 128 }, size_t{ 129 },
-                                  size_t{ 255 }, size_t{ 256 }, size_t{ 257 }, size_t{ 511 }, size_t{ 512 },
-                                  size_t{ 513 } } ) {
+    for ( const auto offset : { 0UZ, 1UZ, 3UZ, 7UZ, 8UZ, 15UZ, 16UZ, 17UZ, 31UZ, 32UZ, 33UZ, 63UZ } ) {
+        for ( const auto size : { 64UZ, 65UZ, 127UZ, 128UZ, 129UZ, 255UZ, 256UZ, 257UZ, 511UZ, 512UZ, 513UZ } ) {
             auto storage = makeRandomBuffer( random, size + offset + 8 );
             const auto bufferBits = size * CHAR_BIT;
-            for ( const auto position : { size_t{ 0 }, bufferBits - bitStringSize } ) {
+            for ( const auto position : { 0UZ, bufferBits - bitStringSize } ) {
                 if ( position + bitStringSize > bufferBits ) {
                     continue;
                 }

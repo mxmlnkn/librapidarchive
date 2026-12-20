@@ -121,14 +121,14 @@ testParallelDecoder( UniqueFileReader         encoded,
         while ( nBytesRead <= result.size() ) {
             const auto nBytesReadPerCall =
                 reader.read( result.data() + nBytesRead,
-                             std::clamp( result.size() - nBytesRead, size_t( 1 ), CHUNK_SIZE ) );
+                             std::clamp( result.size() - nBytesRead, 1UZ, CHUNK_SIZE ) );
             if ( nBytesReadPerCall == 0 ) {
                 break;
             }
             nBytesRead += nBytesReadPerCall;
         }
     } else {
-        nBytesRead = reader.read( result.data(), std::max( size_t( 1 ), result.size() ) );
+        nBytesRead = reader.read( result.data(), std::max( 1UZ, result.size() ) );
     }
     REQUIRE( nBytesRead == decodedSize );
     result.resize( nBytesRead );
@@ -880,20 +880,20 @@ testPrefetchingAfterSplit()
 void
 testEmptyFunctorReadAtEof( const std::filesystem::path& dataFolder )
 {
-    constexpr auto STREAM_SIZE = size_t( 32768 );
-    constexpr auto SEEK_OFFSET = size_t( 16384 );
+    constexpr auto STREAM_SIZE = 32768UZ;
+    constexpr auto SEEK_OFFSET = 16384UZ;
     const auto compressed = readFile<std::vector<uint8_t> >( dataFolder / "base64-32KiB.gz" );
 
     rapidgzip::ParallelGzipReader<rapidgzip::ChunkData> reader(
         std::make_unique<BufferViewFileReader>( compressed ), /* parallelization */ 2, /* chunk size */ 16_Ki );
     REQUIRE_EQUAL( reader.read( -1, nullptr, std::numeric_limits<size_t>::max() ), STREAM_SIZE );
-    REQUIRE_EQUAL( reader.read( -1, nullptr, std::numeric_limits<size_t>::max() ), size_t( 0 ) );
+    REQUIRE_EQUAL( reader.read( -1, nullptr, std::numeric_limits<size_t>::max() ), 0UZ );
     REQUIRE( reader.eof() );
     REQUIRE_EQUAL( reader.tell(), STREAM_SIZE );
 
     REQUIRE_EQUAL( reader.seek( SEEK_OFFSET ), uintmax_t( SEEK_OFFSET ) );
     REQUIRE_EQUAL( reader.read( -1, nullptr, std::numeric_limits<size_t>::max() ), STREAM_SIZE - SEEK_OFFSET );
-    REQUIRE_EQUAL( reader.read( -1, nullptr, std::numeric_limits<size_t>::max() ), size_t( 0 ) );
+    REQUIRE_EQUAL( reader.read( -1, nullptr, std::numeric_limits<size_t>::max() ), 0UZ );
     REQUIRE( reader.eof() );
 }
 
@@ -1504,7 +1504,7 @@ testZlibAdler32( const std::filesystem::path& rootFolder )
     const auto largeMember = readFile<std::vector<uint8_t> >( rootFolder / "base64-256KiB.zlib" );
     auto largeCorruptedAdler = largeMember;
     largeCorruptedAdler.back() ^= 0xFF;
-    requireReadError( largeCorruptedAdler, 16_Ki, 4_Ki, nullptr, 32_Ki, size_t( 0 ),
+    requireReadError( largeCorruptedAdler, 16_Ki, 4_Ki, nullptr, 32_Ki, 0UZ,
                       "Mismatching Adler32", /* verifyChecksums */ true );
 
     /* The checksum state has to reset between concatenated zlib streams. */
@@ -1555,7 +1555,7 @@ testGzipISIZE( const std::filesystem::path& rootFolder )
     const auto largeMember = readFile<std::vector<uint8_t> >( rootFolder / "base64-256KiB.gz" );
     auto largeBadMember = largeMember;
     corruptISIZE( largeBadMember, 0, largeMember.size() );
-    requireReadError( largeBadMember, 16_Ki, 4_Ki, nullptr, 32_Ki, size_t( 0 ),
+    requireReadError( largeBadMember, 16_Ki, 4_Ki, nullptr, 32_Ki, 0UZ,
                       "Mismatching size", /* verifyChecksums */ false );
 
     auto concatenated = member;
@@ -1594,7 +1594,7 @@ testCRC32VerificationAfterSeek( const std::filesystem::path& rootFolder )
     requireReadError( corruptedMember, 16_Ki, 4_Ki, &memberIndex, 0, std::nullopt,
                       "Mismatching CRC32", /* verifyChecksums */ true );
     /* Seeking back to 0 after a partial read must reset and reprocess the checksum state. */
-    requireReadError( corruptedMember, 16_Ki, 4_Ki, nullptr, 32_Ki, size_t( 0 ),
+    requireReadError( corruptedMember, 16_Ki, 4_Ki, nullptr, 32_Ki, 0UZ,
                       "Mismatching CRC32", /* verifyChecksums */ true );
 
     auto concatenated = member;

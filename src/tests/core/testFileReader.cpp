@@ -457,7 +457,7 @@ testFileReader( const std::string& tmpFileContents,
         readData.assign( 2 * tmpFileContents.size(), '\0' );
 
         fileReader->seekTo( 0 );
-        REQUIRE_EQUAL( fileReader->tell(), size_t( 0 ) );
+        REQUIRE_EQUAL( fileReader->tell(), 0UZ );
 
         const auto nBytesRead = fileReader->read( readData.data(), readData.size() );
         REQUIRE_EQUAL( nBytesRead, std::min( tmpFileContents.size(), readData.size() ) );
@@ -540,7 +540,7 @@ testBufferedFileReaderSeek( const std::string& tmpFileName )
     /* Seek to an absolute offset that is smaller than the buffer size and smaller than the buffer start offset. */
     fileReader.seekTo( 1000 );
     /* Previously, got: 197608 != 1000, and all tests below also returned wrong offsets! */
-    REQUIRE_EQUAL( fileReader.tell(), size_t( 1000 ) );
+    REQUIRE_EQUAL( fileReader.tell(), 1000UZ );
     requireContentsAtCurrentPosition( 100 );
 
     /* Seek to an absolute offset larger than the buffer size but smaller than the buffer start offset. */
@@ -757,14 +757,14 @@ void
 testNullBufferSkipAtEnd( FileReader&              fileReader,
                          const std::vector<char>& fileContents )
 {
-    REQUIRE_EQUAL( fileReader.tell(), size_t( 0 ) );
+    REQUIRE_EQUAL( fileReader.tell(), 0UZ );
 
     std::vector<char> firstBytes( 100 );
     REQUIRE_EQUAL( fileReader.read( firstBytes.data(), firstBytes.size() ), firstBytes.size() );
     REQUIRE( std::equal( firstBytes.begin(), firstBytes.end(), fileContents.begin() ) );
 
     /* A zero-length null read must not change the position. */
-    REQUIRE_EQUAL( fileReader.read( nullptr, 0 ), size_t( 0 ) );
+    REQUIRE_EQUAL( fileReader.read( nullptr, 0 ), 0UZ );
     REQUIRE_EQUAL( fileReader.tell(), firstBytes.size() );
 
     /* Skipping past the end returns only the bytes that are still available. */
@@ -772,8 +772,8 @@ testNullBufferSkipAtEnd( FileReader&              fileReader,
     REQUIRE_EQUAL( fileReader.tell(), fileContents.size() );
     REQUIRE( fileReader.eof() );
 
-    REQUIRE_EQUAL( fileReader.read( nullptr, 0 ), size_t( 0 ) );
-    REQUIRE_EQUAL( fileReader.read( nullptr, 100 ), size_t( 0 ) );
+    REQUIRE_EQUAL( fileReader.read( nullptr, 0 ), 0UZ );
+    REQUIRE_EQUAL( fileReader.read( nullptr, 100 ), 0UZ );
     REQUIRE_EQUAL( fileReader.tell(), fileContents.size() );
 }
 
@@ -787,12 +787,12 @@ testStandardFileReaderNullBufferBeyondEnd( const std::string& tmpFileName,
     /* Seeking beyond the end is allowed, but a skip may only report and advance over available bytes. */
     const auto beyondEndOffset = 2 * fileSize;
     REQUIRE_EQUAL( fileReader.seek( static_cast<long long int>( beyondEndOffset ) ), beyondEndOffset );
-    REQUIRE_EQUAL( fileReader.read( nullptr, 100 ), size_t( 0 ) );
+    REQUIRE_EQUAL( fileReader.read( nullptr, 100 ), 0UZ );
     REQUIRE_EQUAL( fileReader.tell(), beyondEndOffset );
 
     /* A non-null read behaves the same way, so the two forms must not disagree. */
     char byte{ 0 };
-    REQUIRE_EQUAL( fileReader.read( &byte, 1 ), size_t( 0 ) );
+    REQUIRE_EQUAL( fileReader.read( &byte, 1 ), 0UZ );
     REQUIRE_EQUAL( fileReader.tell(), beyondEndOffset );
 }
 
@@ -847,15 +847,15 @@ testStandardFileReaderNullBufferOnPipe()
     REQUIRE( !fileReader.size().has_value() );
 
     /* A skip must not consume or report more than requested even if the pipe contains more data. */
-    REQUIRE_EQUAL( fileReader.read( nullptr, 1 ), size_t( 1 ) );
-    REQUIRE_EQUAL( fileReader.tell(), size_t( 1 ) );
+    REQUIRE_EQUAL( fileReader.read( nullptr, 1 ), 1UZ );
+    REQUIRE_EQUAL( fileReader.tell(), 1UZ );
     REQUIRE( !fileReader.eof() );
 
     REQUIRE_EQUAL( fileReader.read( nullptr, fileContents.size() ), fileContents.size() - 1 );
     REQUIRE_EQUAL( fileReader.tell(), fileContents.size() );
     REQUIRE( fileReader.eof() );
 
-    REQUIRE_EQUAL( fileReader.read( nullptr, 100 ), size_t( 0 ) );
+    REQUIRE_EQUAL( fileReader.read( nullptr, 100 ), 0UZ );
 
     REQUIRE_EQUAL( ::close( fileDescriptors[0] ), 0 );
 }
@@ -869,7 +869,7 @@ testNonRegularFileHasUnknownSize()
     REQUIRE( !reader.size().has_value() );
 
     char byte{ 0 };
-    REQUIRE_EQUAL( reader.read( &byte, 1 ), size_t( 0 ) );
+    REQUIRE_EQUAL( reader.read( &byte, 1 ), 0UZ );
     REQUIRE( reader.eof() );
 }
 
@@ -1124,7 +1124,7 @@ testSinglePassReaderReadAtOrPastEnd()
         REQUIRE_EQUAL( reader.seek( static_cast<long long int>( pastEnd ), SEEK_SET ), pastEnd );
         underlyingFileRaw->returnFromRead();
         char byte{ 'y' };
-        REQUIRE_EQUAL( reader.read( &byte, 1 ), size_t( 0 ) );
+        REQUIRE_EQUAL( reader.read( &byte, 1 ), 0UZ );
         REQUIRE_EQUAL( byte, 'y' );
         REQUIRE_EQUAL( reader.tell(), pastEnd );
         REQUIRE( reader.eof() );
@@ -1136,7 +1136,7 @@ testSinglePassReaderReadAtOrPastEnd()
         char byte{ 'y' };
         REQUIRE_EQUAL( reader.read( nullptr, fileContents.size() ), fileContents.size() );
         REQUIRE( reader.eof() );
-        REQUIRE_EQUAL( reader.read( &byte, 1 ), size_t( 0 ) );
+        REQUIRE_EQUAL( reader.read( &byte, 1 ), 0UZ );
         REQUIRE_EQUAL( byte, 'y' );
         REQUIRE_EQUAL( reader.tell(), fileContents.size() );
     }
@@ -1172,7 +1172,7 @@ testSinglePassReaderRejectsReadAndSeekAfterClose()
     SinglePassFileReader reader( std::make_unique<NonSeekableFileReader>( std::vector<char>( 100, 'x' ) ) );
     char byte{ 'y' };
     /* Drain to EOF first so that a read after close fails fast instead of blocking on the stopped reader thread. */
-    REQUIRE_EQUAL( reader.read( nullptr, 100 ), size_t( 100 ) );
+    REQUIRE_EQUAL( reader.read( nullptr, 100 ), 100UZ );
     REQUIRE( reader.eof() );
 
     reader.close();

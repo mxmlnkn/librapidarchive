@@ -195,7 +195,7 @@ protected:
                   size_t                       parallelization ) :
         m_parallelization( parallelization == 0 ? std::max<size_t>( 1U, availableCores() ) : parallelization ),
         m_blockFinder( std::move( blockFinder ) ),
-        m_cache( std::max( size_t( 16 ), m_parallelization ) ),
+        m_cache( std::max( 16UZ, m_parallelization ) ),
         m_prefetchCache( 2 * m_parallelization /* Only m_parallelization would lead to lot of cache pollution! */ ),
         m_failedPrefetchCache( m_prefetchCache.capacity() ),
         /* If parallelization is 1, then do not start any thread even if the main thread is not doing much work. */

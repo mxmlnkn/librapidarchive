@@ -270,7 +270,7 @@ testLinearAccess()
         const auto prefetched = strategy.prefetch( prefetchCount );
         REQUIRE( !prefetched.empty() );
         if ( !prefetched.empty() ) {
-            REQUIRE_EQUAL( prefetched.front(), size_t( 4 ) );
+            REQUIRE_EQUAL( prefetched.front(), 4UZ );
         }
     }
 
@@ -795,7 +795,7 @@ benchmarkFetchNextFixed()
                   << ", unused cache entries:" << unusedEntries << "\n";
 
         REQUIRE_EQUAL( hits + misses, nConsecutive );
-        REQUIRE_EQUAL( misses, size_t( 1 ) );
+        REQUIRE_EQUAL( misses, 1UZ );
         REQUIRE_EQUAL( prefetches,
                        nConsecutive + parallelization
                        - /* first element does not get prefetched */ 1
@@ -829,7 +829,7 @@ benchmarkFetchNextFixed()
                   << ", unused cache entries:" << unusedEntries << "\n";
 
         REQUIRE_EQUAL( misses, nRandom );
-        REQUIRE_EQUAL( hits, size_t( 0 ) );
+        REQUIRE_EQUAL( hits, 0UZ );
         REQUIRE_EQUAL( prefetches, nRandom * ( parallelization - 1 ) );
     }
 
@@ -840,14 +840,14 @@ benchmarkFetchNextFixed()
 
         blockFetcher.get( 0 );
 
-        REQUIRE_EQUAL( blockFetcher.cache().statistics().misses, size_t( 1 ) );
-        REQUIRE_EQUAL( blockFetcher.cache().statistics().hits, size_t( 0 ) );
+        REQUIRE_EQUAL( blockFetcher.cache().statistics().misses, 1UZ );
+        REQUIRE_EQUAL( blockFetcher.cache().statistics().hits, 0UZ );
         REQUIRE_EQUAL( blockFetcher.prefetchCount(), parallelization - 1 );
 
         blockFetcher.get( 1 );
 
-        REQUIRE_EQUAL( blockFetcher.cache().statistics().misses, size_t( 1 ) );
-        REQUIRE_EQUAL( blockFetcher.cache().statistics().hits, size_t( 1 ) );
+        REQUIRE_EQUAL( blockFetcher.cache().statistics().misses, 1UZ );
+        REQUIRE_EQUAL( blockFetcher.cache().statistics().hits, 1UZ );
         REQUIRE_EQUAL( blockFetcher.prefetchCount(), parallelization );
     }
 }
@@ -882,14 +882,14 @@ benchmarkFetchNextAdaptive()
 
         blockFetcher.get( indexToGet );
 
-        REQUIRE_EQUAL( blockFetcher.cache().statistics().misses, size_t( 1 ) );
-        REQUIRE_EQUAL( blockFetcher.cache().statistics().hits, size_t( 0 ) );
+        REQUIRE_EQUAL( blockFetcher.cache().statistics().misses, 1UZ );
+        REQUIRE_EQUAL( blockFetcher.cache().statistics().hits, 0UZ );
         REQUIRE_EQUAL( blockFetcher.prefetchCount(), parallelization - 1 );
 
         blockFetcher.get( indexToGet + 1 );
 
-        REQUIRE_EQUAL( blockFetcher.cache().statistics().misses, size_t( 1 ) );
-        REQUIRE_EQUAL( blockFetcher.cache().statistics().hits, size_t( 1 ) );
+        REQUIRE_EQUAL( blockFetcher.cache().statistics().misses, 1UZ );
+        REQUIRE_EQUAL( blockFetcher.cache().statistics().hits, 1UZ );
         REQUIRE_EQUAL( blockFetcher.prefetchCount(), parallelization );
 
         for ( size_t i = 0; i < nConsecutive - 2; ++i ) {
@@ -904,7 +904,7 @@ benchmarkFetchNextAdaptive()
         std::cerr << "  Sequential access: " << printShortStats( blockFetcher ) << "\n";
 
         REQUIRE_EQUAL( hits + misses, nConsecutive );
-        REQUIRE_EQUAL( misses, size_t( 1 ) );
+        REQUIRE_EQUAL( misses, 1UZ );
         REQUIRE_EQUAL( prefetches,
                        nConsecutive + parallelization
                        - /* first element does not get prefetched */ 1
@@ -935,8 +935,8 @@ benchmarkFetchNextAdaptive()
         std::cerr << "  Random access: " << printShortStats( blockFetcher ) << "\n";
 
         REQUIRE_EQUAL( misses, nRandom );
-        REQUIRE_EQUAL( hits, size_t( 0 ) );
-        REQUIRE_EQUAL( prefetches, size_t( 0 ) );
+        REQUIRE_EQUAL( hits, 0UZ );
+        REQUIRE_EQUAL( prefetches, 0UZ );
     }
 
     /* Double access to same should be cached. */
@@ -946,15 +946,15 @@ benchmarkFetchNextAdaptive()
 
         blockFetcher.get( 100 );
 
-        REQUIRE_EQUAL( blockFetcher.cache().statistics().misses, size_t( 1 ) );
-        REQUIRE_EQUAL( blockFetcher.cache().statistics().hits, size_t( 0 ) );
-        REQUIRE_EQUAL( blockFetcher.prefetchCount(), size_t( 0 ) );
+        REQUIRE_EQUAL( blockFetcher.cache().statistics().misses, 1UZ );
+        REQUIRE_EQUAL( blockFetcher.cache().statistics().hits, 0UZ );
+        REQUIRE_EQUAL( blockFetcher.prefetchCount(), 0UZ );
 
         blockFetcher.get( 100 );
 
-        REQUIRE_EQUAL( blockFetcher.cache().statistics().misses, size_t( 1 ) );
-        REQUIRE_EQUAL( blockFetcher.cache().statistics().hits, size_t( 1 ) );
-        REQUIRE_EQUAL( blockFetcher.prefetchCount(), size_t( 0 ) );
+        REQUIRE_EQUAL( blockFetcher.cache().statistics().misses, 1UZ );
+        REQUIRE_EQUAL( blockFetcher.cache().statistics().hits, 1UZ );
+        REQUIRE_EQUAL( blockFetcher.prefetchCount(), 0UZ );
     }
 
     /* After random accesses, consecutive accesses, should start prefetching again. */
@@ -965,25 +965,25 @@ benchmarkFetchNextAdaptive()
         /* First access still counts as random one because last access was to a very high index! */
         blockFetcher.get( 0 );
 
-        REQUIRE_EQUAL( blockFetcher.cache().statistics().misses, size_t( 1 ) );
-        REQUIRE_EQUAL( blockFetcher.cache().statistics().hits, size_t( 0 ) );
-        REQUIRE_EQUAL( blockFetcher.prefetchCount(), size_t( 0 ) );
+        REQUIRE_EQUAL( blockFetcher.cache().statistics().misses, 1UZ );
+        REQUIRE_EQUAL( blockFetcher.cache().statistics().hits, 0UZ );
+        REQUIRE_EQUAL( blockFetcher.prefetchCount(), 0UZ );
 
         /* After 1st consecutive access begin to slowly prefetch with exponential speed up to maxPrefetchCount! */
         blockFetcher.get( 1 );
 
         std::cerr << "  After 2nd new consecutive access: " << printShortStats( blockFetcher ) << "\n";
 
-        REQUIRE_EQUAL( blockFetcher.cache().statistics().misses, size_t( 2 ) );
-        REQUIRE_EQUAL( blockFetcher.cache().statistics().hits, size_t( 0 ) );
+        REQUIRE_EQUAL( blockFetcher.cache().statistics().misses, 2UZ );
+        REQUIRE_EQUAL( blockFetcher.cache().statistics().hits, 0UZ );
         REQUIRE( blockFetcher.prefetchCount() >= 1 );
 
         blockFetcher.get( 2 );
 
         std::cerr << "  After 3rd new consecutive access: " << printShortStats( blockFetcher ) << "\n";
 
-        REQUIRE_EQUAL( blockFetcher.cache().statistics().misses, size_t( 2 ) );
-        REQUIRE_EQUAL( blockFetcher.cache().statistics().hits, size_t( 1 ) );
+        REQUIRE_EQUAL( blockFetcher.cache().statistics().misses, 2UZ );
+        REQUIRE_EQUAL( blockFetcher.cache().statistics().hits, 1UZ );
         REQUIRE( blockFetcher.prefetchCount() >= 1 );
 
         /* At the latest after four consecutive accesses should it prefetch at full parallelization! */
@@ -991,8 +991,8 @@ benchmarkFetchNextAdaptive()
 
         std::cerr << "  After 3rd new consecutive access: " << printShortStats( blockFetcher ) << "\n";
 
-        REQUIRE_EQUAL( blockFetcher.cache().statistics().misses, size_t( 2 ) );
-        REQUIRE_EQUAL( blockFetcher.cache().statistics().hits, size_t( 2 ) );
+        REQUIRE_EQUAL( blockFetcher.cache().statistics().misses, 2UZ );
+        REQUIRE_EQUAL( blockFetcher.cache().statistics().hits, 2UZ );
         REQUIRE( blockFetcher.prefetchCount() > parallelization );
     }
 }
