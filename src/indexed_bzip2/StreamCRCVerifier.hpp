@@ -1,5 +1,6 @@
 #pragma once
 
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -31,7 +32,7 @@ public:
         }
 
         if ( decodedOffsetInBytes == m_nextDecodedOffset ) {
-            *m_calculatedCRC = ( ( *m_calculatedCRC << 1U ) | ( *m_calculatedCRC >> 31U ) ) ^ blockCRC;
+            *m_calculatedCRC = std::rotl( *m_calculatedCRC, 1U ) ^ blockCRC;
             m_nextDecodedOffset += decodedSizeInBytes;
         } else if ( decodedOffsetInBytes > m_nextDecodedOffset ) {
             /* A preceding block was skipped, so the stream CRC cannot be checked reliably. */

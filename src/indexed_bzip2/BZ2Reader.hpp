@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <bit>
 #include <cassert>
 #include <cstring>
 #include <iostream>
@@ -502,8 +503,7 @@ BZ2Reader::decodeStream( WriteFunctor const& writeFunctor,
         m_decodedBufferPos = m_lastHeader.read( nBytesToDecode, m_decodedBuffer.data() );
 
         if ( m_lastHeader.eob() && m_calculatedStreamCRC ) {
-            m_calculatedStreamCRC = ( ( *m_calculatedStreamCRC << 1U ) | ( *m_calculatedStreamCRC >> 31U ) )
-                                    ^ m_lastHeader.dataCRC();
+            m_calculatedStreamCRC = std::rotl( *m_calculatedStreamCRC, 1U ) ^ m_lastHeader.dataCRC();
         }
 
         /* required for correct data offsets in readBlockHeader and for while condition of course */
