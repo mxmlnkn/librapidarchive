@@ -763,7 +763,7 @@ countAVX2( const std::string_view& view ) noexcept
     for ( ; i + sizeof( newline ) <= view.size(); i += sizeof( newline ) ) {
         const auto chunk = _mm256_loadu_si256( reinterpret_cast<const __m256i*>( view.data() + i ) );
         const auto mask = static_cast<uint32_t>( _mm256_movemask_epi8( _mm256_cmpeq_epi8( chunk, newline ) ) );
-        result += static_cast<size_t>( __builtin_popcount( mask ) );
+        result += static_cast<size_t>( std::popcount( mask ) );
     }
     for ( ; i < view.size(); ++i ) {
         result += ( view[i] == '\n' ) ? 1U : 0U;
@@ -782,7 +782,7 @@ countAVX512( const std::string_view& view ) noexcept
     for ( ; i + sizeof( newline ) <= view.size(); i += sizeof( newline ) ) {
         const auto mask = static_cast<uint64_t>(
             _mm512_cmpeq_epi8_mask( _mm512_loadu_si512( view.data() + i ), newline ) );
-        result += static_cast<size_t>( __builtin_popcountll( mask ) );
+        result += static_cast<size_t>( std::popcount( mask ) );
     }
     for ( ; i < view.size(); ++i ) {
         result += ( view[i] == '\n' ) ? 1U : 0U;
