@@ -23,20 +23,6 @@ constexpr auto MAX_DEPTH = MAX_PRECODE_LENGTH;
 using Histogram = std::array<uint8_t, MAX_DEPTH>;
 
 
-/* operator== is only constexpr for std::array since C++20 */
-[[nodiscard]] constexpr bool
-operator==( const Histogram& a,
-            const Histogram& b )
-{
-    for ( size_t i = 0; i < a.size(); ++i ) {
-        if ( a[i] != b[i] ) {
-            return false;
-        }
-    }
-    return true;
-}
-
-
 /**
  * This alternative version tries to reduce the number of instructions required for creation so that it can be
  * used with MSVC, which is the worst in evaluating @ref createPrecodeFrequenciesValidLUT constexpr and runs into
