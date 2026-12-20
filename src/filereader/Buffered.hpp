@@ -32,23 +32,15 @@ public:
     {}
 
     explicit
-    BufferedFileReader( const std::span<const char>& inMemoryFileContents,
-                        size_t                       bufferSize = 128_Ki ) :
+    BufferedFileReader( const std::span<const char> inMemoryFileContents,
+                        size_t                      bufferSize = 128_Ki ) :
         m_maxBufferSize( bufferSize ),
         m_buffer( inMemoryFileContents.begin(), inMemoryFileContents.end() )
     {}
 
     explicit
-    BufferedFileReader( const std::span<const unsigned char>& inMemoryFileContents,
-                        size_t                                bufferSize = 128_Ki ) :
-        m_maxBufferSize( bufferSize ),
-        m_buffer( reinterpret_cast<const char*>( inMemoryFileContents.data() ),
-                  reinterpret_cast<const char*>( inMemoryFileContents.data() ) + inMemoryFileContents.size() )
-    {}
-
-    explicit
-    BufferedFileReader( const std::span<const std::byte>& inMemoryFileContents,
-                        size_t                            bufferSize = 128_Ki ) :
+    BufferedFileReader( const std::span<const std::byte> inMemoryFileContents,
+                        size_t                           bufferSize = 128_Ki ) :
         m_maxBufferSize( bufferSize ),
         m_buffer( reinterpret_cast<const char*>( inMemoryFileContents.data() ),
                   reinterpret_cast<const char*>( inMemoryFileContents.data() ) + inMemoryFileContents.size() )

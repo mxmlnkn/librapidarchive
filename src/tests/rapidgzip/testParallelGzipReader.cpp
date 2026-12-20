@@ -1118,7 +1118,7 @@ testWindowPruningMultiGzipStreams( const size_t gzipStreamSize,
 {
     std::vector<uint8_t> uncompressedData( gzipStreamSize );
     fillWithRandomBase64( uncompressedData );
-    const auto compressedData = compressWithZlib( uncompressedData );
+    const auto compressedData = compressWithZlib<std::vector<std::byte> >( uncompressedData );
 
     size_t blockBoundaryCount{ 0 };
     {
@@ -1149,7 +1149,7 @@ testWindowPruningMultiGzipStreams( const size_t gzipStreamSize,
 
     const auto streamCount = ceilDiv( 1_Mi, compressedData.size() );
     const auto fullCompressedData =
-        duplicateContents( std::vector<uint8_t>( compressedData.begin(), compressedData.end() ), streamCount );
+        duplicateContents( std::vector<std::byte>( compressedData.begin(), compressedData.end() ), streamCount );
 
     std::cerr << "Testing window pruning for " << streamCount << " gzip streams with each " << blockBoundaryCount
               << " deflate blocks\n";
