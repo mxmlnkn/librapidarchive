@@ -38,13 +38,20 @@ This module provides:
 
 The random seeking support is similar to the one provided by [indexed_gzip](https://github.com/pauldmccarthy/indexed_gzip), and the parallel capabilities are effectively a working version of [pugz](https://github.com/Piezoid/pugz), which is only a concept and only works with a limited subset of file contents, namely non-binary (ASCII characters 0 to 127) compressed files.
 
-| Module                              | Bandwidth / (MB/s) | Speedup |
-|-------------------------------------|--------------------|---------|
-| gzip                                |  250               |  1      |
-| rapidgzip with parallelization = 1  |  488               |  1.9    |
-| rapidgzip with parallelization = 2  |  902               |  3.6    |
-| rapidgzip with parallelization = 12 | 4463               | 17.7    |
-| rapidgzip with parallelization = 24 | 5240               | 20.8    |
+<div align="center">
+
+[![Rapidgzip scaling benchmark on the Silesia corpus](results/benchmarks/rapidgzip-v0.17.0-2026-12/plots/rapidgzip-version-comparison-silesia.png)](https://raw.githubusercontent.com/mxmlnkn/librapidarchive/HEAD/results/benchmarks/rapidgzip-v0.17.0-2026-12/plots/rapidgzip-version-comparison-silesia.pdf)
+
+</div>
+
+The scaling comparison shows pragzip/rapidgzip 0.5.0, 0.8.1, 0.9.0, and 0.17.0 on the Silesia corpus compressed as a single 54 GB gzip stream for the highest core counts, measured on a 2x AMD EPYC 7702 node with 128 cores.
+The 0.15.0 release (not shown here) likely fixed the scaling issues for 64 cores and more while the 0.17.0 release fixed the slowdown in the range of 2-16 cores giving over +100% speedup for two cores on FASTQ.
+
+<div align="center">
+
+[![Rapidgzip scaling benchmark on the FASTQ corpus](results/benchmarks/rapidgzip-v0.17.0-2026-12/plots/rapidgzip-version-comparison-fastq.png)](https://raw.githubusercontent.com/mxmlnkn/librapidarchive/HEAD/results/benchmarks/rapidgzip-v0.17.0-2026-12/plots/rapidgzip-version-comparison-fastq.pdf)
+
+</div>
 
 [**See here for the dedicated repository and ReadMe.**](https://github.com/mxmlnkn/rapidgzip#readme)
 
