@@ -53,6 +53,8 @@ The 0.15.0 release (not shown here) likely fixed the scaling issues for 64 cores
 
 </div>
 
+[**See here for all 2026 benchmark plots and descriptions.**](results/benchmarks/rapidgzip-v0.17.0-2026-12/README.md)
+
 [**See here for the dedicated repository and ReadMe.**](https://github.com/mxmlnkn/rapidgzip#readme)
 
 A paper describing the implementation details and showing the scaling behavior with up to 128 cores has been [accepted](https://www.hpdc.org/2023/program/technical-sessions/) in [ACM HPDC'23](https://www.hpdc.org/2023/), The 32nd International Symposium on High-Performance Parallel and Distributed Computing.
