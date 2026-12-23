@@ -1,0 +1,90 @@
+Modules GCC/14.2.0, CMake/3.31.3, Ninja/1.12.1 and 17 dependencies loaded.
+Cloning into 'pigz'...
+warning: refs/tags/v2.8 829eabb60cb4e6c42aff9d419bf6cf621dce76fd is not a commit!
+Note: switching to 'fe4894f57739e3039a2ffc2a2a360d35e19bacbe'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+Cloning into 'pugz'...
+Cloning into 'isa-l'...
+Note: switching to '7c3479e0a9dac17f448603ec1ad64c7c625f530c'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+Cloning into 'librapidarchive'...
+done.
+Note: switching to 'rapidgzip-v0.17.0'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+HEAD is now at 25b1d9b6 [version] Bump rapidgzip version to 0.17.0
+Submodule 'src/external/cxxopts' (https://github.com/jarro2783/cxxopts.git) registered for path 'src/external/cxxopts'
+Submodule 'src/external/isa-l' (https://github.com/mxmlnkn/isa-l) registered for path 'src/external/isa-l'
+Submodule 'src/external/libsais' (https://github.com/IlyaGrebnov/libsais.git) registered for path 'src/external/libsais'
+Submodule 'src/external/rpmalloc' (https://github.com/mjansson/rpmalloc.git) registered for path 'src/external/rpmalloc'
+Submodule 'src/external/zlib' (https://github.com/madler/zlib.git) registered for path 'src/external/zlib'
+Submodule 'src/external/zlib-ng' (https://github.com/zlib-ng/zlib-ng.git) registered for path 'src/external/zlib-ng'
+Cloning into '/dev/shm/rapidgzip-bench-9578407-BY95dX/tools/librapidarchive/src/external/cxxopts'...
+Cloning into '/dev/shm/rapidgzip-bench-9578407-BY95dX/tools/librapidarchive/src/external/isa-l'...
+Cloning into '/dev/shm/rapidgzip-bench-9578407-BY95dX/tools/librapidarchive/src/external/libsais'...
+Cloning into '/dev/shm/rapidgzip-bench-9578407-BY95dX/tools/librapidarchive/src/external/rpmalloc'...
+Cloning into '/dev/shm/rapidgzip-bench-9578407-BY95dX/tools/librapidarchive/src/external/zlib'...
+Cloning into '/dev/shm/rapidgzip-bench-9578407-BY95dX/tools/librapidarchive/src/external/zlib-ng'...
+
+real	50m41.615s
+user	1349m6.033s
+sys	88m41.000s
+
+real	21m54.113s
+user	194m46.976s
+sys	4m17.552s
+
+real	24m47.373s
+user	24m2.264s
+sys	3m28.333s
+
+real	97m30.757s
+user	1569m3.389s
+sys	101m25.562s
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0100 65.0M  100 65.0M    0     0  69.6M      0 --:--:-- --:--:-- --:--:-- 69.6M

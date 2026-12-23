@@ -1,0 +1,3316 @@
+
+Currently Loaded Modules:
+  1) release/2026     (S)  11) libpsl/0.21.5     21) Ninja/1.12.1
+  2) GCCcore/14.2.0        12) OpenSSL/3         22) NASM/2.16.03
+  3) zlib/1.3.1            13) cURL/8.11.1       23) M4/1.4.19
+  4) binutils/2.42         14) XZ/5.6.3          24) Perl/5.40.0
+  5) GCC/14.2.0            15) libxml2/2.13.4    25) Autoconf/2.72
+  6) ncurses/6.5           16) gzip/1.13         26) Automake/1.17
+  7) bzip2/1.0.8           17) lz4/1.10.0        27) numactl/2.0.19
+  8) libidn2/2.3.7         18) zstd/1.5.6        28) libpciaccess/0.18.1
+  9) libiconv/1.18         19) libarchive/3.7.7  29) hwloc/2.11.2
+ 10) libunistring/1.3      20) CMake/3.31.3
+
+  Where:
+   S:  Module is Sticky, requires --force to unload or purge
+Workdir: /data/horse/ws/user-rapidgzip-bench-9578407
+Stage directory: /dev/shm/rapidgzip-bench-9578407-BY95dX
+gcc -O3 -Wall -Wextra -Wno-unknown-pragmas -Wcast-qual   -c -o pigz.o pigz.c
+gcc -O3 -Wall -Wextra -Wno-unknown-pragmas -Wcast-qual   -c -o yarn.o yarn.c
+gcc -O3 -Wall -Wextra -Wno-unknown-pragmas -Wcast-qual   -c -o try.o try.c
+gcc -O3 -Wall -Wextra -Wno-unknown-pragmas -Wcast-qual -c zopfli/src/zopfli/deflate.c
+gcc -O3 -Wall -Wextra -Wno-unknown-pragmas -Wcast-qual -c zopfli/src/zopfli/blocksplitter.c
+gcc -O3 -Wall -Wextra -Wno-unknown-pragmas -Wcast-qual -c zopfli/src/zopfli/tree.c
+gcc -O3 -Wall -Wextra -Wno-unknown-pragmas -Wcast-qual -c zopfli/src/zopfli/lz77.c
+gcc -O3 -Wall -Wextra -Wno-unknown-pragmas -Wcast-qual -c zopfli/src/zopfli/cache.c
+gcc -O3 -Wall -Wextra -Wno-unknown-pragmas -Wcast-qual -c zopfli/src/zopfli/hash.c
+gcc -O3 -Wall -Wextra -Wno-unknown-pragmas -Wcast-qual -c zopfli/src/zopfli/util.c
+gcc -O3 -Wall -Wextra -Wno-unknown-pragmas -Wcast-qual -c zopfli/src/zopfli/squeeze.c
+gcc -O3 -Wall -Wextra -Wno-unknown-pragmas -Wcast-qual -c zopfli/src/zopfli/katajainen.c
+gcc -O3 -Wall -Wextra -Wno-unknown-pragmas -Wcast-qual -c zopfli/src/zopfli/symbols.c
+gcc  -o pigz pigz.o yarn.o try.o deflate.o blocksplitter.o tree.o lz77.o cache.o hash.o util.o squeeze.o katajainen.o symbols.o -lm -lpthread -lz
+ln -f pigz unpigz
+HEAD is now at e1b2b7f [feature] Add option to not synchronize output in order to reproduce the benchmarks in the paper
+  CXX      programs/prog_util.o
+  CXX      programs/gunzip.o
+  CXX      programs/tgetopt.o
+  CCLD     gunzip
+Found 1 blocks in 0.195971 s (10.7013 MB/s).
+Found 1 blocks in 0.19549 s (10.7277 MB/s).
+Found 1 blocks in 0.195512 s (10.7265 MB/s).
+Found 1 blocks in 0.197189 s (10.6352 MB/s).
+Found 1 blocks in 0.195696 s (10.7164 MB/s).
+Found 1 blocks in 0.195206 s (10.7433 MB/s).
+Found 1 blocks in 0.196334 s (10.6816 MB/s).
+Found 1 blocks in 0.195663 s (10.7182 MB/s).
+Found 1 blocks in 0.195876 s (10.7065 MB/s).
+Found 1 blocks in 0.196285 s (10.6842 MB/s).
+Found 1 blocks in 0.195255 s (10.7406 MB/s).
+Found 1 blocks in 0.200098 s (10.4806 MB/s).
+Found 1 blocks in 0.195551 s (10.7243 MB/s).
+Found 1 blocks in 0.195575 s (10.723 MB/s).
+Found 1 blocks in 0.195568 s (10.7234 MB/s).
+Found 1 blocks in 0.195844 s (10.7083 MB/s).
+Found 1 blocks in 0.195693 s (10.7165 MB/s).
+Found 1 blocks in 0.202308 s (10.3661 MB/s).
+Found 1 blocks in 0.195746 s (10.7136 MB/s).
+Found 1 blocks in 0.195552 s (10.7242 MB/s).
+Found 1 blocks in 0.195848 s (10.7081 MB/s).
+Found 1 blocks in 0.195814 s (10.7099 MB/s).
+Found 1 blocks in 0.195958 s (10.702 MB/s).
+Found 1 blocks in 0.196302 s (10.6833 MB/s).
+Found 1 blocks in 0.195755 s (10.7132 MB/s).
+Found 1 blocks in 0.195485 s (10.7279 MB/s).
+Found 1 blocks in 0.200805 s (10.4437 MB/s).
+Found 1 blocks in 0.196366 s (10.6798 MB/s).
+Found 1 blocks in 0.195523 s (10.7258 MB/s).
+Found 1 blocks in 0.199964 s (10.4877 MB/s).
+Found 1 blocks in 0.195144 s (10.7467 MB/s).
+Found 1 blocks in 0.19633 s (10.6818 MB/s).
+Found 1 blocks in 0.19648 s (10.6736 MB/s).
+Found 1 blocks in 0.1954 s (10.7326 MB/s).
+Found 1 blocks in 0.195735 s (10.7142 MB/s).
+Found 1 blocks in 0.196773 s (10.6577 MB/s).
+Found 1 blocks in 0.19547 s (10.7288 MB/s).
+Found 1 blocks in 0.1959 s (10.7052 MB/s).
+Found 1 blocks in 0.200308 s (10.4696 MB/s).
+Found 1 blocks in 0.195389 s (10.7332 MB/s).
+Found 1 blocks in 0.195194 s (10.7439 MB/s).
+Found 1 blocks in 0.195978 s (10.7009 MB/s).
+Found 1 blocks in 0.195375 s (10.734 MB/s).
+Found 1 blocks in 0.195531 s (10.7254 MB/s).
+Found 1 blocks in 0.194802 s (10.7656 MB/s).
+Found 1 blocks in 0.195757 s (10.713 MB/s).
+Found 1 blocks in 0.194861 s (10.7623 MB/s).
+Found 1 blocks in 0.195808 s (10.7102 MB/s).
+Found 1 blocks in 0.195251 s (10.7408 MB/s).
+Found 1 blocks in 0.195325 s (10.7367 MB/s).
+Found 1 blocks in 0.195756 s (10.7131 MB/s).
+Found 1 blocks in 0.196064 s (10.6963 MB/s).
+Found 1 blocks in 0.196721 s (10.6605 MB/s).
+Found 1 blocks in 0.19562 s (10.7205 MB/s).
+Found 1 blocks in 0.20016 s (10.4774 MB/s).
+Found 1 blocks in 0.200024 s (10.4845 MB/s).
+Found 1 blocks in 0.199862 s (10.493 MB/s).
+Found 1 blocks in 0.195963 s (10.7018 MB/s).
+Found 1 blocks in 0.195363 s (10.7347 MB/s).
+Found 1 blocks in 0.195166 s (10.7455 MB/s).
+Found 1 blocks in 0.196462 s (10.6746 MB/s).
+Found 1 blocks in 0.196038 s (10.6977 MB/s).
+Found 1 blocks in 0.196359 s (10.6802 MB/s).
+Found 1 blocks in 0.196203 s (10.6887 MB/s).
+Found 1 blocks in 0.195973 s (10.7012 MB/s).
+Found 1 blocks in 0.196275 s (10.6848 MB/s).
+Found 1 blocks in 0.200017 s (10.4849 MB/s).
+Found 1 blocks in 0.200894 s (10.4391 MB/s).
+Found 1 blocks in 0.195421 s (10.7315 MB/s).
+Found 1 blocks in 0.196635 s (10.6652 MB/s).
+Found 1 blocks in 0.195291 s (10.7386 MB/s).
+Found 1 blocks in 0.196346 s (10.6809 MB/s).
+Found 1 blocks in 0.197946 s (10.5946 MB/s).
+Found 1 blocks in 0.199149 s (10.5306 MB/s).
+Found 1 blocks in 0.197124 s (10.6387 MB/s).
+Found 1 blocks in 0.195372 s (10.7342 MB/s).
+Found 1 blocks in 0.199658 s (10.5037 MB/s).
+Found 1 blocks in 0.197864 s (10.599 MB/s).
+Found 1 blocks in 0.196922 s (10.6497 MB/s).
+Found 1 blocks in 0.196173 s (10.6903 MB/s).
+Found 1 blocks in 0.195905 s (10.7049 MB/s).
+Found 1 blocks in 0.199771 s (10.4978 MB/s).
+Found 1 blocks in 0.195487 s (10.7278 MB/s).
+Found 1 blocks in 0.195175 s (10.745 MB/s).
+Found 1 blocks in 0.195778 s (10.7119 MB/s).
+Found 1 blocks in 0.198184 s (10.5819 MB/s).
+Found 1 blocks in 0.197248 s (10.6321 MB/s).
+Found 1 blocks in 0.196286 s (10.6841 MB/s).
+Found 1 blocks in 0.196139 s (10.6922 MB/s).
+Found 1 blocks in 0.196221 s (10.6877 MB/s).
+Found 1 blocks in 0.195433 s (10.7308 MB/s).
+Found 1 blocks in 0.195406 s (10.7323 MB/s).
+Found 1 blocks in 0.201521 s (10.4066 MB/s).
+Found 1 blocks in 0.195851 s (10.7079 MB/s).
+Found 1 blocks in 0.195308 s (10.7376 MB/s).
+Found 1 blocks in 0.195351 s (10.7353 MB/s).
+Found 1 blocks in 0.195587 s (10.7223 MB/s).
+Found 1 blocks in 0.195411 s (10.732 MB/s).
+Found 1 blocks in 0.195093 s (10.7495 MB/s).
+Found 1 blocks in 0.194836 s (10.7637 MB/s).
+Found 1 blocks in 0.197121 s (10.6389 MB/s).
+Found 1 blocks in 0.20417 s (10.2716 MB/s).
+Found 1 blocks in 0.197754 s (10.6049 MB/s).
+Found 1 blocks in 0.197048 s (10.6428 MB/s).
+Found 1 blocks in 0.196622 s (10.6659 MB/s).
+Found 1 blocks in 0.202033 s (10.3802 MB/s).
+Found 1 blocks in 0.205056 s (10.2272 MB/s).
+Found 1 blocks in 0.19647 s (10.6742 MB/s).
+Found 1 blocks in 0.197228 s (10.6331 MB/s).
+Found 1 blocks in 0.199166 s (10.5297 MB/s).
+Found 1 blocks in 0.19656 s (10.6693 MB/s).
+Found 1 blocks in 0.196501 s (10.6725 MB/s).
+Found 1 blocks in 0.196481 s (10.6736 MB/s).
+Found 1 blocks in 0.196919 s (10.6498 MB/s).
+Found 1 blocks in 0.197248 s (10.6321 MB/s).
+Found 1 blocks in 0.201584 s (10.4034 MB/s).
+Found 1 blocks in 0.197034 s (10.6436 MB/s).
+Found 1 blocks in 0.202863 s (10.3378 MB/s).
+Found 1 blocks in 0.196556 s (10.6695 MB/s).
+Found 1 blocks in 0.196833 s (10.6545 MB/s).
+Found 1 blocks in 0.197482 s (10.6195 MB/s).
+Found 1 blocks in 0.197238 s (10.6326 MB/s).
+Found 1 blocks in 0.196395 s (10.6782 MB/s).
+Found 1 blocks in 0.196407 s (10.6776 MB/s).
+Found 1 blocks in 0.198451 s (10.5676 MB/s).
+Found 1 blocks in 0.199527 s (10.5106 MB/s).
+Found 1 blocks in 0.19853 s (10.5634 MB/s).
+Found 1 blocks in 0.197205 s (10.6344 MB/s).
+Found 1 blocks in 0.19828 s (10.5767 MB/s).
+Found 1 blocks in 0.196402 s (10.6779 MB/s).
+Found 1 blocks in 0.196333 s (10.6816 MB/s).
+Found 1 blocks in 0.196806 s (10.6559 MB/s).
+Found 1 blocks in 0.196567 s (10.6689 MB/s).
+Found 1 blocks in 0.197188 s (10.6353 MB/s).
+Found 1 blocks in 0.196967 s (10.6472 MB/s).
+Found 1 blocks in 0.197161 s (10.6367 MB/s).
+Found 1 blocks in 0.1967 s (10.6617 MB/s).
+Found 1 blocks in 0.1963 s (10.6834 MB/s).
+Found 1 blocks in 0.198061 s (10.5884 MB/s).
+Found 1 blocks in 0.19822 s (10.5799 MB/s).
+Found 1 blocks in 0.201873 s (10.3885 MB/s).
+Found 1 blocks in 0.197577 s (10.6144 MB/s).
+Found 1 blocks in 0.196616 s (10.6662 MB/s).
+Found 1 blocks in 0.205578 s (10.2012 MB/s).
+Found 1 blocks in 0.197139 s (10.6379 MB/s).
+Found 1 blocks in 0.197106 s (10.6397 MB/s).
+Found 1 blocks in 0.196617 s (10.6662 MB/s).
+Found 1 blocks in 0.196411 s (10.6774 MB/s).
+Found 1 blocks in 0.197272 s (10.6308 MB/s).
+Found 1 blocks in 0.1965 s (10.6725 MB/s).
+Found 1 blocks in 0.203437 s (10.3086 MB/s).
+Found 1 blocks in 0.198372 s (10.5718 MB/s).
+Found 1 blocks in 0.197425 s (10.6225 MB/s).
+Found 1 blocks in 0.197448 s (10.6213 MB/s).
+Found 1 blocks in 0.197675 s (10.6091 MB/s).
+Found 1 blocks in 0.196874 s (10.6523 MB/s).
+Found 1 blocks in 0.196994 s (10.6458 MB/s).
+Found 1 blocks in 0.196664 s (10.6636 MB/s).
+Found 1 blocks in 0.201491 s (10.4082 MB/s).
+Found 1 blocks in 0.1972 s (10.6346 MB/s).
+Found 1 blocks in 0.196722 s (10.6605 MB/s).
+Found 1 blocks in 0.196957 s (10.6477 MB/s).
+Found 1 blocks in 0.197985 s (10.5925 MB/s).
+Found 1 blocks in 0.201234 s (10.4214 MB/s).
+Found 1 blocks in 0.196761 s (10.6583 MB/s).
+Found 1 blocks in 0.197375 s (10.6252 MB/s).
+Found 1 blocks in 0.200471 s (10.4611 MB/s).
+Found 1 blocks in 0.197189 s (10.6353 MB/s).
+Found 1 blocks in 0.197582 s (10.6141 MB/s).
+Found 1 blocks in 0.195999 s (10.6998 MB/s).
+Found 1 blocks in 0.196796 s (10.6565 MB/s).
+Found 1 blocks in 0.196579 s (10.6683 MB/s).
+Found 1 blocks in 0.196845 s (10.6538 MB/s).
+Found 1 blocks in 0.197282 s (10.6302 MB/s).
+Found 1 blocks in 0.19645 s (10.6753 MB/s).
+Found 1 blocks in 0.196547 s (10.67 MB/s).
+Found 1 blocks in 0.199246 s (10.5254 MB/s).
+Found 1 blocks in 0.201188 s (10.4238 MB/s).
+Found 1 blocks in 0.196441 s (10.6757 MB/s).
+Found 1 blocks in 0.19732 s (10.6282 MB/s).
+Found 1 blocks in 0.196856 s (10.6532 MB/s).
+Found 1 blocks in 0.202317 s (10.3657 MB/s).
+Found 1 blocks in 0.197613 s (10.6124 MB/s).
+Found 1 blocks in 0.196273 s (10.6848 MB/s).
+Found 1 blocks in 0.196647 s (10.6646 MB/s).
+Found 1 blocks in 0.200826 s (10.4426 MB/s).
+Found 1 blocks in 0.201002 s (10.4335 MB/s).
+Found 1 blocks in 0.196602 s (10.667 MB/s).
+Found 1 blocks in 0.197038 s (10.6434 MB/s).
+Found 1 blocks in 0.200152 s (10.4778 MB/s).
+Found 1 blocks in 0.197688 s (10.6084 MB/s).
+Found 1 blocks in 0.198587 s (10.5604 MB/s).
+Found 1 blocks in 0.196806 s (10.6559 MB/s).
+Found 1 blocks in 0.196831 s (10.6546 MB/s).
+Found 1 blocks in 0.201398 s (10.413 MB/s).
+Found 1 blocks in 0.196703 s (10.6615 MB/s).
+Found 1 blocks in 0.197221 s (10.6335 MB/s).
+Found 1 blocks in 0.196134 s (10.6925 MB/s).
+Found 1 blocks in 0.196651 s (10.6643 MB/s).
+Found 1 blocks in 0.197287 s (10.63 MB/s).
+-- The C compiler identification is GNU 14.2.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /software/rome/r2026/GCCcore/14.2.0/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- The ASM_NASM compiler identification is NASM
+-- Found assembler: /software/rome/r2026/NASM/2.16.03-GCCcore-14.2.0/bin/nasm
+--
+-- ISA-L 2.32.1 configuration summary:
+--   Build type         : Release
+--   Architecture       : x86_64
+--   Shared libs        : OFF
+--   Install prefix     : /usr/local
+--   Build tests        : OFF
+--   Build perf tests   : OFF
+--   Build fuzz tests   : OFF
+--   Build ISAL shim    : OFF
+--   Build igzip CLI    : ON
+--
+-- Configuring done (4.4s)
+-- Generating done (0.6s)
+-- Build files have been written to: /dev/shm/rapidgzip-bench-9578407-BY95dX/tools/isa-l/build
+[1/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_4vect_dot_prod_sse.asm.o
+[2/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_vect_mul_sse.asm.o
+[3/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_3vect_dot_prod_sse.asm.o
+[4/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_vect_mul_avx.asm.o
+[5/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_vect_dot_prod_sse.asm.o
+[6/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_2vect_dot_prod_sse.asm.o
+[7/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_6vect_dot_prod_sse.asm.o
+[8/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_3vect_dot_prod_avx.asm.o
+[9/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_vect_mul_avx2_gfni.asm.o
+[10/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_vect_dot_prod_avx.asm.o
+[11/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_5vect_dot_prod_sse.asm.o
+[12/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_2vect_dot_prod_avx.asm.o
+[13/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_4vect_dot_prod_avx.asm.o
+[14/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_vect_dot_prod_avx2.asm.o
+[15/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_5vect_dot_prod_avx.asm.o
+[16/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_6vect_dot_prod_avx.asm.o
+[17/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_3vect_dot_prod_avx2.asm.o
+[18/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_2vect_dot_prod_avx2.asm.o
+[19/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_5vect_dot_prod_avx2.asm.o
+[20/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_4vect_dot_prod_avx2.asm.o
+[21/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_6vect_dot_prod_avx2.asm.o
+[22/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_3vect_mad_sse.asm.o
+[23/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_2vect_mad_sse.asm.o
+[24/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_vect_mad_sse.asm.o
+[25/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_5vect_mad_sse.asm.o
+[26/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_vect_mad_avx.asm.o
+[27/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_4vect_mad_sse.asm.o
+[28/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_6vect_mad_sse.asm.o
+[29/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_5vect_mad_avx.asm.o
+[30/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_vect_mad_avx2.asm.o
+[31/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_2vect_mad_avx.asm.o
+[32/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_3vect_mad_avx.asm.o
+[33/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_4vect_mad_avx.asm.o
+[34/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_2vect_mad_avx2.asm.o
+[35/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_6vect_mad_avx.asm.o
+[36/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_3vect_mad_avx2.asm.o
+[37/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_4vect_mad_avx2.asm.o
+[38/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_5vect_mad_avx2.asm.o
+[39/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_6vect_mad_avx2.asm.o
+[40/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_vect_dot_prod_avx512.asm.o
+[41/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_2vect_dot_prod_avx512.asm.o
+[42/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_3vect_dot_prod_avx512.asm.o
+[43/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_5vect_dot_prod_avx512.asm.o
+[44/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_vect_dot_prod_avx512_gfni.asm.o
+[45/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/ec_multibinary.asm.o
+[46/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_4vect_dot_prod_avx512.asm.o
+[47/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_6vect_dot_prod_avx512.asm.o
+[48/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_vect_mad_avx2_gfni.asm.o
+[49/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_2vect_mad_avx2_gfni.asm.o
+[50/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_2vect_dot_prod_avx512_gfni.asm.o
+[51/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_4vect_dot_prod_avx512_gfni.asm.o
+[52/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_3vect_dot_prod_avx512_gfni.asm.o
+[53/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_2vect_mad_avx512.asm.o
+[54/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_5vect_dot_prod_avx512_gfni.asm.o
+[55/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_3vect_mad_avx2_gfni.asm.o
+[56/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_vect_dot_prod_avx2_gfni.asm.o
+[57/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_6vect_dot_prod_avx512_gfni.asm.o
+[58/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_vect_mad_avx512.asm.o
+[59/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_3vect_mad_avx512.asm.o
+[60/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_4vect_mad_avx2_gfni.asm.o
+[61/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_3vect_dot_prod_avx2_gfni.asm.o
+[62/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_2vect_dot_prod_avx2_gfni.asm.o
+[63/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_5vect_mad_avx2_gfni.asm.o
+[64/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_vect_mad_avx512_gfni.asm.o
+[65/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_3vect_mad_avx512_gfni.asm.o
+[66/171] Building ASM_NASM object CMakeFiles/isal.dir/raid/xor_check_sse.asm.o
+[67/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_5vect_mad_avx512.asm.o
+[68/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_2vect_mad_avx512_gfni.asm.o
+[69/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_6vect_mad_avx512_gfni.asm.o
+[70/171] Building ASM_NASM object CMakeFiles/isal.dir/raid/xor_gen_sse.asm.o
+[71/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_4vect_mad_avx512.asm.o
+[72/171] Building ASM_NASM object CMakeFiles/isal.dir/raid/pq_gen_sse.asm.o
+[73/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_6vect_mad_avx512.asm.o
+[74/171] Building ASM_NASM object CMakeFiles/isal.dir/raid/pq_check_sse.asm.o
+[75/171] Building ASM_NASM object CMakeFiles/isal.dir/raid/pq_gen_avx.asm.o
+[76/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_5vect_mad_avx512_gfni.asm.o
+[77/171] Building C object CMakeFiles/isal.dir/erasure_code/ec_highlevel_func.c.o
+[78/171] Building ASM_NASM object CMakeFiles/isal.dir/raid/xor_gen_avx.asm.o
+[79/171] Building ASM_NASM object CMakeFiles/isal.dir/raid/pq_gen_avx2.asm.o
+[80/171] Building ASM_NASM object CMakeFiles/isal.dir/raid/pq_gen_avx512.asm.o
+[81/171] Building ASM_NASM object CMakeFiles/isal.dir/erasure_code/gf_4vect_mad_avx512_gfni.asm.o
+[82/171] Building ASM_NASM object CMakeFiles/isal.dir/raid/pq_gen_avx2_gfni.asm.o
+[83/171] Building ASM_NASM object CMakeFiles/isal.dir/raid/xor_gen_avx512.asm.o
+[84/171] Building ASM_NASM object CMakeFiles/isal.dir/raid/pq_gen_avx512_gfni.asm.o
+[85/171] Building ASM_NASM object CMakeFiles/isal.dir/raid/raid_multibinary.asm.o
+[86/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc_const.asm.o
+[87/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc16_t10dif_copy_by4.asm.o
+[88/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc16_t10dif_01.asm.o
+[89/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc16_t10dif_copy_by4_02.asm.o
+[90/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc32_ieee_01.asm.o
+[91/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc16_t10dif_by16_10.asm.o
+[92/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc32_ieee_avx2.asm.o
+[93/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc16_t10dif_avx2.asm.o
+[94/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc32_ieee_by16_10.asm.o
+[95/171] Building C object CMakeFiles/isal.dir/raid/raid_base.c.o
+[96/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc64_ecma_norm_by16_10.asm.o
+[97/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc32_iscsi_by8_02.asm.o
+[98/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc32_iscsi_by16_10.asm.o
+[99/171] Building C object CMakeFiles/isal.dir/erasure_code/ec_base.c.o
+[100/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc64_ecma_refl_by16_10.asm.o
+[101/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc64_ecma_refl_by8.asm.o
+[102/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc64_iso_refl_by8.asm.o
+[103/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc64_iso_refl_by16_10.asm.o
+[104/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc64_iso_refl_avx2.asm.o
+[105/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc32_iscsi_01.asm.o
+[106/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc64_iso_norm_by16_10.asm.o
+[107/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc64_jones_refl_by8.asm.o
+[108/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc64_jones_refl_by16_10.asm.o
+[109/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc64_iso_norm_by8.asm.o
+[110/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc32_iscsi_avx2.asm.o
+[111/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc64_ecma_norm_by8.asm.o
+[112/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc64_iso_norm_avx2.asm.o
+[113/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc_multibinary.asm.o
+[114/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc64_jones_refl_avx2.asm.o
+[115/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc64_ecma_norm_avx2.asm.o
+[116/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc64_ecma_refl_avx2.asm.o
+[117/171] Building C object CMakeFiles/isal.dir/crc/crc_base.c.o
+[118/171] Building C object CMakeFiles/isal.dir/crc/crc64_base.c.o
+[119/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc64_rocksoft_norm_by16_10.asm.o
+[120/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc64_rocksoft_refl_by16_10.asm.o
+[121/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc32_gzip_refl_by8.asm.o
+[122/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc64_jones_norm_by8.asm.o
+[123/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc64_jones_norm_by16_10.asm.o
+[124/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc64_jones_norm_avx2.asm.o
+[125/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc32_gzip_refl_avx2.asm.o
+[126/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc32_gzip_refl_by16_10.asm.o
+[127/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc64_rocksoft_refl_avx2.asm.o
+[128/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc64_rocksoft_refl_by8.asm.o
+[129/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc64_rocksoft_norm_by8.asm.o
+[130/171] Building ASM_NASM object CMakeFiles/isal.dir/crc/crc64_rocksoft_norm_avx2.asm.o
+[131/171] Building ASM_NASM object CMakeFiles/isal.dir/igzip/rfc1951_lookup.asm.o
+[132/171] Building ASM_NASM object CMakeFiles/isal.dir/igzip/igzip_icf_finish.asm.o
+[133/171] Building ASM_NASM object CMakeFiles/isal.dir/igzip/igzip_finish.asm.o
+[134/171] Building ASM_NASM object CMakeFiles/isal.dir/igzip/igzip_body.asm.o
+[135/171] Building ASM_NASM object CMakeFiles/isal.dir/igzip/igzip_icf_body_h1_gr_bt.asm.o
+[136/171] Building ASM_NASM object CMakeFiles/isal.dir/igzip/adler32_sse.asm.o
+[137/171] Building ASM_NASM object CMakeFiles/isal.dir/igzip/adler32_avx2_4.asm.o
+[138/171] Building ASM_NASM object CMakeFiles/isal.dir/igzip/igzip_multibinary.asm.o
+[139/171] Building ASM_NASM object CMakeFiles/isal.dir/igzip/igzip_decode_block_stateless_01.asm.o
+[140/171] Building C object CMakeFiles/isal.dir/igzip/hufftables_c.c.o
+[141/171] Building ASM_NASM object CMakeFiles/isal.dir/igzip/igzip_inflate_multibinary.asm.o
+[142/171] Building ASM_NASM object CMakeFiles/isal.dir/igzip/igzip_update_histogram_04.asm.o
+[143/171] Building ASM_NASM object CMakeFiles/isal.dir/igzip/igzip_decode_block_stateless_04.asm.o
+[144/171] Building ASM_NASM object CMakeFiles/isal.dir/igzip/proc_heap.asm.o
+[145/171] Building ASM_NASM object CMakeFiles/isal.dir/igzip/igzip_update_histogram_01.asm.o
+[146/171] Building ASM_NASM object CMakeFiles/isal.dir/igzip/igzip_deflate_hash.asm.o
+[147/171] Building ASM_NASM object CMakeFiles/isal.dir/igzip/encode_df_04.asm.o
+[148/171] Building ASM_NASM object CMakeFiles/isal.dir/igzip/encode_df_06.asm.o
+[149/171] Building C object CMakeFiles/isal.dir/igzip/adler32_base.c.o
+[150/171] Building C object CMakeFiles/isal.dir/igzip/flatten_ll.c.o
+[151/171] Building ASM_NASM object CMakeFiles/isal.dir/mem/mem_zero_detect_avx512.asm.o
+[152/171] Building ASM_NASM object CMakeFiles/isal.dir/mem/mem_zero_detect_avx2.asm.o
+[153/171] Building ASM_NASM object CMakeFiles/isal.dir/igzip/igzip_set_long_icf_fg_06.asm.o
+[154/171] Building ASM_NASM object CMakeFiles/isal.dir/igzip/igzip_set_long_icf_fg_04.asm.o
+[155/171] Building ASM_NASM object CMakeFiles/isal.dir/igzip/igzip_gen_icf_map_lh1_06.asm.o
+[156/171] Building ASM_NASM object CMakeFiles/isal.dir/igzip/igzip_gen_icf_map_lh1_04.asm.o
+[157/171] Building ASM_NASM object CMakeFiles/isal.dir/mem/mem_multibinary.asm.o
+[158/171] Building ASM_NASM object CMakeFiles/isal.dir/mem/mem_zero_detect_avx.asm.o
+[159/171] Building ASM_NASM object CMakeFiles/isal.dir/mem/mem_zero_detect_sse.asm.o
+[160/171] Building C object CMakeFiles/isal.dir/mem/mem_zero_detect_base.c.o
+[161/171] Building C object CMakeFiles/isal.dir/misc/version.c.o
+[162/171] Building C object CMakeFiles/igzip_cli.dir/programs/igzip_cli.c.o
+[163/171] Building C object CMakeFiles/isal.dir/igzip/encode_df.c.o
+[164/171] Building C object CMakeFiles/isal.dir/igzip/igzip_base.c.o
+[165/171] Building C object CMakeFiles/isal.dir/igzip/igzip_icf_body.c.o
+[166/171] Building C object CMakeFiles/isal.dir/igzip/igzip_icf_base.c.o
+[167/171] Building C object CMakeFiles/isal.dir/igzip/igzip.c.o
+[168/171] Building C object CMakeFiles/isal.dir/igzip/igzip_inflate.c.o
+[169/171] Building C object CMakeFiles/isal.dir/igzip/huff_codes.c.o
+[170/171] Linking C static library libisal.a
+[171/171] Linking C executable programs/igzip
+Submodule path 'src/external/cxxopts': checked out '44380e5a44706ab7347f400698c703eb2a196202'
+Submodule path 'src/external/isa-l': checked out '63bb128a3254ba05ec8b7b5abf19615b14a0436a'
+Submodule path 'src/external/libsais': checked out 'b1aa1fde090e00a4e2030b9fb54198698b84e463'
+Submodule path 'src/external/rpmalloc': checked out 'b8455bb84368ea58cc163c62e12b8fa8c4112e8b'
+Submodule path 'src/external/zlib': checked out 'da607da739fa6047df13e66a2af6b8bec7c2a498'
+Submodule path 'src/external/zlib-ng': checked out '49323f2af98b92fccf03cfc62ea2cb5591a3202e'
+-- The C compiler identification is GNU 14.2.0
+-- The CXX compiler identification is GNU 14.2.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /software/rome/r2026/GCCcore/14.2.0/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /software/rome/r2026/GCCcore/14.2.0/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test LIBRAPIDARCHIVE_CAN_CF_PROTECTION
+-- Performing Test LIBRAPIDARCHIVE_CAN_CF_PROTECTION - Success
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- IPO / LTO enabled
+-- Found Git: /usr/bin/git (found version "2.52.1")
+-- The ASM_NASM compiler identification is NASM
+-- Found assembler: /software/rome/r2026/NASM/2.16.03-GCCcore-14.2.0/bin/nasm
+-- Configuring done (25.8s)
+-- Generating done (0.9s)
+-- Build files have been written to: /dev/shm/rapidgzip-bench-9578407-BY95dX/tools/librapidarchive/build
+[1/108] Building C object src/CMakeFiles/zlibstatic.dir/external/zlib-ng/cpu_features.c.o
+[2/108] Building C object src/CMakeFiles/zlibstatic.dir/external/zlib-ng/adler32.c.o
+[3/108] Building C object src/CMakeFiles/zlibstatic.dir/external/zlib-ng/functable.c.o
+[4/108] Building C object src/CMakeFiles/zlibstatic.dir/external/zlib-ng/zutil.c.o
+[5/108] Building C object src/CMakeFiles/zlibstatic.dir/external/zlib-ng/deflate_huff.c.o
+[6/108] Building C object src/CMakeFiles/zlibstatic.dir/external/zlib-ng/insert_string.c.o
+[7/108] Building C object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc_base.c.o
+[8/108] Building C object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc64_base.c.o
+[9/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc_const.asm.o
+[10/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc16_t10dif_01.asm.o
+[11/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc16_t10dif_avx2.asm.o
+[12/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc16_t10dif_by16_10.asm.o
+[13/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc16_t10dif_copy_by4.asm.o
+[14/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc16_t10dif_copy_by4_02.asm.o
+[15/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc32_ieee_01.asm.o
+[16/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc32_ieee_avx2.asm.o
+[17/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc32_ieee_by16_10.asm.o
+[18/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc32_iscsi_01.asm.o
+[19/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc32_iscsi_by8_02.asm.o
+[20/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc32_iscsi_by16_10.asm.o
+[21/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc32_iscsi_avx2.asm.o
+[22/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc_multibinary.asm.o
+[23/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc64_ecma_refl_by8.asm.o
+[24/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc64_ecma_refl_avx2.asm.o
+[25/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc64_ecma_refl_by16_10.asm.o
+[26/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc64_ecma_norm_by8.asm.o
+[27/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc64_ecma_norm_avx2.asm.o
+[28/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc64_ecma_norm_by16_10.asm.o
+[29/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc64_iso_refl_by8.asm.o
+[30/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc64_iso_refl_avx2.asm.o
+[31/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc64_iso_refl_by16_10.asm.o
+[32/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc64_iso_norm_by8.asm.o
+[33/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc64_iso_norm_avx2.asm.o
+[34/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc64_iso_norm_by16_10.asm.o
+[35/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc64_jones_refl_by8.asm.o
+[36/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc64_jones_refl_avx2.asm.o
+[37/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc64_jones_refl_by16_10.asm.o
+[38/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc64_jones_norm_by8.asm.o
+[39/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc64_jones_norm_avx2.asm.o
+[40/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc64_jones_norm_by16_10.asm.o
+[41/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc64_rocksoft_refl_by8.asm.o
+[42/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc64_rocksoft_refl_avx2.asm.o
+[43/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc64_rocksoft_refl_by16_10.asm.o
+[44/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc64_rocksoft_norm_by8.asm.o
+[45/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc64_rocksoft_norm_avx2.asm.o
+[46/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc64_rocksoft_norm_by16_10.asm.o
+[47/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc32_gzip_refl_by8.asm.o
+[48/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc32_gzip_refl_avx2.asm.o
+[49/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/crc/crc32_gzip_refl_by16_10.asm.o
+[50/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/rfc1951_lookup.asm.o
+[51/108] Building C object src/CMakeFiles/zlibstatic.dir/external/zlib-ng/deflate_rle.c.o
+[52/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/adler32_avx2_4.asm.o
+[53/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/adler32_sse.asm.o
+[54/108] Building C object src/CMakeFiles/zlibstatic.dir/external/zlib-ng/deflate_stored.c.o
+[55/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/igzip_inflate_multibinary.asm.o
+[56/108] Building C object src/CMakeFiles/zlibstatic.dir/external/zlib-ng/deflate_fast.c.o
+[57/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/igzip_multibinary.asm.o
+[58/108] Building C object src/CMakeFiles/zlibstatic.dir/external/zlib-ng/arch/generic/slide_hash_c.c.o
+[59/108] Building C object src/CMakeFiles/zlibstatic.dir/external/zlib-ng/crc32.c.o
+[60/108] Building C object src/CMakeFiles/zlibstatic.dir/external/zlib-ng/crc32_braid_comb.c.o
+[61/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/proc_heap.asm.o
+[62/108] Building C object src/CMakeFiles/zlibstatic.dir/external/zlib-ng/arch/generic/adler32_c.c.o
+[63/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/igzip_finish.asm.o
+[64/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/igzip_deflate_hash.asm.o
+[65/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/igzip_decode_block_stateless_04.asm.o
+[66/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/igzip_icf_finish.asm.o
+[67/108] Building C object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/adler32_base.c.o
+[68/108] Building C object src/CMakeFiles/zlibstatic.dir/external/zlib-ng/deflate_slow.c.o
+[69/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/igzip_gen_icf_map_lh1_06.asm.o
+[70/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/igzip_decode_block_stateless_01.asm.o
+[71/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/igzip_set_long_icf_fg_04.asm.o
+[72/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/encode_df_04.asm.o
+[73/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/igzip_set_long_icf_fg_06.asm.o
+[74/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/igzip_gen_icf_map_lh1_04.asm.o
+[75/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/igzip_update_histogram_04.asm.o
+[76/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/encode_df_06.asm.o
+[77/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/igzip_update_histogram_01.asm.o
+[78/108] Building C object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/hufftables_c.c.o
+[79/108] Building C object src/CMakeFiles/zlibstatic.dir/external/zlib-ng/arch/generic/crc32_braid_c.c.o
+[80/108] Building C object src/CMakeFiles/zlibstatic.dir/external/zlib-ng/deflate_quick.c.o
+[81/108] Building C object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/flatten_ll.c.o
+[82/108] Building C object src/CMakeFiles/zlibstatic.dir/external/zlib-ng/deflate_medium.c.o
+[83/108] Building C object src/CMakeFiles/zlibstatic.dir/external/zlib-ng/arch/generic/compare256_c.c.o
+[84/108] Building C object src/CMakeFiles/zlibstatic.dir/external/zlib-ng/arch/generic/chunkset_c.c.o
+[85/108] Building C object src/CMakeFiles/zlibstatic.dir/external/zlib-ng/trees.c.o
+[86/108] Building C object src/CMakeFiles/zlibstatic.dir/external/zlib-ng/deflate.c.o
+[87/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/igzip_body.asm.o
+[88/108] Building ASM_NASM object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/igzip_icf_body_h1_gr_bt.asm.o
+[89/108] Building C object src/CMakeFiles/zlibstatic.dir/external/zlib-ng/arch/generic/crc32_chorba_c.c.o
+[90/108] Building C object src/CMakeFiles/zlibstatic.dir/external/zlib-ng/inflate.c.o
+[91/108] Building C object src/CMakeFiles/rpmalloc.dir/external/rpmalloc/rpmalloc/rpmalloc.c.o
+[92/108] Linking C static library src/librpmalloc.a
+[93/108] Building C object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/encode_df.c.o
+[94/108] Building C object src/CMakeFiles/zlibstatic.dir/external/zlib-ng/inftrees.c.o
+[95/108] Building C object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/igzip_icf_body.c.o
+[96/108] Building C object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/igzip_icf_base.c.o
+[97/108] Building C object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/igzip_base.c.o
+[98/108] Linking C static library src/libzlibstatic.a
+[99/108] Building C object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/huff_codes.c.o
+[100/108] Building C object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/igzip_inflate.c.o
+[101/108] Building C object _deps/isal_project-build/CMakeFiles/isal.dir/igzip/igzip.c.o
+[102/108] Building C object src/CMakeFiles/libsais.dir/external/libsais_prefixed.c.o
+[103/108] Linking C static library _deps/isal_project-build/libisal.a
+[104/108] Linking C static library src/liblibsais.a
+[105/108] Building CXX object src/benchmarks/CMakeFiles/benchmarkSequential2023.dir/benchmarkSequential2023.cpp.o
+[106/108] Linking CXX executable src/benchmarks/benchmarkSequential2023
+[107/108] Building CXX object src/tools/CMakeFiles/rapidgzip.dir/rapidgzip.cpp.o
+[108/108] Linking CXX executable src/tools/rapidgzip
+
+=== hwloc-info ===
+depth 0:            1 Machine (type #0)
+ depth 1:           2 Package (type #1)
+  depth 2:          8 Group0 (type #12)
+   depth 3:         32 L3Cache (type #6)
+    depth 4:        128 L2Cache (type #5)
+     depth 5:       128 L1dCache (type #4)
+      depth 6:      128 L1iCache (type #9)
+       depth 7:     128 Core (type #2)
+        depth 8:    256 PU (type #3)
+Special depth -3:   8 NUMANode (type #13)
+Special depth -4:   8 Bridge (type #14)
+Special depth -5:   5 PCIDev (type #15)
+Special depth -6:   5 OSDev (type #16)
+
+=== hwloc-ls ===
+Machine (503GB total)
+  Package L#0
+    Group0 L#0
+      NUMANode L#0 (P#0 62GB)
+      L3 L#0 (16MB)
+        L2 L#0 (512KB) + L1d L#0 (32KB) + L1i L#0 (32KB) + Core L#0
+          PU L#0 (P#0)
+          PU L#1 (P#128)
+        L2 L#1 (512KB) + L1d L#1 (32KB) + L1i L#1 (32KB) + Core L#1
+          PU L#2 (P#1)
+          PU L#3 (P#129)
+        L2 L#2 (512KB) + L1d L#2 (32KB) + L1i L#2 (32KB) + Core L#2
+          PU L#4 (P#2)
+          PU L#5 (P#130)
+        L2 L#3 (512KB) + L1d L#3 (32KB) + L1i L#3 (32KB) + Core L#3
+          PU L#6 (P#3)
+          PU L#7 (P#131)
+      L3 L#1 (16MB)
+        L2 L#4 (512KB) + L1d L#4 (32KB) + L1i L#4 (32KB) + Core L#4
+          PU L#8 (P#4)
+          PU L#9 (P#132)
+        L2 L#5 (512KB) + L1d L#5 (32KB) + L1i L#5 (32KB) + Core L#5
+          PU L#10 (P#5)
+          PU L#11 (P#133)
+        L2 L#6 (512KB) + L1d L#6 (32KB) + L1i L#6 (32KB) + Core L#6
+          PU L#12 (P#6)
+          PU L#13 (P#134)
+        L2 L#7 (512KB) + L1d L#7 (32KB) + L1i L#7 (32KB) + Core L#7
+          PU L#14 (P#7)
+          PU L#15 (P#135)
+      L3 L#2 (16MB)
+        L2 L#8 (512KB) + L1d L#8 (32KB) + L1i L#8 (32KB) + Core L#8
+          PU L#16 (P#8)
+          PU L#17 (P#136)
+        L2 L#9 (512KB) + L1d L#9 (32KB) + L1i L#9 (32KB) + Core L#9
+          PU L#18 (P#9)
+          PU L#19 (P#137)
+        L2 L#10 (512KB) + L1d L#10 (32KB) + L1i L#10 (32KB) + Core L#10
+          PU L#20 (P#10)
+          PU L#21 (P#138)
+        L2 L#11 (512KB) + L1d L#11 (32KB) + L1i L#11 (32KB) + Core L#11
+          PU L#22 (P#11)
+          PU L#23 (P#139)
+      L3 L#3 (16MB)
+        L2 L#12 (512KB) + L1d L#12 (32KB) + L1i L#12 (32KB) + Core L#12
+          PU L#24 (P#12)
+          PU L#25 (P#140)
+        L2 L#13 (512KB) + L1d L#13 (32KB) + L1i L#13 (32KB) + Core L#13
+          PU L#26 (P#13)
+          PU L#27 (P#141)
+        L2 L#14 (512KB) + L1d L#14 (32KB) + L1i L#14 (32KB) + Core L#14
+          PU L#28 (P#14)
+          PU L#29 (P#142)
+        L2 L#15 (512KB) + L1d L#15 (32KB) + L1i L#15 (32KB) + Core L#15
+          PU L#30 (P#15)
+          PU L#31 (P#143)
+      HostBridge
+        PCIBridge
+          PCI 61:00.0 (Ethernet)
+            Net "eth0"
+          PCI 61:00.1 (Ethernet)
+            Net "eth1"
+        PCIBridge
+          PCIBridge
+            PCI 63:00.0 (VGA)
+    Group0 L#1
+      NUMANode L#1 (P#1 63GB)
+      L3 L#4 (16MB)
+        L2 L#16 (512KB) + L1d L#16 (32KB) + L1i L#16 (32KB) + Core L#16
+          PU L#32 (P#16)
+          PU L#33 (P#144)
+        L2 L#17 (512KB) + L1d L#17 (32KB) + L1i L#17 (32KB) + Core L#17
+          PU L#34 (P#17)
+          PU L#35 (P#145)
+        L2 L#18 (512KB) + L1d L#18 (32KB) + L1i L#18 (32KB) + Core L#18
+          PU L#36 (P#18)
+          PU L#37 (P#146)
+        L2 L#19 (512KB) + L1d L#19 (32KB) + L1i L#19 (32KB) + Core L#19
+          PU L#38 (P#19)
+          PU L#39 (P#147)
+      L3 L#5 (16MB)
+        L2 L#20 (512KB) + L1d L#20 (32KB) + L1i L#20 (32KB) + Core L#20
+          PU L#40 (P#20)
+          PU L#41 (P#148)
+        L2 L#21 (512KB) + L1d L#21 (32KB) + L1i L#21 (32KB) + Core L#21
+          PU L#42 (P#21)
+          PU L#43 (P#149)
+        L2 L#22 (512KB) + L1d L#22 (32KB) + L1i L#22 (32KB) + Core L#22
+          PU L#44 (P#22)
+          PU L#45 (P#150)
+        L2 L#23 (512KB) + L1d L#23 (32KB) + L1i L#23 (32KB) + Core L#23
+          PU L#46 (P#23)
+          PU L#47 (P#151)
+      L3 L#6 (16MB)
+        L2 L#24 (512KB) + L1d L#24 (32KB) + L1i L#24 (32KB) + Core L#24
+          PU L#48 (P#24)
+          PU L#49 (P#152)
+        L2 L#25 (512KB) + L1d L#25 (32KB) + L1i L#25 (32KB) + Core L#25
+          PU L#50 (P#25)
+          PU L#51 (P#153)
+        L2 L#26 (512KB) + L1d L#26 (32KB) + L1i L#26 (32KB) + Core L#26
+          PU L#52 (P#26)
+          PU L#53 (P#154)
+        L2 L#27 (512KB) + L1d L#27 (32KB) + L1i L#27 (32KB) + Core L#27
+          PU L#54 (P#27)
+          PU L#55 (P#155)
+      L3 L#7 (16MB)
+        L2 L#28 (512KB) + L1d L#28 (32KB) + L1i L#28 (32KB) + Core L#28
+          PU L#56 (P#28)
+          PU L#57 (P#156)
+        L2 L#29 (512KB) + L1d L#29 (32KB) + L1i L#29 (32KB) + Core L#29
+          PU L#58 (P#29)
+          PU L#59 (P#157)
+        L2 L#30 (512KB) + L1d L#30 (32KB) + L1i L#30 (32KB) + Core L#30
+          PU L#60 (P#30)
+          PU L#61 (P#158)
+        L2 L#31 (512KB) + L1d L#31 (32KB) + L1i L#31 (32KB) + Core L#31
+          PU L#62 (P#31)
+          PU L#63 (P#159)
+      HostBridge
+        PCIBridge
+          PCI 43:00.0 (SATA)
+            Block(Disk) "sda"
+    Group0 L#2
+      NUMANode L#2 (P#2 63GB)
+      L3 L#8 (16MB)
+        L2 L#32 (512KB) + L1d L#32 (32KB) + L1i L#32 (32KB) + Core L#32
+          PU L#64 (P#32)
+          PU L#65 (P#160)
+        L2 L#33 (512KB) + L1d L#33 (32KB) + L1i L#33 (32KB) + Core L#33
+          PU L#66 (P#33)
+          PU L#67 (P#161)
+        L2 L#34 (512KB) + L1d L#34 (32KB) + L1i L#34 (32KB) + Core L#34
+          PU L#68 (P#34)
+          PU L#69 (P#162)
+        L2 L#35 (512KB) + L1d L#35 (32KB) + L1i L#35 (32KB) + Core L#35
+          PU L#70 (P#35)
+          PU L#71 (P#163)
+      L3 L#9 (16MB)
+        L2 L#36 (512KB) + L1d L#36 (32KB) + L1i L#36 (32KB) + Core L#36
+          PU L#72 (P#36)
+          PU L#73 (P#164)
+        L2 L#37 (512KB) + L1d L#37 (32KB) + L1i L#37 (32KB) + Core L#37
+          PU L#74 (P#37)
+          PU L#75 (P#165)
+        L2 L#38 (512KB) + L1d L#38 (32KB) + L1i L#38 (32KB) + Core L#38
+          PU L#76 (P#38)
+          PU L#77 (P#166)
+        L2 L#39 (512KB) + L1d L#39 (32KB) + L1i L#39 (32KB) + Core L#39
+          PU L#78 (P#39)
+          PU L#79 (P#167)
+      L3 L#10 (16MB)
+        L2 L#40 (512KB) + L1d L#40 (32KB) + L1i L#40 (32KB) + Core L#40
+          PU L#80 (P#40)
+          PU L#81 (P#168)
+        L2 L#41 (512KB) + L1d L#41 (32KB) + L1i L#41 (32KB) + Core L#41
+          PU L#82 (P#41)
+          PU L#83 (P#169)
+        L2 L#42 (512KB) + L1d L#42 (32KB) + L1i L#42 (32KB) + Core L#42
+          PU L#84 (P#42)
+          PU L#85 (P#170)
+        L2 L#43 (512KB) + L1d L#43 (32KB) + L1i L#43 (32KB) + Core L#43
+          PU L#86 (P#43)
+          PU L#87 (P#171)
+      L3 L#11 (16MB)
+        L2 L#44 (512KB) + L1d L#44 (32KB) + L1i L#44 (32KB) + Core L#44
+          PU L#88 (P#44)
+          PU L#89 (P#172)
+        L2 L#45 (512KB) + L1d L#45 (32KB) + L1i L#45 (32KB) + Core L#45
+          PU L#90 (P#45)
+          PU L#91 (P#173)
+        L2 L#46 (512KB) + L1d L#46 (32KB) + L1i L#46 (32KB) + Core L#46
+          PU L#92 (P#46)
+          PU L#93 (P#174)
+        L2 L#47 (512KB) + L1d L#47 (32KB) + L1i L#47 (32KB) + Core L#47
+          PU L#94 (P#47)
+          PU L#95 (P#175)
+      HostBridge
+        PCIBridge
+          PCI 21:00.0 (InfiniBand)
+            Net "ib0"
+            OpenFabrics "mlx5_0"
+    Group0 L#3
+      NUMANode L#3 (P#3 63GB)
+      L3 L#12 (16MB)
+        L2 L#48 (512KB) + L1d L#48 (32KB) + L1i L#48 (32KB) + Core L#48
+          PU L#96 (P#48)
+          PU L#97 (P#176)
+        L2 L#49 (512KB) + L1d L#49 (32KB) + L1i L#49 (32KB) + Core L#49
+          PU L#98 (P#49)
+          PU L#99 (P#177)
+        L2 L#50 (512KB) + L1d L#50 (32KB) + L1i L#50 (32KB) + Core L#50
+          PU L#100 (P#50)
+          PU L#101 (P#178)
+        L2 L#51 (512KB) + L1d L#51 (32KB) + L1i L#51 (32KB) + Core L#51
+          PU L#102 (P#51)
+          PU L#103 (P#179)
+      L3 L#13 (16MB)
+        L2 L#52 (512KB) + L1d L#52 (32KB) + L1i L#52 (32KB) + Core L#52
+          PU L#104 (P#52)
+          PU L#105 (P#180)
+        L2 L#53 (512KB) + L1d L#53 (32KB) + L1i L#53 (32KB) + Core L#53
+          PU L#106 (P#53)
+          PU L#107 (P#181)
+        L2 L#54 (512KB) + L1d L#54 (32KB) + L1i L#54 (32KB) + Core L#54
+          PU L#108 (P#54)
+          PU L#109 (P#182)
+        L2 L#55 (512KB) + L1d L#55 (32KB) + L1i L#55 (32KB) + Core L#55
+          PU L#110 (P#55)
+          PU L#111 (P#183)
+      L3 L#14 (16MB)
+        L2 L#56 (512KB) + L1d L#56 (32KB) + L1i L#56 (32KB) + Core L#56
+          PU L#112 (P#56)
+          PU L#113 (P#184)
+        L2 L#57 (512KB) + L1d L#57 (32KB) + L1i L#57 (32KB) + Core L#57
+          PU L#114 (P#57)
+          PU L#115 (P#185)
+        L2 L#58 (512KB) + L1d L#58 (32KB) + L1i L#58 (32KB) + Core L#58
+          PU L#116 (P#58)
+          PU L#117 (P#186)
+        L2 L#59 (512KB) + L1d L#59 (32KB) + L1i L#59 (32KB) + Core L#59
+          PU L#118 (P#59)
+          PU L#119 (P#187)
+      L3 L#15 (16MB)
+        L2 L#60 (512KB) + L1d L#60 (32KB) + L1i L#60 (32KB) + Core L#60
+          PU L#120 (P#60)
+          PU L#121 (P#188)
+        L2 L#61 (512KB) + L1d L#61 (32KB) + L1i L#61 (32KB) + Core L#61
+          PU L#122 (P#61)
+          PU L#123 (P#189)
+        L2 L#62 (512KB) + L1d L#62 (32KB) + L1i L#62 (32KB) + Core L#62
+          PU L#124 (P#62)
+          PU L#125 (P#190)
+        L2 L#63 (512KB) + L1d L#63 (32KB) + L1i L#63 (32KB) + Core L#63
+          PU L#126 (P#63)
+          PU L#127 (P#191)
+  Package L#1
+    Group0 L#4
+      NUMANode L#4 (P#4 63GB)
+      L3 L#16 (16MB)
+        L2 L#64 (512KB) + L1d L#64 (32KB) + L1i L#64 (32KB) + Core L#64
+          PU L#128 (P#64)
+          PU L#129 (P#192)
+        L2 L#65 (512KB) + L1d L#65 (32KB) + L1i L#65 (32KB) + Core L#65
+          PU L#130 (P#65)
+          PU L#131 (P#193)
+        L2 L#66 (512KB) + L1d L#66 (32KB) + L1i L#66 (32KB) + Core L#66
+          PU L#132 (P#66)
+          PU L#133 (P#194)
+        L2 L#67 (512KB) + L1d L#67 (32KB) + L1i L#67 (32KB) + Core L#67
+          PU L#134 (P#67)
+          PU L#135 (P#195)
+      L3 L#17 (16MB)
+        L2 L#68 (512KB) + L1d L#68 (32KB) + L1i L#68 (32KB) + Core L#68
+          PU L#136 (P#68)
+          PU L#137 (P#196)
+        L2 L#69 (512KB) + L1d L#69 (32KB) + L1i L#69 (32KB) + Core L#69
+          PU L#138 (P#69)
+          PU L#139 (P#197)
+        L2 L#70 (512KB) + L1d L#70 (32KB) + L1i L#70 (32KB) + Core L#70
+          PU L#140 (P#70)
+          PU L#141 (P#198)
+        L2 L#71 (512KB) + L1d L#71 (32KB) + L1i L#71 (32KB) + Core L#71
+          PU L#142 (P#71)
+          PU L#143 (P#199)
+      L3 L#18 (16MB)
+        L2 L#72 (512KB) + L1d L#72 (32KB) + L1i L#72 (32KB) + Core L#72
+          PU L#144 (P#72)
+          PU L#145 (P#200)
+        L2 L#73 (512KB) + L1d L#73 (32KB) + L1i L#73 (32KB) + Core L#73
+          PU L#146 (P#73)
+          PU L#147 (P#201)
+        L2 L#74 (512KB) + L1d L#74 (32KB) + L1i L#74 (32KB) + Core L#74
+          PU L#148 (P#74)
+          PU L#149 (P#202)
+        L2 L#75 (512KB) + L1d L#75 (32KB) + L1i L#75 (32KB) + Core L#75
+          PU L#150 (P#75)
+          PU L#151 (P#203)
+      L3 L#19 (16MB)
+        L2 L#76 (512KB) + L1d L#76 (32KB) + L1i L#76 (32KB) + Core L#76
+          PU L#152 (P#76)
+          PU L#153 (P#204)
+        L2 L#77 (512KB) + L1d L#77 (32KB) + L1i L#77 (32KB) + Core L#77
+          PU L#154 (P#77)
+          PU L#155 (P#205)
+        L2 L#78 (512KB) + L1d L#78 (32KB) + L1i L#78 (32KB) + Core L#78
+          PU L#156 (P#78)
+          PU L#157 (P#206)
+        L2 L#79 (512KB) + L1d L#79 (32KB) + L1i L#79 (32KB) + Core L#79
+          PU L#158 (P#79)
+          PU L#159 (P#207)
+    Group0 L#5
+      NUMANode L#5 (P#5 63GB)
+      L3 L#20 (16MB)
+        L2 L#80 (512KB) + L1d L#80 (32KB) + L1i L#80 (32KB) + Core L#80
+          PU L#160 (P#80)
+          PU L#161 (P#208)
+        L2 L#81 (512KB) + L1d L#81 (32KB) + L1i L#81 (32KB) + Core L#81
+          PU L#162 (P#81)
+          PU L#163 (P#209)
+        L2 L#82 (512KB) + L1d L#82 (32KB) + L1i L#82 (32KB) + Core L#82
+          PU L#164 (P#82)
+          PU L#165 (P#210)
+        L2 L#83 (512KB) + L1d L#83 (32KB) + L1i L#83 (32KB) + Core L#83
+          PU L#166 (P#83)
+          PU L#167 (P#211)
+      L3 L#21 (16MB)
+        L2 L#84 (512KB) + L1d L#84 (32KB) + L1i L#84 (32KB) + Core L#84
+          PU L#168 (P#84)
+          PU L#169 (P#212)
+        L2 L#85 (512KB) + L1d L#85 (32KB) + L1i L#85 (32KB) + Core L#85
+          PU L#170 (P#85)
+          PU L#171 (P#213)
+        L2 L#86 (512KB) + L1d L#86 (32KB) + L1i L#86 (32KB) + Core L#86
+          PU L#172 (P#86)
+          PU L#173 (P#214)
+        L2 L#87 (512KB) + L1d L#87 (32KB) + L1i L#87 (32KB) + Core L#87
+          PU L#174 (P#87)
+          PU L#175 (P#215)
+      L3 L#22 (16MB)
+        L2 L#88 (512KB) + L1d L#88 (32KB) + L1i L#88 (32KB) + Core L#88
+          PU L#176 (P#88)
+          PU L#177 (P#216)
+        L2 L#89 (512KB) + L1d L#89 (32KB) + L1i L#89 (32KB) + Core L#89
+          PU L#178 (P#89)
+          PU L#179 (P#217)
+        L2 L#90 (512KB) + L1d L#90 (32KB) + L1i L#90 (32KB) + Core L#90
+          PU L#180 (P#90)
+          PU L#181 (P#218)
+        L2 L#91 (512KB) + L1d L#91 (32KB) + L1i L#91 (32KB) + Core L#91
+          PU L#182 (P#91)
+          PU L#183 (P#219)
+      L3 L#23 (16MB)
+        L2 L#92 (512KB) + L1d L#92 (32KB) + L1i L#92 (32KB) + Core L#92
+          PU L#184 (P#92)
+          PU L#185 (P#220)
+        L2 L#93 (512KB) + L1d L#93 (32KB) + L1i L#93 (32KB) + Core L#93
+          PU L#186 (P#93)
+          PU L#187 (P#221)
+        L2 L#94 (512KB) + L1d L#94 (32KB) + L1i L#94 (32KB) + Core L#94
+          PU L#188 (P#94)
+          PU L#189 (P#222)
+        L2 L#95 (512KB) + L1d L#95 (32KB) + L1i L#95 (32KB) + Core L#95
+          PU L#190 (P#95)
+          PU L#191 (P#223)
+    Group0 L#6
+      NUMANode L#6 (P#6 63GB)
+      L3 L#24 (16MB)
+        L2 L#96 (512KB) + L1d L#96 (32KB) + L1i L#96 (32KB) + Core L#96
+          PU L#192 (P#96)
+          PU L#193 (P#224)
+        L2 L#97 (512KB) + L1d L#97 (32KB) + L1i L#97 (32KB) + Core L#97
+          PU L#194 (P#97)
+          PU L#195 (P#225)
+        L2 L#98 (512KB) + L1d L#98 (32KB) + L1i L#98 (32KB) + Core L#98
+          PU L#196 (P#98)
+          PU L#197 (P#226)
+        L2 L#99 (512KB) + L1d L#99 (32KB) + L1i L#99 (32KB) + Core L#99
+          PU L#198 (P#99)
+          PU L#199 (P#227)
+      L3 L#25 (16MB)
+        L2 L#100 (512KB) + L1d L#100 (32KB) + L1i L#100 (32KB) + Core L#100
+          PU L#200 (P#100)
+          PU L#201 (P#228)
+        L2 L#101 (512KB) + L1d L#101 (32KB) + L1i L#101 (32KB) + Core L#101
+          PU L#202 (P#101)
+          PU L#203 (P#229)
+        L2 L#102 (512KB) + L1d L#102 (32KB) + L1i L#102 (32KB) + Core L#102
+          PU L#204 (P#102)
+          PU L#205 (P#230)
+        L2 L#103 (512KB) + L1d L#103 (32KB) + L1i L#103 (32KB) + Core L#103
+          PU L#206 (P#103)
+          PU L#207 (P#231)
+      L3 L#26 (16MB)
+        L2 L#104 (512KB) + L1d L#104 (32KB) + L1i L#104 (32KB) + Core L#104
+          PU L#208 (P#104)
+          PU L#209 (P#232)
+        L2 L#105 (512KB) + L1d L#105 (32KB) + L1i L#105 (32KB) + Core L#105
+          PU L#210 (P#105)
+          PU L#211 (P#233)
+        L2 L#106 (512KB) + L1d L#106 (32KB) + L1i L#106 (32KB) + Core L#106
+          PU L#212 (P#106)
+          PU L#213 (P#234)
+        L2 L#107 (512KB) + L1d L#107 (32KB) + L1i L#107 (32KB) + Core L#107
+          PU L#214 (P#107)
+          PU L#215 (P#235)
+      L3 L#27 (16MB)
+        L2 L#108 (512KB) + L1d L#108 (32KB) + L1i L#108 (32KB) + Core L#108
+          PU L#216 (P#108)
+          PU L#217 (P#236)
+        L2 L#109 (512KB) + L1d L#109 (32KB) + L1i L#109 (32KB) + Core L#109
+          PU L#218 (P#109)
+          PU L#219 (P#237)
+        L2 L#110 (512KB) + L1d L#110 (32KB) + L1i L#110 (32KB) + Core L#110
+          PU L#220 (P#110)
+          PU L#221 (P#238)
+        L2 L#111 (512KB) + L1d L#111 (32KB) + L1i L#111 (32KB) + Core L#111
+          PU L#222 (P#111)
+          PU L#223 (P#239)
+    Group0 L#7
+      NUMANode L#7 (P#7 63GB)
+      L3 L#28 (16MB)
+        L2 L#112 (512KB) + L1d L#112 (32KB) + L1i L#112 (32KB) + Core L#112
+          PU L#224 (P#112)
+          PU L#225 (P#240)
+        L2 L#113 (512KB) + L1d L#113 (32KB) + L1i L#113 (32KB) + Core L#113
+          PU L#226 (P#113)
+          PU L#227 (P#241)
+        L2 L#114 (512KB) + L1d L#114 (32KB) + L1i L#114 (32KB) + Core L#114
+          PU L#228 (P#114)
+          PU L#229 (P#242)
+        L2 L#115 (512KB) + L1d L#115 (32KB) + L1i L#115 (32KB) + Core L#115
+          PU L#230 (P#115)
+          PU L#231 (P#243)
+      L3 L#29 (16MB)
+        L2 L#116 (512KB) + L1d L#116 (32KB) + L1i L#116 (32KB) + Core L#116
+          PU L#232 (P#116)
+          PU L#233 (P#244)
+        L2 L#117 (512KB) + L1d L#117 (32KB) + L1i L#117 (32KB) + Core L#117
+          PU L#234 (P#117)
+          PU L#235 (P#245)
+        L2 L#118 (512KB) + L1d L#118 (32KB) + L1i L#118 (32KB) + Core L#118
+          PU L#236 (P#118)
+          PU L#237 (P#246)
+        L2 L#119 (512KB) + L1d L#119 (32KB) + L1i L#119 (32KB) + Core L#119
+          PU L#238 (P#119)
+          PU L#239 (P#247)
+      L3 L#30 (16MB)
+        L2 L#120 (512KB) + L1d L#120 (32KB) + L1i L#120 (32KB) + Core L#120
+          PU L#240 (P#120)
+          PU L#241 (P#248)
+        L2 L#121 (512KB) + L1d L#121 (32KB) + L1i L#121 (32KB) + Core L#121
+          PU L#242 (P#121)
+          PU L#243 (P#249)
+        L2 L#122 (512KB) + L1d L#122 (32KB) + L1i L#122 (32KB) + Core L#122
+          PU L#244 (P#122)
+          PU L#245 (P#250)
+        L2 L#123 (512KB) + L1d L#123 (32KB) + L1i L#123 (32KB) + Core L#123
+          PU L#246 (P#123)
+          PU L#247 (P#251)
+      L3 L#31 (16MB)
+        L2 L#124 (512KB) + L1d L#124 (32KB) + L1i L#124 (32KB) + Core L#124
+          PU L#248 (P#124)
+          PU L#249 (P#252)
+        L2 L#125 (512KB) + L1d L#125 (32KB) + L1i L#125 (32KB) + Core L#125
+          PU L#250 (P#125)
+          PU L#251 (P#253)
+        L2 L#126 (512KB) + L1d L#126 (32KB) + L1i L#126 (32KB) + Core L#126
+          PU L#252 (P#126)
+          PU L#253 (P#254)
+        L2 L#127 (512KB) + L1d L#127 (32KB) + L1i L#127 (32KB) + Core L#127
+          PU L#254 (P#127)
+          PU L#255 (P#255)
+gzip 1.13
+Copyright (C) 2023 Free Software Foundation, Inc.
+Copyright (C) 1993 Jean-loup Gailly.
+This is free software.  You may redistribute copies of it under the terms of
+the GNU General Public License <https://www.gnu.org/licenses/gpl.html>.
+There is NO WARRANTY, to the extent permitted by law.
+
+Written by Jean-loup Gailly.
+pigz 2.8
+igzip command line interface unknown version
+gcc (GCC) 14.2.0
+Copyright (C) 2024 Free Software Foundation, Inc.
+This is free software; see the source for copying conditions.  There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+rapidgzip, CLI to the parallelized, indexed, and seekable gzip decoding library rapidgzip version 0.17.0
+Creating gzip index file using rapidgzip...
+128 68719476736 4.009 52273706270
+128 68719476736 4.528 52273706270
+128 68719476736 3.589 52273706270
+128 68719476736 3.799 52273706270
+128 68719476736 3.792 52273706270
+128 68719476736 3.587 52273706270
+128 68719476736 4.506 52273706270
+128 68719476736 3.828 52273706270
+128 68719476736 3.610 52273706270
+128 68719476736 3.659 52273706270
+128 68719476736 3.621 52273706270
+128 68719476736 3.608 52273706270
+128 68719476736 3.642 52273706270
+128 68719476736 3.929 52273706270
+128 68719476736 3.742 52273706270
+128 68719476736 3.709 52273706270
+128 68719476736 3.540 52273706270
+128 68719476736 4.002 52273706270
+128 68719476736 4.324 52273706270
+128 68719476736 3.531 52273706270
+Benchmark rapidgzip with chunk size: 4 MiB
+128 68719476736 4.333 52273706270
+128 68719476736 4.207 52273706270
+128 68719476736 3.583 52273706270
+128 68719476736 4.304 52273706270
+128 68719476736 3.886 52273706270
+128 68719476736 3.573 52273706270
+128 68719476736 3.519 52273706270
+128 68719476736 3.241 52273706270
+128 68719476736 3.556 52273706270
+128 68719476736 3.954 52273706270
+128 68719476736 4.317 52273706270
+128 68719476736 4.248 52273706270
+128 68719476736 3.583 52273706270
+128 68719476736 3.670 52273706270
+128 68719476736 3.283 52273706270
+128 68719476736 3.643 52273706270
+128 68719476736 3.108 52273706270
+128 68719476736 3.610 52273706270
+128 68719476736 3.573 52273706270
+128 68719476736 3.605 52273706270
+Benchmark pugz with unsynchronized output...
+128 68719476736 7.609 52273706270
+128 68719476736 7.624 52273706270
+128 68719476736 7.796 52273706270
+128 68719476736 7.605 52273706270
+128 68719476736 7.616 52273706270
+128 68719476736 7.651 52273706270
+128 68719476736 7.659 52273706270
+128 68719476736 7.869 52273706270
+128 68719476736 7.626 52273706270
+128 68719476736 7.710 52273706270
+128 68719476736 7.606 52273706270
+128 68719476736 7.753 52273706270
+128 68719476736 7.586 52273706270
+128 68719476736 7.683 52273706270
+128 68719476736 7.631 52273706270
+128 68719476736 7.800 52273706270
+128 68719476736 7.608 52273706270
+128 68719476736 7.613 52273706270
+128 68719476736 7.539 52273706270
+128 68719476736 7.703 52273706270
+Creating gzip index file using rapidgzip...
+96 51539607552 2.726 39205260814
+96 51539607552 3.210 39205260814
+96 51539607552 2.926 39205260814
+96 51539607552 2.882 39205260814
+96 51539607552 2.859 39205260814
+96 51539607552 3.004 39205260814
+96 51539607552 2.995 39205260814
+96 51539607552 2.862 39205260814
+96 51539607552 2.790 39205260814
+96 51539607552 2.774 39205260814
+96 51539607552 2.804 39205260814
+96 51539607552 2.955 39205260814
+96 51539607552 2.831 39205260814
+96 51539607552 2.690 39205260814
+96 51539607552 2.932 39205260814
+96 51539607552 2.890 39205260814
+96 51539607552 2.834 39205260814
+96 51539607552 2.908 39205260814
+96 51539607552 2.763 39205260814
+96 51539607552 2.815 39205260814
+Benchmark rapidgzip with chunk size: 4 MiB
+96 51539607552 2.540 39205260814
+96 51539607552 2.732 39205260814
+96 51539607552 2.769 39205260814
+96 51539607552 2.669 39205260814
+96 51539607552 2.635 39205260814
+96 51539607552 2.569 39205260814
+96 51539607552 2.465 39205260814
+96 51539607552 2.749 39205260814
+96 51539607552 2.906 39205260814
+96 51539607552 2.940 39205260814
+96 51539607552 2.539 39205260814
+96 51539607552 2.740 39205260814
+96 51539607552 2.523 39205260814
+96 51539607552 2.636 39205260814
+96 51539607552 2.406 39205260814
+96 51539607552 2.563 39205260814
+96 51539607552 2.596 39205260814
+96 51539607552 2.695 39205260814
+96 51539607552 2.519 39205260814
+96 51539607552 2.563 39205260814
+Benchmark pugz with unsynchronized output...
+96 51539607552 7.385 39205260814
+96 51539607552 7.819 39205260814
+96 51539607552 7.300 39205260814
+96 51539607552 6.701 39205260814
+96 51539607552 7.301 39205260814
+96 51539607552 7.700 39205260814
+96 51539607552 7.742 39205260814
+96 51539607552 7.353 39205260814
+96 51539607552 7.111 39205260814
+96 51539607552 7.128 39205260814
+96 51539607552 7.464 39205260814
+96 51539607552 7.129 39205260814
+96 51539607552 7.747 39205260814
+96 51539607552 6.688 39205260814
+96 51539607552 7.793 39205260814
+96 51539607552 7.271 39205260814
+96 51539607552 7.416 39205260814
+96 51539607552 6.994 39205260814
+96 51539607552 8.060 39205260814
+96 51539607552 7.271 39205260814
+Creating gzip index file using rapidgzip...
+64 34359738368 2.646 26136855379
+64 34359738368 2.458 26136855379
+64 34359738368 2.433 26136855379
+64 34359738368 2.435 26136855379
+64 34359738368 2.369 26136855379
+64 34359738368 2.344 26136855379
+64 34359738368 2.369 26136855379
+64 34359738368 2.379 26136855379
+64 34359738368 2.477 26136855379
+64 34359738368 2.377 26136855379
+64 34359738368 2.438 26136855379
+64 34359738368 2.382 26136855379
+64 34359738368 2.361 26136855379
+64 34359738368 2.409 26136855379
+64 34359738368 2.420 26136855379
+64 34359738368 2.380 26136855379
+64 34359738368 2.394 26136855379
+64 34359738368 2.380 26136855379
+64 34359738368 2.367 26136855379
+64 34359738368 2.411 26136855379
+Benchmark rapidgzip with chunk size: 4 MiB
+64 34359738368 2.207 26136855379
+64 34359738368 2.216 26136855379
+64 34359738368 2.221 26136855379
+64 34359738368 2.183 26136855379
+64 34359738368 2.426 26136855379
+64 34359738368 2.225 26136855379
+64 34359738368 2.147 26136855379
+64 34359738368 2.259 26136855379
+64 34359738368 2.196 26136855379
+64 34359738368 2.207 26136855379
+64 34359738368 2.208 26136855379
+64 34359738368 2.203 26136855379
+64 34359738368 2.331 26136855379
+64 34359738368 2.271 26136855379
+64 34359738368 2.213 26136855379
+64 34359738368 2.361 26136855379
+64 34359738368 2.210 26136855379
+64 34359738368 2.172 26136855379
+64 34359738368 2.239 26136855379
+64 34359738368 2.222 26136855379
+Benchmark pugz with unsynchronized output...
+64 34359738368 6.178 26136855379
+64 34359738368 6.338 26136855379
+64 34359738368 6.245 26136855379
+64 34359738368 6.506 26136855379
+64 34359738368 6.127 26136855379
+64 34359738368 6.430 26136855379
+64 34359738368 6.330 26136855379
+64 34359738368 6.398 26136855379
+64 34359738368 6.543 26136855379
+64 34359738368 6.264 26136855379
+64 34359738368 6.320 26136855379
+64 34359738368 6.391 26136855379
+64 34359738368 6.559 26136855379
+64 34359738368 6.595 26136855379
+64 34359738368 6.661 26136855379
+64 34359738368 6.303 26136855379
+64 34359738368 6.136 26136855379
+64 34359738368 6.510 26136855379
+64 34359738368 6.191 26136855379
+64 34359738368 6.365 26136855379
+Creating gzip index file using rapidgzip...
+48 25769803776 2.240 19602620968
+48 25769803776 2.158 19602620968
+48 25769803776 2.165 19602620968
+48 25769803776 2.026 19602620968
+48 25769803776 2.096 19602620968
+48 25769803776 2.072 19602620968
+48 25769803776 2.080 19602620968
+48 25769803776 2.065 19602620968
+48 25769803776 2.082 19602620968
+48 25769803776 2.083 19602620968
+48 25769803776 2.044 19602620968
+48 25769803776 2.118 19602620968
+48 25769803776 2.095 19602620968
+48 25769803776 2.047 19602620968
+48 25769803776 2.090 19602620968
+48 25769803776 2.116 19602620968
+48 25769803776 2.146 19602620968
+48 25769803776 2.101 19602620968
+48 25769803776 2.089 19602620968
+48 25769803776 2.132 19602620968
+Benchmark rapidgzip with chunk size: 4 MiB
+48 25769803776 2.006 19602620968
+48 25769803776 2.011 19602620968
+48 25769803776 1.969 19602620968
+48 25769803776 1.999 19602620968
+48 25769803776 1.977 19602620968
+48 25769803776 1.958 19602620968
+48 25769803776 2.062 19602620968
+48 25769803776 2.072 19602620968
+48 25769803776 1.986 19602620968
+48 25769803776 2.077 19602620968
+48 25769803776 2.006 19602620968
+48 25769803776 1.978 19602620968
+48 25769803776 2.042 19602620968
+48 25769803776 1.905 19602620968
+48 25769803776 2.118 19602620968
+48 25769803776 2.007 19602620968
+48 25769803776 2.122 19602620968
+48 25769803776 1.994 19602620968
+48 25769803776 2.049 19602620968
+48 25769803776 2.026 19602620968
+Benchmark pugz with unsynchronized output...
+48 25769803776 5.569 19602620968
+48 25769803776 5.548 19602620968
+Encountered error code 134 when executing pugz -t 48 -u
+Encountered error code 134 when executing pugz -t 48 -u
+Encountered error code 134 when executing pugz -t 48 -u
+Encountered error code 134 when executing pugz -t 48 -u
+48 25769803776 5.595 19602620968
+48 25769803776 5.697 19602620968
+48 25769803776 5.724 19602620968
+48 25769803776 5.887 19602620968
+48 25769803776 5.514 19602620968
+Encountered error code 134 when executing pugz -t 48 -u
+Encountered error code 134 when executing pugz -t 48 -u
+48 25769803776 5.776 19602620968
+Encountered error code 134 when executing pugz -t 48 -u
+48 25769803776 5.895 19602620968
+Encountered error code 134 when executing pugz -t 48 -u
+Encountered error code 134 when executing pugz -t 48 -u
+48 25769803776 6.793 19602620968
+48 25769803776 5.429 19602620968
+Creating gzip index file using rapidgzip...
+32 17179869184 2.056 13068412294
+32 17179869184 1.804 13068412294
+32 17179869184 1.756 13068412294
+32 17179869184 1.823 13068412294
+32 17179869184 1.721 13068412294
+32 17179869184 1.745 13068412294
+32 17179869184 1.717 13068412294
+32 17179869184 1.753 13068412294
+32 17179869184 1.800 13068412294
+32 17179869184 1.698 13068412294
+32 17179869184 1.750 13068412294
+32 17179869184 1.768 13068412294
+32 17179869184 1.760 13068412294
+32 17179869184 1.743 13068412294
+32 17179869184 1.804 13068412294
+32 17179869184 1.812 13068412294
+32 17179869184 1.701 13068412294
+32 17179869184 1.768 13068412294
+32 17179869184 1.704 13068412294
+32 17179869184 1.740 13068412294
+Benchmark rapidgzip with chunk size: 4 MiB
+32 17179869184 1.671 13068412294
+32 17179869184 1.701 13068412294
+32 17179869184 1.727 13068412294
+32 17179869184 1.672 13068412294
+32 17179869184 1.690 13068412294
+32 17179869184 1.699 13068412294
+32 17179869184 1.683 13068412294
+32 17179869184 1.697 13068412294
+32 17179869184 1.763 13068412294
+32 17179869184 1.682 13068412294
+32 17179869184 1.679 13068412294
+32 17179869184 1.723 13068412294
+32 17179869184 1.696 13068412294
+32 17179869184 1.652 13068412294
+32 17179869184 1.648 13068412294
+32 17179869184 1.707 13068412294
+32 17179869184 1.714 13068412294
+32 17179869184 1.714 13068412294
+32 17179869184 1.739 13068412294
+32 17179869184 1.707 13068412294
+Benchmark pugz with unsynchronized output...
+32 17179869184 4.859 13068412294
+32 17179869184 4.879 13068412294
+32 17179869184 4.748 13068412294
+32 17179869184 4.823 13068412294
+32 17179869184 4.680 13068412294
+32 17179869184 4.715 13068412294
+32 17179869184 4.762 13068412294
+32 17179869184 4.829 13068412294
+32 17179869184 5.139 13068412294
+32 17179869184 4.857 13068412294
+32 17179869184 4.814 13068412294
+32 17179869184 4.683 13068412294
+32 17179869184 4.862 13068412294
+32 17179869184 4.787 13068412294
+32 17179869184 5.002 13068412294
+32 17179869184 4.865 13068412294
+32 17179869184 4.845 13068412294
+32 17179869184 5.080 13068412294
+32 17179869184 4.930 13068412294
+32 17179869184 4.702 13068412294
+Creating gzip index file using rapidgzip...
+24 12884901888 2.142 9801308098
+24 12884901888 1.690 9801308098
+24 12884901888 1.740 9801308098
+24 12884901888 1.742 9801308098
+24 12884901888 1.702 9801308098
+24 12884901888 1.663 9801308098
+24 12884901888 1.709 9801308098
+24 12884901888 1.674 9801308098
+24 12884901888 1.719 9801308098
+24 12884901888 1.709 9801308098
+24 12884901888 1.718 9801308098
+24 12884901888 1.656 9801308098
+24 12884901888 1.641 9801308098
+24 12884901888 1.669 9801308098
+24 12884901888 1.765 9801308098
+24 12884901888 1.637 9801308098
+24 12884901888 1.658 9801308098
+24 12884901888 1.716 9801308098
+24 12884901888 1.612 9801308098
+24 12884901888 1.712 9801308098
+Benchmark rapidgzip with chunk size: 4 MiB
+24 12884901888 1.632 9801308098
+24 12884901888 1.596 9801308098
+24 12884901888 1.627 9801308098
+24 12884901888 1.639 9801308098
+24 12884901888 1.658 9801308098
+24 12884901888 1.561 9801308098
+24 12884901888 1.667 9801308098
+24 12884901888 1.714 9801308098
+24 12884901888 1.606 9801308098
+24 12884901888 1.629 9801308098
+24 12884901888 1.606 9801308098
+24 12884901888 1.636 9801308098
+24 12884901888 1.616 9801308098
+24 12884901888 1.610 9801308098
+24 12884901888 1.823 9801308098
+24 12884901888 1.660 9801308098
+24 12884901888 1.700 9801308098
+24 12884901888 1.642 9801308098
+24 12884901888 1.598 9801308098
+24 12884901888 1.598 9801308098
+Benchmark pugz with unsynchronized output...
+24 12884901888 4.576 9801308098
+24 12884901888 4.740 9801308098
+24 12884901888 4.548 9801308098
+24 12884901888 4.831 9801308098
+24 12884901888 4.503 9801308098
+24 12884901888 4.653 9801308098
+24 12884901888 4.648 9801308098
+24 12884901888 4.561 9801308098
+24 12884901888 4.453 9801308098
+24 12884901888 4.503 9801308098
+24 12884901888 4.594 9801308098
+24 12884901888 4.771 9801308098
+24 12884901888 4.706 9801308098
+24 12884901888 4.532 9801308098
+24 12884901888 4.663 9801308098
+24 12884901888 4.617 9801308098
+24 12884901888 4.705 9801308098
+24 12884901888 4.706 9801308098
+24 12884901888 5.110 9801308098
+24 12884901888 4.684 9801308098
+Creating gzip index file using rapidgzip...
+16 8589934592 1.563 6534209906
+16 8589934592 1.522 6534209906
+16 8589934592 1.558 6534209906
+16 8589934592 1.555 6534209906
+16 8589934592 1.561 6534209906
+16 8589934592 1.549 6534209906
+16 8589934592 1.536 6534209906
+16 8589934592 1.582 6534209906
+16 8589934592 1.576 6534209906
+16 8589934592 1.639 6534209906
+16 8589934592 1.608 6534209906
+16 8589934592 1.557 6534209906
+16 8589934592 1.530 6534209906
+16 8589934592 1.611 6534209906
+16 8589934592 1.623 6534209906
+16 8589934592 1.562 6534209906
+16 8589934592 1.518 6534209906
+16 8589934592 1.561 6534209906
+16 8589934592 1.554 6534209906
+16 8589934592 1.547 6534209906
+Benchmark rapidgzip with chunk size: 4 MiB
+16 8589934592 1.548 6534209906
+16 8589934592 1.524 6534209906
+16 8589934592 1.576 6534209906
+16 8589934592 1.577 6534209906
+16 8589934592 1.528 6534209906
+16 8589934592 1.538 6534209906
+16 8589934592 1.565 6534209906
+16 8589934592 1.541 6534209906
+16 8589934592 1.545 6534209906
+16 8589934592 1.564 6534209906
+16 8589934592 1.603 6534209906
+16 8589934592 1.553 6534209906
+16 8589934592 1.536 6534209906
+16 8589934592 1.519 6534209906
+16 8589934592 1.566 6534209906
+16 8589934592 1.575 6534209906
+16 8589934592 1.540 6534209906
+16 8589934592 1.578 6534209906
+16 8589934592 1.541 6534209906
+16 8589934592 1.565 6534209906
+Benchmark pugz with unsynchronized output...
+16 8589934592 4.484 6534209906
+Encountered error code 134 when executing pugz -t 16 -u
+16 8589934592 4.408 6534209906
+16 8589934592 4.500 6534209906
+16 8589934592 4.323 6534209906
+16 8589934592 4.368 6534209906
+16 8589934592 4.435 6534209906
+16 8589934592 4.341 6534209906
+16 8589934592 4.274 6534209906
+16 8589934592 4.375 6534209906
+16 8589934592 4.461 6534209906
+16 8589934592 4.415 6534209906
+16 8589934592 4.464 6534209906
+16 8589934592 4.275 6534209906
+16 8589934592 4.295 6534209906
+16 8589934592 4.329 6534209906
+16 8589934592 4.321 6534209906
+16 8589934592 4.271 6534209906
+16 8589934592 4.461 6534209906
+16 8589934592 4.363 6534209906
+Creating gzip index file using rapidgzip...
+12 6442450944 2.355 4900654829
+12 6442450944 1.454 4900654829
+12 6442450944 1.472 4900654829
+12 6442450944 1.487 4900654829
+12 6442450944 1.502 4900654829
+12 6442450944 1.457 4900654829
+12 6442450944 1.503 4900654829
+12 6442450944 1.481 4900654829
+12 6442450944 1.533 4900654829
+12 6442450944 1.473 4900654829
+12 6442450944 1.456 4900654829
+12 6442450944 1.459 4900654829
+12 6442450944 1.438 4900654829
+12 6442450944 1.612 4900654829
+12 6442450944 1.481 4900654829
+12 6442450944 1.437 4900654829
+12 6442450944 1.471 4900654829
+12 6442450944 1.488 4900654829
+12 6442450944 1.563 4900654829
+12 6442450944 1.492 4900654829
+Benchmark rapidgzip with chunk size: 4 MiB
+12 6442450944 1.499 4900654829
+12 6442450944 1.490 4900654829
+12 6442450944 1.474 4900654829
+12 6442450944 1.476 4900654829
+12 6442450944 1.470 4900654829
+12 6442450944 1.459 4900654829
+12 6442450944 1.466 4900654829
+12 6442450944 1.469 4900654829
+12 6442450944 1.490 4900654829
+12 6442450944 1.477 4900654829
+12 6442450944 1.496 4900654829
+12 6442450944 1.479 4900654829
+12 6442450944 1.501 4900654829
+12 6442450944 1.462 4900654829
+12 6442450944 1.485 4900654829
+12 6442450944 1.472 4900654829
+12 6442450944 1.499 4900654829
+12 6442450944 1.478 4900654829
+12 6442450944 1.484 4900654829
+12 6442450944 1.480 4900654829
+Benchmark pugz with unsynchronized output...
+12 6442450944 4.191 4900654829
+12 6442450944 4.168 4900654829
+12 6442450944 4.234 4900654829
+12 6442450944 4.188 4900654829
+12 6442450944 4.166 4900654829
+12 6442450944 4.167 4900654829
+12 6442450944 4.164 4900654829
+12 6442450944 4.165 4900654829
+12 6442450944 4.195 4900654829
+12 6442450944 4.171 4900654829
+12 6442450944 4.173 4900654829
+12 6442450944 4.160 4900654829
+12 6442450944 4.171 4900654829
+12 6442450944 4.167 4900654829
+12 6442450944 4.233 4900654829
+12 6442450944 4.290 4900654829
+12 6442450944 4.168 4900654829
+12 6442450944 4.232 4900654829
+12 6442450944 4.169 4900654829
+12 6442450944 4.172 4900654829
+Creating gzip index file using rapidgzip...
+8 4294967296 1.422 3267105397
+8 4294967296 1.464 3267105397
+8 4294967296 1.440 3267105397
+8 4294967296 1.427 3267105397
+8 4294967296 1.489 3267105397
+8 4294967296 1.489 3267105397
+8 4294967296 1.479 3267105397
+8 4294967296 1.465 3267105397
+8 4294967296 1.412 3267105397
+8 4294967296 1.444 3267105397
+8 4294967296 1.441 3267105397
+8 4294967296 1.446 3267105397
+8 4294967296 1.437 3267105397
+8 4294967296 1.435 3267105397
+8 4294967296 1.439 3267105397
+8 4294967296 1.431 3267105397
+8 4294967296 1.433 3267105397
+8 4294967296 1.415 3267105397
+8 4294967296 1.454 3267105397
+8 4294967296 1.447 3267105397
+Benchmark rapidgzip with chunk size: 4 MiB
+8 4294967296 1.485 3267105397
+8 4294967296 1.482 3267105397
+8 4294967296 1.498 3267105397
+8 4294967296 1.470 3267105397
+8 4294967296 1.473 3267105397
+8 4294967296 1.477 3267105397
+8 4294967296 1.479 3267105397
+8 4294967296 1.482 3267105397
+8 4294967296 1.482 3267105397
+8 4294967296 1.484 3267105397
+8 4294967296 1.475 3267105397
+8 4294967296 1.510 3267105397
+8 4294967296 1.494 3267105397
+8 4294967296 1.507 3267105397
+8 4294967296 1.498 3267105397
+8 4294967296 1.516 3267105397
+8 4294967296 1.471 3267105397
+8 4294967296 1.493 3267105397
+8 4294967296 1.487 3267105397
+8 4294967296 1.463 3267105397
+Benchmark pugz with unsynchronized output...
+8 4294967296 4.136 3267105397
+8 4294967296 4.111 3267105397
+8 4294967296 4.143 3267105397
+8 4294967296 4.102 3267105397
+8 4294967296 4.192 3267105397
+8 4294967296 4.103 3267105397
+8 4294967296 4.105 3267105397
+8 4294967296 4.115 3267105397
+8 4294967296 4.109 3267105397
+8 4294967296 4.165 3267105397
+8 4294967296 4.123 3267105397
+8 4294967296 4.126 3267105397
+8 4294967296 4.143 3267105397
+8 4294967296 4.117 3267105397
+8 4294967296 4.143 3267105397
+8 4294967296 4.148 3267105397
+8 4294967296 4.134 3267105397
+8 4294967296 4.140 3267105397
+8 4294967296 4.123 3267105397
+8 4294967296 4.116 3267105397
+Creating gzip index file using rapidgzip...
+6 3221225472 1.383 2450330209
+6 3221225472 1.400 2450330209
+6 3221225472 1.376 2450330209
+6 3221225472 1.381 2450330209
+6 3221225472 1.374 2450330209
+6 3221225472 1.392 2450330209
+6 3221225472 1.396 2450330209
+6 3221225472 1.369 2450330209
+6 3221225472 1.370 2450330209
+6 3221225472 1.365 2450330209
+6 3221225472 1.366 2450330209
+6 3221225472 1.369 2450330209
+6 3221225472 1.434 2450330209
+6 3221225472 1.378 2450330209
+6 3221225472 1.402 2450330209
+6 3221225472 1.378 2450330209
+6 3221225472 1.397 2450330209
+6 3221225472 1.385 2450330209
+6 3221225472 1.374 2450330209
+6 3221225472 1.412 2450330209
+Benchmark rapidgzip with chunk size: 4 MiB
+6 3221225472 1.412 2450330209
+6 3221225472 1.409 2450330209
+6 3221225472 1.418 2450330209
+6 3221225472 1.422 2450330209
+6 3221225472 1.412 2450330209
+6 3221225472 1.437 2450330209
+6 3221225472 1.411 2450330209
+6 3221225472 1.466 2450330209
+6 3221225472 1.433 2450330209
+6 3221225472 1.417 2450330209
+6 3221225472 1.421 2450330209
+6 3221225472 1.438 2450330209
+6 3221225472 1.420 2450330209
+6 3221225472 1.572 2450330209
+6 3221225472 1.440 2450330209
+6 3221225472 1.427 2450330209
+6 3221225472 1.447 2450330209
+6 3221225472 1.440 2450330209
+6 3221225472 1.425 2450330209
+6 3221225472 1.423 2450330209
+Benchmark pugz with unsynchronized output...
+6 3221225472 4.049 2450330209
+6 3221225472 4.056 2450330209
+6 3221225472 4.044 2450330209
+6 3221225472 4.044 2450330209
+6 3221225472 4.194 2450330209
+6 3221225472 4.040 2450330209
+6 3221225472 4.066 2450330209
+6 3221225472 4.040 2450330209
+6 3221225472 4.043 2450330209
+6 3221225472 4.101 2450330209
+6 3221225472 4.057 2450330209
+6 3221225472 4.081 2450330209
+6 3221225472 4.046 2450330209
+6 3221225472 4.041 2450330209
+6 3221225472 4.056 2450330209
+6 3221225472 4.049 2450330209
+6 3221225472 4.186 2450330209
+6 3221225472 4.041 2450330209
+6 3221225472 4.042 2450330209
+6 3221225472 4.049 2450330209
+Creating gzip index file using rapidgzip...
+4 2147483648 1.348 1633554569
+4 2147483648 1.383 1633554569
+4 2147483648 1.384 1633554569
+4 2147483648 1.448 1633554569
+4 2147483648 1.419 1633554569
+4 2147483648 1.361 1633554569
+4 2147483648 1.399 1633554569
+4 2147483648 1.353 1633554569
+4 2147483648 1.365 1633554569
+4 2147483648 1.379 1633554569
+4 2147483648 1.401 1633554569
+4 2147483648 1.348 1633554569
+4 2147483648 1.380 1633554569
+4 2147483648 1.348 1633554569
+4 2147483648 1.359 1633554569
+4 2147483648 1.383 1633554569
+4 2147483648 1.391 1633554569
+4 2147483648 1.356 1633554569
+4 2147483648 1.384 1633554569
+4 2147483648 1.357 1633554569
+Benchmark rapidgzip with chunk size: 4 MiB
+4 2147483648 1.400 1633554569
+4 2147483648 1.408 1633554569
+4 2147483648 1.448 1633554569
+4 2147483648 1.409 1633554569
+4 2147483648 1.408 1633554569
+4 2147483648 1.409 1633554569
+4 2147483648 1.415 1633554569
+4 2147483648 1.411 1633554569
+4 2147483648 1.407 1633554569
+4 2147483648 1.407 1633554569
+4 2147483648 1.413 1633554569
+4 2147483648 1.409 1633554569
+4 2147483648 1.405 1633554569
+4 2147483648 1.420 1633554569
+4 2147483648 1.413 1633554569
+4 2147483648 1.414 1633554569
+4 2147483648 1.436 1633554569
+4 2147483648 1.406 1633554569
+4 2147483648 1.414 1633554569
+4 2147483648 1.409 1633554569
+Benchmark pugz with unsynchronized output...
+4 2147483648 4.012 1633554569
+4 2147483648 4.002 1633554569
+4 2147483648 4.001 1633554569
+4 2147483648 4.003 1633554569
+4 2147483648 4.043 1633554569
+4 2147483648 4.003 1633554569
+4 2147483648 4.004 1633554569
+4 2147483648 4.010 1633554569
+4 2147483648 4.003 1633554569
+4 2147483648 4.001 1633554569
+4 2147483648 4.004 1633554569
+4 2147483648 3.999 1633554569
+4 2147483648 4.005 1633554569
+4 2147483648 4.025 1633554569
+4 2147483648 3.998 1633554569
+4 2147483648 4.001 1633554569
+4 2147483648 4.005 1633554569
+4 2147483648 4.016 1633554569
+4 2147483648 4.003 1633554569
+4 2147483648 3.996 1633554569
+Creating gzip index file using rapidgzip...
+3 1610612736 1.335 1225164667
+3 1610612736 1.339 1225164667
+3 1610612736 1.345 1225164667
+3 1610612736 1.338 1225164667
+3 1610612736 1.344 1225164667
+3 1610612736 1.411 1225164667
+3 1610612736 1.333 1225164667
+3 1610612736 1.341 1225164667
+3 1610612736 1.342 1225164667
+3 1610612736 1.340 1225164667
+3 1610612736 1.337 1225164667
+3 1610612736 1.355 1225164667
+3 1610612736 1.346 1225164667
+3 1610612736 1.339 1225164667
+3 1610612736 1.348 1225164667
+3 1610612736 1.357 1225164667
+3 1610612736 1.345 1225164667
+3 1610612736 1.362 1225164667
+3 1610612736 1.329 1225164667
+3 1610612736 1.367 1225164667
+Benchmark rapidgzip with chunk size: 4 MiB
+3 1610612736 1.412 1225164667
+3 1610612736 1.395 1225164667
+3 1610612736 1.395 1225164667
+3 1610612736 1.396 1225164667
+3 1610612736 1.395 1225164667
+3 1610612736 1.399 1225164667
+3 1610612736 1.393 1225164667
+3 1610612736 1.400 1225164667
+3 1610612736 1.413 1225164667
+3 1610612736 1.396 1225164667
+3 1610612736 1.393 1225164667
+3 1610612736 1.404 1225164667
+3 1610612736 1.415 1225164667
+3 1610612736 1.396 1225164667
+3 1610612736 1.397 1225164667
+3 1610612736 1.404 1225164667
+3 1610612736 1.396 1225164667
+3 1610612736 1.396 1225164667
+3 1610612736 1.414 1225164667
+3 1610612736 1.393 1225164667
+Benchmark pugz with unsynchronized output...
+3 1610612736 3.985 1225164667
+3 1610612736 3.992 1225164667
+3 1610612736 4.001 1225164667
+3 1610612736 3.985 1225164667
+3 1610612736 3.983 1225164667
+3 1610612736 4.056 1225164667
+3 1610612736 4.007 1225164667
+3 1610612736 3.986 1225164667
+3 1610612736 3.983 1225164667
+3 1610612736 3.985 1225164667
+3 1610612736 4.106 1225164667
+3 1610612736 3.978 1225164667
+3 1610612736 3.986 1225164667
+3 1610612736 3.991 1225164667
+3 1610612736 3.982 1225164667
+3 1610612736 3.989 1225164667
+3 1610612736 3.993 1225164667
+3 1610612736 3.989 1225164667
+3 1610612736 3.991 1225164667
+3 1610612736 3.987 1225164667
+Creating gzip index file using rapidgzip...
+2 1073741824 1.331 816779876
+2 1073741824 1.348 816779876
+2 1073741824 1.328 816779876
+2 1073741824 1.326 816779876
+2 1073741824 1.329 816779876
+2 1073741824 1.358 816779876
+2 1073741824 1.343 816779876
+2 1073741824 1.338 816779876
+2 1073741824 1.328 816779876
+2 1073741824 1.341 816779876
+2 1073741824 1.337 816779876
+2 1073741824 1.355 816779876
+2 1073741824 1.353 816779876
+2 1073741824 1.327 816779876
+2 1073741824 1.325 816779876
+2 1073741824 1.329 816779876
+2 1073741824 1.330 816779876
+2 1073741824 1.377 816779876
+2 1073741824 1.335 816779876
+2 1073741824 1.326 816779876
+Benchmark rapidgzip with chunk size: 4 MiB
+2 1073741824 1.403 816779876
+2 1073741824 1.544 816779876
+2 1073741824 1.409 816779876
+2 1073741824 1.383 816779876
+2 1073741824 1.392 816779876
+2 1073741824 1.406 816779876
+2 1073741824 1.393 816779876
+2 1073741824 1.426 816779876
+2 1073741824 1.403 816779876
+2 1073741824 1.403 816779876
+2 1073741824 1.401 816779876
+2 1073741824 1.385 816779876
+2 1073741824 1.412 816779876
+2 1073741824 1.381 816779876
+2 1073741824 1.385 816779876
+2 1073741824 1.390 816779876
+2 1073741824 1.386 816779876
+2 1073741824 1.386 816779876
+2 1073741824 1.409 816779876
+2 1073741824 1.385 816779876
+Benchmark pugz with unsynchronized output...
+2 1073741824 3.991 816779876
+2 1073741824 3.970 816779876
+2 1073741824 3.968 816779876
+2 1073741824 3.970 816779876
+2 1073741824 3.968 816779876
+2 1073741824 3.969 816779876
+2 1073741824 3.972 816779876
+2 1073741824 3.990 816779876
+2 1073741824 3.971 816779876
+2 1073741824 3.974 816779876
+2 1073741824 3.977 816779876
+2 1073741824 3.975 816779876
+2 1073741824 3.992 816779876
+2 1073741824 3.974 816779876
+2 1073741824 3.973 816779876
+2 1073741824 3.969 816779876
+2 1073741824 3.974 816779876
+2 1073741824 3.969 816779876
+2 1073741824 3.969 816779876
+2 1073741824 3.973 816779876
+Creating gzip index file using rapidgzip...
+1 536870912 1.346 408389518
+1 536870912 1.337 408389518
+1 536870912 1.340 408389518
+1 536870912 1.343 408389518
+1 536870912 1.334 408389518
+1 536870912 1.345 408389518
+1 536870912 1.336 408389518
+1 536870912 1.338 408389518
+1 536870912 1.339 408389518
+1 536870912 1.335 408389518
+1 536870912 1.335 408389518
+1 536870912 1.341 408389518
+1 536870912 1.339 408389518
+1 536870912 1.335 408389518
+1 536870912 1.340 408389518
+1 536870912 1.335 408389518
+1 536870912 1.338 408389518
+1 536870912 1.341 408389518
+1 536870912 1.336 408389518
+1 536870912 1.337 408389518
+Benchmark rapidgzip with chunk size: 4 MiB
+1 536870912 1.337 408389518
+1 536870912 1.335 408389518
+1 536870912 1.334 408389518
+1 536870912 1.340 408389518
+1 536870912 1.340 408389518
+1 536870912 1.339 408389518
+1 536870912 1.335 408389518
+1 536870912 1.338 408389518
+1 536870912 1.338 408389518
+1 536870912 1.343 408389518
+1 536870912 1.342 408389518
+1 536870912 1.346 408389518
+1 536870912 1.340 408389518
+1 536870912 1.340 408389518
+1 536870912 1.337 408389518
+1 536870912 1.339 408389518
+1 536870912 1.344 408389518
+1 536870912 1.333 408389518
+1 536870912 1.335 408389518
+1 536870912 1.339 408389518
+Benchmark pugz with unsynchronized output...
+1 536870912 3.475 408389518
+1 536870912 3.484 408389518
+1 536870912 3.479 408389518
+1 536870912 3.485 408389518
+1 536870912 3.478 408389518
+1 536870912 3.478 408389518
+1 536870912 3.480 408389518
+1 536870912 3.482 408389518
+1 536870912 3.476 408389518
+1 536870912 3.480 408389518
+1 536870912 3.482 408389518
+1 536870912 3.478 408389518
+1 536870912 3.480 408389518
+1 536870912 3.477 408389518
+1 536870912 3.484 408389518
+1 536870912 3.477 408389518
+1 536870912 3.479 408389518
+1 536870912 3.480 408389518
+1 536870912 3.478 408389518
+1 536870912 3.480 408389518
+128 17179869184 13.284 13068397215
+128 17179869184 13.267 13068397215
+128 17179869184 13.221 13068397215
+128 17179869184 13.232 13068397215
+128 17179869184 13.233 13068397215
+128 17179869184 13.230 13068397215
+128 17179869184 13.321 13068397215
+128 17179869184 13.293 13068397215
+128 17179869184 13.504 13068397215
+128 17179869184 13.237 13068397215
+128 17179869184 13.222 13068397215
+128 17179869184 13.307 13068397215
+128 17179869184 13.272 13068397215
+128 17179869184 13.240 13068397215
+128 17179869184 13.248 13068397215
+128 17179869184 13.344 13068397215
+128 17179869184 13.290 13068397215
+128 17179869184 13.227 13068397215
+128 17179869184 13.309 13068397215
+128 17179869184 13.246 13068397215
+96 12884901888 10.504 9801292659
+96 12884901888 10.465 9801292659
+96 12884901888 10.369 9801292659
+96 12884901888 10.606 9801292659
+96 12884901888 10.447 9801292659
+96 12884901888 10.533 9801292659
+96 12884901888 10.462 9801292659
+96 12884901888 10.292 9801292659
+96 12884901888 10.559 9801292659
+96 12884901888 10.344 9801292659
+96 12884901888 10.364 9801292659
+96 12884901888 10.433 9801292659
+96 12884901888 10.414 9801292659
+96 12884901888 10.418 9801292659
+96 12884901888 10.365 9801292659
+96 12884901888 10.329 9801292659
+96 12884901888 10.419 9801292659
+96 12884901888 10.344 9801292659
+96 12884901888 10.497 9801292659
+96 12884901888 10.254 9801292659
+64 8589934592 7.213 6534192133
+64 8589934592 7.279 6534192133
+64 8589934592 7.283 6534192133
+64 8589934592 7.292 6534192133
+64 8589934592 7.249 6534192133
+64 8589934592 7.193 6534192133
+64 8589934592 7.182 6534192133
+64 8589934592 7.227 6534192133
+64 8589934592 7.187 6534192133
+64 8589934592 7.164 6534192133
+64 8589934592 7.233 6534192133
+64 8589934592 7.225 6534192133
+64 8589934592 7.234 6534192133
+64 8589934592 7.207 6534192133
+64 8589934592 7.202 6534192133
+64 8589934592 7.275 6534192133
+64 8589934592 7.219 6534192133
+64 8589934592 7.222 6534192133
+64 8589934592 7.202 6534192133
+64 8589934592 7.219 6534192133
+48 6442450944 5.594 4900652607
+48 6442450944 5.654 4900652607
+48 6442450944 5.576 4900652607
+48 6442450944 5.568 4900652607
+48 6442450944 5.697 4900652607
+48 6442450944 5.611 4900652607
+48 6442450944 5.595 4900652607
+48 6442450944 5.555 4900652607
+48 6442450944 5.691 4900652607
+48 6442450944 5.644 4900652607
+48 6442450944 5.628 4900652607
+48 6442450944 5.605 4900652607
+48 6442450944 5.596 4900652607
+48 6442450944 5.569 4900652607
+48 6442450944 5.576 4900652607
+48 6442450944 5.613 4900652607
+48 6442450944 5.619 4900652607
+48 6442450944 5.673 4900652607
+48 6442450944 5.568 4900652607
+48 6442450944 5.607 4900652607
+32 4294967296 3.982 3267094603
+32 4294967296 3.979 3267094603
+32 4294967296 4.017 3267094603
+32 4294967296 4.026 3267094603
+32 4294967296 4.003 3267094603
+32 4294967296 4.004 3267094603
+32 4294967296 4.030 3267094603
+32 4294967296 3.998 3267094603
+32 4294967296 3.979 3267094603
+32 4294967296 4.011 3267094603
+32 4294967296 3.994 3267094603
+32 4294967296 4.026 3267094603
+32 4294967296 3.975 3267094603
+32 4294967296 4.008 3267094603
+32 4294967296 4.065 3267094603
+32 4294967296 3.977 3267094603
+32 4294967296 3.979 3267094603
+32 4294967296 3.963 3267094603
+32 4294967296 4.025 3267094603
+32 4294967296 3.985 3267094603
+24 3221225472 3.385 2450323579
+24 3221225472 3.289 2450323579
+24 3221225472 3.230 2450323579
+24 3221225472 3.255 2450323579
+24 3221225472 3.200 2450323579
+24 3221225472 3.266 2450323579
+24 3221225472 3.315 2450323579
+24 3221225472 3.255 2450323579
+24 3221225472 3.351 2450323579
+24 3221225472 3.235 2450323579
+24 3221225472 3.241 2450323579
+24 3221225472 3.280 2450323579
+24 3221225472 3.295 2450323579
+24 3221225472 3.191 2450323579
+24 3221225472 3.185 2450323579
+24 3221225472 3.280 2450323579
+24 3221225472 3.199 2450323579
+24 3221225472 3.202 2450323579
+24 3221225472 3.340 2450323579
+24 3221225472 3.312 2450323579
+16 2147483648 2.498 1633549127
+16 2147483648 2.461 1633549127
+16 2147483648 2.458 1633549127
+16 2147483648 2.479 1633549127
+16 2147483648 2.451 1633549127
+16 2147483648 2.518 1633549127
+16 2147483648 2.438 1633549127
+16 2147483648 2.425 1633549127
+16 2147483648 2.432 1633549127
+16 2147483648 2.442 1633549127
+16 2147483648 2.472 1633549127
+16 2147483648 2.482 1633549127
+16 2147483648 2.468 1633549127
+16 2147483648 2.474 1633549127
+16 2147483648 2.432 1633549127
+16 2147483648 2.461 1633549127
+16 2147483648 2.524 1633549127
+16 2147483648 2.478 1633549127
+16 2147483648 2.501 1633549127
+16 2147483648 2.458 1633549127
+12 1610612736 2.069 1225162425
+12 1610612736 2.145 1225162425
+12 1610612736 2.130 1225162425
+12 1610612736 2.107 1225162425
+12 1610612736 2.092 1225162425
+12 1610612736 2.134 1225162425
+12 1610612736 2.101 1225162425
+12 1610612736 2.083 1225162425
+12 1610612736 2.104 1225162425
+12 1610612736 2.070 1225162425
+12 1610612736 2.108 1225162425
+12 1610612736 2.089 1225162425
+12 1610612736 2.050 1225162425
+12 1610612736 2.081 1225162425
+12 1610612736 2.145 1225162425
+12 1610612736 2.049 1225162425
+12 1610612736 2.136 1225162425
+12 1610612736 2.042 1225162425
+12 1610612736 2.113 1225162425
+12 1610612736 2.094 1225162425
+8 1073741824 1.666 816773815
+8 1073741824 1.683 816773815
+8 1073741824 1.678 816773815
+8 1073741824 1.733 816773815
+8 1073741824 1.686 816773815
+8 1073741824 1.675 816773815
+8 1073741824 1.725 816773815
+8 1073741824 1.714 816773815
+8 1073741824 1.699 816773815
+8 1073741824 1.695 816773815
+8 1073741824 1.680 816773815
+8 1073741824 1.778 816773815
+8 1073741824 1.708 816773815
+8 1073741824 1.705 816773815
+8 1073741824 1.657 816773815
+8 1073741824 1.665 816773815
+8 1073741824 1.680 816773815
+8 1073741824 1.710 816773815
+8 1073741824 1.670 816773815
+8 1073741824 1.693 816773815
+6 805306368 1.475 612582024
+6 805306368 1.480 612582024
+6 805306368 1.493 612582024
+6 805306368 1.489 612582024
+6 805306368 1.507 612582024
+6 805306368 1.566 612582024
+6 805306368 1.480 612582024
+6 805306368 1.488 612582024
+6 805306368 1.479 612582024
+6 805306368 1.555 612582024
+6 805306368 1.673 612582024
+6 805306368 1.478 612582024
+6 805306368 1.510 612582024
+6 805306368 1.543 612582024
+6 805306368 1.477 612582024
+6 805306368 1.470 612582024
+6 805306368 1.480 612582024
+6 805306368 1.507 612582024
+6 805306368 1.486 612582024
+6 805306368 1.507 612582024
+4 536870912 1.291 408388389
+4 536870912 1.290 408388389
+4 536870912 1.300 408388389
+4 536870912 1.295 408388389
+4 536870912 1.283 408388389
+4 536870912 1.288 408388389
+4 536870912 1.302 408388389
+4 536870912 1.292 408388389
+4 536870912 1.289 408388389
+4 536870912 1.293 408388389
+4 536870912 1.282 408388389
+4 536870912 1.293 408388389
+4 536870912 1.291 408388389
+4 536870912 1.292 408388389
+4 536870912 1.295 408388389
+4 536870912 1.287 408388389
+4 536870912 1.293 408388389
+4 536870912 1.299 408388389
+4 536870912 1.300 408388389
+4 536870912 1.290 408388389
+3 402653184 1.195 306291063
+3 402653184 1.227 306291063
+3 402653184 1.195 306291063
+3 402653184 1.199 306291063
+3 402653184 1.194 306291063
+3 402653184 1.190 306291063
+3 402653184 1.192 306291063
+3 402653184 1.192 306291063
+3 402653184 1.207 306291063
+3 402653184 1.242 306291063
+3 402653184 1.196 306291063
+3 402653184 1.196 306291063
+3 402653184 1.204 306291063
+3 402653184 1.195 306291063
+3 402653184 1.193 306291063
+3 402653184 1.198 306291063
+3 402653184 1.197 306291063
+3 402653184 1.190 306291063
+3 402653184 1.199 306291063
+3 402653184 1.191 306291063
+2 268435456 1.109 204194856
+2 268435456 1.108 204194856
+2 268435456 1.113 204194856
+2 268435456 1.109 204194856
+2 268435456 1.103 204194856
+2 268435456 1.094 204194856
+2 268435456 1.107 204194856
+2 268435456 1.117 204194856
+2 268435456 1.111 204194856
+2 268435456 1.106 204194856
+2 268435456 1.102 204194856
+2 268435456 1.109 204194856
+2 268435456 1.108 204194856
+2 268435456 1.104 204194856
+2 268435456 1.108 204194856
+2 268435456 1.104 204194856
+2 268435456 1.096 204194856
+2 268435456 1.348 204194856
+2 268435456 1.104 204194856
+2 268435456 1.109 204194856
+1 134217728 0.881 102097337
+1 134217728 0.885 102097337
+1 134217728 0.886 102097337
+1 134217728 0.879 102097337
+1 134217728 0.883 102097337
+1 134217728 0.884 102097337
+1 134217728 0.882 102097337
+1 134217728 0.886 102097337
+1 134217728 0.885 102097337
+1 134217728 0.881 102097337
+1 134217728 0.882 102097337
+1 134217728 0.883 102097337
+1 134217728 0.884 102097337
+1 134217728 0.884 102097337
+1 134217728 0.887 102097337
+1 134217728 0.884 102097337
+1 134217728 0.884 102097337
+1 134217728 0.883 102097337
+1 134217728 0.882 102097337
+1 134217728 0.885 102097337
+Benchmark legacy gzip tools with parallelization: 1
+1 1073741824 7.232
+1 1073741824 6.959
+1 1073741824 7.477
+1 1073741824 6.930
+1 1073741824 6.944
+1 1073741824 6.926
+1 1073741824 7.060
+1 1073741824 7.660
+1 1073741824 6.931
+1 1073741824 7.295
+1 1073741824 7.036
+1 1073741824 6.926
+1 1073741824 6.918
+1 1073741824 6.927
+1 1073741824 6.925
+1 1073741824 6.989
+1 1073741824 7.279
+1 1073741824 6.921
+1 1073741824 7.096
+1 1073741824 6.926
+1 1073741824 2.598
+1 1073741824 2.592
+1 1073741824 2.599
+1 1073741824 2.599
+1 1073741824 2.600
+1 1073741824 2.597
+1 1073741824 2.595
+1 1073741824 2.594
+1 1073741824 2.593
+1 1073741824 2.595
+1 1073741824 2.597
+1 1073741824 2.597
+1 1073741824 2.596
+1 1073741824 2.597
+1 1073741824 2.592
+1 1073741824 2.589
+1 1073741824 2.592
+1 1073741824 2.596
+1 1073741824 2.597
+1 1073741824 2.595
+1 1073741824 3.968
+1 1073741824 3.966
+1 1073741824 3.963
+1 1073741824 4.190
+1 1073741824 3.969
+1 1073741824 4.053
+1 1073741824 3.969
+1 1073741824 4.644
+1 1073741824 4.035
+1 1073741824 4.274
+1 1073741824 4.493
+1 1073741824 3.962
+1 1073741824 4.165
+1 1073741824 4.255
+1 1073741824 3.965
+1 1073741824 4.338
+1 1073741824 3.985
+1 1073741824 3.978
+1 1073741824 4.507
+1 1073741824 4.416
+Benchmark legacy gzip tools with parallelization: 2
+2 1073741824 2.595
+2 1073741824 2.581
+2 1073741824 2.600
+2 1073741824 2.598
+2 1073741824 2.603
+2 1073741824 2.597
+2 1073741824 2.603
+2 1073741824 2.584
+2 1073741824 2.579
+2 1073741824 2.596
+2 1073741824 2.579
+2 1073741824 2.584
+2 1073741824 2.578
+2 1073741824 2.591
+2 1073741824 2.595
+2 1073741824 2.598
+2 1073741824 2.605
+2 1073741824 2.596
+2 1073741824 2.592
+2 1073741824 2.595
+2 1073741824 3.695
+2 1073741824 3.767
+2 1073741824 3.698
+2 1073741824 3.857
+2 1073741824 3.948
+2 1073741824 4.092
+2 1073741824 3.740
+2 1073741824 3.700
+2 1073741824 3.693
+2 1073741824 4.102
+2 1073741824 3.775
+2 1073741824 3.686
+2 1073741824 3.779
+2 1073741824 3.965
+2 1073741824 3.688
+2 1073741824 3.885
+2 1073741824 4.885
+2 1073741824 4.319
+2 1073741824 3.703
+2 1073741824 3.768
+Benchmark legacy gzip tools with parallelization: 3
+3 1073741824 3.730
+3 1073741824 3.767
+3 1073741824 3.774
+3 1073741824 5.165
+3 1073741824 4.235
+3 1073741824 4.580
+3 1073741824 3.731
+3 1073741824 3.851
+3 1073741824 3.980
+3 1073741824 4.511
+3 1073741824 3.734
+3 1073741824 3.754
+3 1073741824 3.733
+3 1073741824 4.191
+3 1073741824 4.716
+3 1073741824 3.926
+3 1073741824 4.220
+3 1073741824 3.722
+3 1073741824 3.723
+3 1073741824 3.957
+Benchmark legacy gzip tools with parallelization: 4
+4 1073741824 5.108
+4 1073741824 3.812
+4 1073741824 4.523
+4 1073741824 3.850
+4 1073741824 4.386
+4 1073741824 3.847
+4 1073741824 3.820
+4 1073741824 3.943
+4 1073741824 4.538
+4 1073741824 4.753
+4 1073741824 3.967
+4 1073741824 4.045
+4 1073741824 3.865
+4 1073741824 4.264
+4 1073741824 4.498
+4 1073741824 3.877
+4 1073741824 3.911
+4 1073741824 4.734
+4 1073741824 3.850
+4 1073741824 3.859
+Benchmark legacy gzip tools with parallelization: 6
+6 1073741824 4.480
+6 1073741824 4.056
+6 1073741824 4.959
+6 1073741824 3.898
+6 1073741824 3.971
+6 1073741824 3.864
+6 1073741824 4.552
+6 1073741824 4.127
+6 1073741824 3.859
+6 1073741824 4.122
+6 1073741824 3.890
+6 1073741824 3.858
+6 1073741824 3.874
+6 1073741824 3.969
+6 1073741824 4.191
+6 1073741824 3.898
+6 1073741824 3.871
+6 1073741824 4.320
+6 1073741824 3.896
+6 1073741824 3.883
+Benchmark legacy gzip tools with parallelization: 8
+8 1073741824 5.247
+8 1073741824 3.868
+8 1073741824 4.805
+8 1073741824 4.473
+8 1073741824 3.926
+8 1073741824 4.032
+8 1073741824 4.602
+8 1073741824 4.009
+8 1073741824 4.132
+8 1073741824 4.023
+8 1073741824 4.253
+8 1073741824 3.968
+8 1073741824 4.315
+8 1073741824 3.929
+8 1073741824 4.204
+8 1073741824 4.819
+8 1073741824 4.035
+8 1073741824 4.809
+8 1073741824 3.994
+8 1073741824 4.054
+Benchmark legacy gzip tools with parallelization: 12
+12 1073741824 3.962
+12 1073741824 3.891
+12 1073741824 3.927
+12 1073741824 5.466
+12 1073741824 4.379
+12 1073741824 4.030
+12 1073741824 4.378
+12 1073741824 3.940
+12 1073741824 5.109
+12 1073741824 4.204
+12 1073741824 4.747
+12 1073741824 4.340
+12 1073741824 4.212
+12 1073741824 3.972
+12 1073741824 3.946
+12 1073741824 4.061
+12 1073741824 4.366
+12 1073741824 3.906
+12 1073741824 3.922
+12 1073741824 4.234
+Benchmark legacy gzip tools with parallelization: 16
+16 1073741824 4.497
+16 1073741824 3.957
+16 1073741824 4.053
+16 1073741824 4.672
+16 1073741824 4.209
+16 1073741824 4.652
+16 1073741824 3.956
+16 1073741824 3.944
+16 1073741824 3.987
+16 1073741824 4.091
+16 1073741824 4.084
+16 1073741824 4.259
+16 1073741824 3.990
+16 1073741824 4.569
+16 1073741824 4.041
+16 1073741824 3.966
+16 1073741824 4.807
+16 1073741824 3.892
+16 1073741824 3.930
+16 1073741824 5.494
+Benchmark legacy gzip tools with parallelization: 24
+24 1073741824 4.404
+24 1073741824 3.971
+24 1073741824 4.037
+24 1073741824 3.938
+24 1073741824 4.069
+24 1073741824 3.889
+24 1073741824 4.740
+24 1073741824 4.779
+24 1073741824 3.945
+24 1073741824 3.876
+24 1073741824 3.946
+24 1073741824 3.996
+24 1073741824 5.087
+24 1073741824 4.078
+24 1073741824 4.023
+24 1073741824 3.927
+24 1073741824 3.984
+24 1073741824 4.433
+24 1073741824 3.926
+24 1073741824 4.139
+Benchmark legacy gzip tools with parallelization: 32
+32 1073741824 4.537
+32 1073741824 4.761
+32 1073741824 3.907
+32 1073741824 3.936
+32 1073741824 4.019
+32 1073741824 3.970
+32 1073741824 3.927
+32 1073741824 4.039
+32 1073741824 3.924
+32 1073741824 3.926
+32 1073741824 3.999
+32 1073741824 4.523
+32 1073741824 5.201
+32 1073741824 3.950
+32 1073741824 4.067
+32 1073741824 4.006
+32 1073741824 4.209
+32 1073741824 3.973
+32 1073741824 4.381
+32 1073741824 4.395
+Benchmark legacy gzip tools with parallelization: 48
+48 1073741824 4.121
+48 1073741824 3.907
+48 1073741824 4.024
+48 1073741824 3.959
+48 1073741824 3.954
+48 1073741824 4.108
+48 1073741824 3.976
+48 1073741824 4.309
+48 1073741824 4.161
+48 1073741824 4.318
+48 1073741824 4.520
+48 1073741824 3.960
+48 1073741824 3.940
+48 1073741824 4.027
+48 1073741824 3.893
+48 1073741824 4.039
+48 1073741824 3.985
+48 1073741824 4.646
+48 1073741824 3.887
+48 1073741824 3.869
+Benchmark legacy gzip tools with parallelization: 64
+64 1073741824 3.966
+64 1073741824 4.284
+64 1073741824 4.010
+64 1073741824 4.398
+64 1073741824 5.111
+64 1073741824 3.950
+64 1073741824 3.911
+64 1073741824 4.151
+64 1073741824 3.976
+64 1073741824 4.389
+64 1073741824 3.953
+64 1073741824 3.999
+64 1073741824 3.990
+64 1073741824 3.906
+64 1073741824 4.546
+64 1073741824 4.435
+64 1073741824 4.278
+64 1073741824 4.258
+64 1073741824 4.868
+64 1073741824 3.941
+Benchmark legacy gzip tools with parallelization: 96
+96 1073741824 4.041
+96 1073741824 4.253
+96 1073741824 3.972
+96 1073741824 4.051
+96 1073741824 3.910
+96 1073741824 3.970
+96 1073741824 3.993
+96 1073741824 3.990
+96 1073741824 4.387
+96 1073741824 4.067
+96 1073741824 4.063
+96 1073741824 4.395
+96 1073741824 3.899
+96 1073741824 4.526
+96 1073741824 4.134
+96 1073741824 4.633
+96 1073741824 4.025
+96 1073741824 4.254
+96 1073741824 4.117
+96 1073741824 3.975
+Benchmark legacy gzip tools with parallelization: 128
+128 1073741824 4.003
+128 1073741824 3.979
+128 1073741824 5.149
+128 1073741824 4.445
+128 1073741824 4.231
+128 1073741824 4.432
+128 1073741824 3.999
+128 1073741824 4.134
+128 1073741824 3.980
+128 1073741824 4.526
+128 1073741824 4.025
+128 1073741824 4.418
+128 1073741824 4.165
+128 1073741824 3.957
+128 1073741824 3.949
+128 1073741824 3.855
+128 1073741824 4.597
+128 1073741824 3.891
+128 1073741824 4.122
+128 1073741824 4.465
+Benchmark chunk sizes for rapidgzip with Silesia...
+Benchmark chunk sizes for rapidgzip...
+128 131072 54261186560 25.181
+128 131072 54261186560 25.029
+128 131072 54261186560 25.367
+128 131072 54261186560 25.263
+128 131072 54261186560 25.208
+128 131072 54261186560 25.025
+128 131072 54261186560 24.847
+128 131072 54261186560 24.853
+128 131072 54261186560 24.685
+128 131072 54261186560 25.454
+128 131072 54261186560 24.974
+128 131072 54261186560 24.767
+128 131072 54261186560 24.956
+128 131072 54261186560 24.734
+128 131072 54261186560 25.222
+128 131072 54261186560 25.066
+128 131072 54261186560 26.325
+128 131072 54261186560 24.811
+128 131072 54261186560 25.216
+128 131072 54261186560 24.630
+128 262144 54261186560 12.714
+128 262144 54261186560 12.457
+128 262144 54261186560 13.170
+128 262144 54261186560 12.370
+128 262144 54261186560 12.864
+128 262144 54261186560 12.765
+128 262144 54261186560 13.049
+128 262144 54261186560 12.500
+128 262144 54261186560 12.674
+128 262144 54261186560 12.548
+128 262144 54261186560 12.568
+128 262144 54261186560 12.335
+128 262144 54261186560 12.383
+128 262144 54261186560 12.948
+128 262144 54261186560 12.685
+128 262144 54261186560 12.473
+128 262144 54261186560 13.209
+128 262144 54261186560 12.341
+128 262144 54261186560 12.628
+128 262144 54261186560 12.402
+128 524288 54261186560 6.860
+128 524288 54261186560 6.726
+128 524288 54261186560 6.835
+128 524288 54261186560 6.715
+128 524288 54261186560 6.892
+128 524288 54261186560 7.005
+128 524288 54261186560 6.665
+128 524288 54261186560 6.750
+128 524288 54261186560 6.775
+128 524288 54261186560 6.879
+128 524288 54261186560 6.753
+128 524288 54261186560 7.273
+128 524288 54261186560 7.626
+128 524288 54261186560 6.502
+128 524288 54261186560 6.764
+128 524288 54261186560 6.627
+128 524288 54261186560 7.230
+128 524288 54261186560 6.752
+128 524288 54261186560 6.783
+128 524288 54261186560 6.571
+128 1048576 54261186560 4.131
+128 1048576 54261186560 3.981
+128 1048576 54261186560 4.122
+128 1048576 54261186560 4.207
+128 1048576 54261186560 4.092
+128 1048576 54261186560 4.548
+128 1048576 54261186560 4.343
+128 1048576 54261186560 4.625
+128 1048576 54261186560 4.418
+128 1048576 54261186560 4.290
+128 1048576 54261186560 4.339
+128 1048576 54261186560 4.352
+128 1048576 54261186560 4.318
+128 1048576 54261186560 4.353
+128 1048576 54261186560 4.187
+128 1048576 54261186560 4.368
+128 1048576 54261186560 4.569
+128 1048576 54261186560 4.369
+128 1048576 54261186560 4.297
+128 1048576 54261186560 4.067
+128 2097152 54261186560 3.084
+128 2097152 54261186560 3.395
+128 2097152 54261186560 3.726
+128 2097152 54261186560 3.564
+128 2097152 54261186560 3.026
+128 2097152 54261186560 3.316
+128 2097152 54261186560 3.260
+128 2097152 54261186560 3.489
+128 2097152 54261186560 3.206
+128 2097152 54261186560 3.482
+128 2097152 54261186560 3.436
+128 2097152 54261186560 3.394
+128 2097152 54261186560 3.392
+128 2097152 54261186560 3.028
+128 2097152 54261186560 3.615
+128 2097152 54261186560 3.575
+128 2097152 54261186560 3.214
+128 2097152 54261186560 3.268
+128 2097152 54261186560 3.249
+128 2097152 54261186560 3.295
+128 4194304 54261186560 2.562
+128 4194304 54261186560 2.749
+128 4194304 54261186560 2.634
+128 4194304 54261186560 2.894
+128 4194304 54261186560 2.441
+128 4194304 54261186560 2.795
+128 4194304 54261186560 2.794
+128 4194304 54261186560 2.736
+128 4194304 54261186560 2.587
+128 4194304 54261186560 2.811
+128 4194304 54261186560 2.762
+128 4194304 54261186560 2.569
+128 4194304 54261186560 2.646
+128 4194304 54261186560 2.735
+128 4194304 54261186560 2.552
+128 4194304 54261186560 2.717
+128 4194304 54261186560 2.838
+128 4194304 54261186560 2.659
+128 4194304 54261186560 2.617
+128 4194304 54261186560 2.856
+128 8388608 54261186560 2.489
+128 8388608 54261186560 2.098
+128 8388608 54261186560 2.515
+128 8388608 54261186560 2.343
+128 8388608 54261186560 2.222
+128 8388608 54261186560 2.086
+128 8388608 54261186560 2.559
+128 8388608 54261186560 2.259
+128 8388608 54261186560 2.256
+128 8388608 54261186560 2.422
+128 8388608 54261186560 2.322
+128 8388608 54261186560 2.330
+128 8388608 54261186560 2.272
+128 8388608 54261186560 2.245
+128 8388608 54261186560 2.253
+128 8388608 54261186560 2.078
+128 8388608 54261186560 2.388
+128 8388608 54261186560 2.311
+128 8388608 54261186560 2.448
+128 8388608 54261186560 2.163
+128 16777216 54261186560 1.978
+128 16777216 54261186560 2.042
+128 16777216 54261186560 2.010
+128 16777216 54261186560 1.966
+128 16777216 54261186560 1.801
+128 16777216 54261186560 1.978
+128 16777216 54261186560 1.978
+128 16777216 54261186560 1.937
+128 16777216 54261186560 1.987
+128 16777216 54261186560 2.186
+128 16777216 54261186560 1.988
+128 16777216 54261186560 2.382
+128 16777216 54261186560 2.636
+128 16777216 54261186560 2.007
+128 16777216 54261186560 2.045
+128 16777216 54261186560 2.038
+128 16777216 54261186560 2.079
+128 16777216 54261186560 2.034
+128 16777216 54261186560 2.417
+128 16777216 54261186560 2.177
+128 33554432 54261186560 2.110
+128 33554432 54261186560 1.899
+128 33554432 54261186560 1.720
+128 33554432 54261186560 2.009
+128 33554432 54261186560 2.085
+128 33554432 54261186560 1.843
+128 33554432 54261186560 2.096
+128 33554432 54261186560 1.998
+128 33554432 54261186560 1.987
+128 33554432 54261186560 1.923
+128 33554432 54261186560 1.829
+128 33554432 54261186560 1.768
+128 33554432 54261186560 1.934
+128 33554432 54261186560 1.736
+128 33554432 54261186560 1.729
+128 33554432 54261186560 1.757
+128 33554432 54261186560 1.801
+128 33554432 54261186560 1.818
+128 33554432 54261186560 2.005
+128 33554432 54261186560 2.046
+128 67108864 54261186560 1.791
+128 67108864 54261186560 1.757
+128 67108864 54261186560 1.950
+128 67108864 54261186560 1.965
+128 67108864 54261186560 2.132
+128 67108864 54261186560 1.849
+128 67108864 54261186560 1.857
+128 67108864 54261186560 1.787
+128 67108864 54261186560 1.718
+128 67108864 54261186560 1.953
+128 67108864 54261186560 1.950
+128 67108864 54261186560 1.886
+128 67108864 54261186560 2.315
+128 67108864 54261186560 1.967
+128 67108864 54261186560 1.752
+128 67108864 54261186560 1.819
+128 67108864 54261186560 2.330
+128 67108864 54261186560 1.808
+128 67108864 54261186560 2.099
+128 67108864 54261186560 1.921
+128 134217728 54261186560 2.156
+128 134217728 54261186560 2.076
+128 134217728 54261186560 2.101
+128 134217728 54261186560 2.220
+128 134217728 54261186560 2.112
+128 134217728 54261186560 2.176
+128 134217728 54261186560 2.081
+128 134217728 54261186560 2.298
+128 134217728 54261186560 2.238
+128 134217728 54261186560 2.225
+128 134217728 54261186560 2.314
+128 134217728 54261186560 2.162
+128 134217728 54261186560 2.257
+128 134217728 54261186560 2.270
+128 134217728 54261186560 1.985
+128 134217728 54261186560 2.132
+128 134217728 54261186560 2.235
+128 134217728 54261186560 1.989
+128 134217728 54261186560 2.148
+128 134217728 54261186560 2.086
+128 268435456 54261186560 2.227
+128 268435456 54261186560 2.174
+128 268435456 54261186560 2.099
+128 268435456 54261186560 2.222
+128 268435456 54261186560 2.577
+128 268435456 54261186560 2.226
+128 268435456 54261186560 2.467
+128 268435456 54261186560 2.222
+128 268435456 54261186560 2.305
+128 268435456 54261186560 2.257
+128 268435456 54261186560 1.960
+128 268435456 54261186560 2.286
+128 268435456 54261186560 1.847
+128 268435456 54261186560 2.152
+128 268435456 54261186560 2.312
+128 268435456 54261186560 2.357
+128 268435456 54261186560 2.254
+128 268435456 54261186560 2.408
+128 268435456 54261186560 2.169
+128 268435456 54261186560 2.389
+128 536870912 54261186560 2.445
+128 536870912 54261186560 2.003
+128 536870912 54261186560 2.015
+128 536870912 54261186560 2.228
+128 536870912 54261186560 2.139
+128 536870912 54261186560 2.217
+128 536870912 54261186560 2.281
+128 536870912 54261186560 2.079
+128 536870912 54261186560 2.224
+128 536870912 54261186560 2.054
+128 536870912 54261186560 2.109
+128 536870912 54261186560 2.372
+128 536870912 54261186560 2.409
+128 536870912 54261186560 2.167
+128 536870912 54261186560 1.975
+128 536870912 54261186560 2.139
+128 536870912 54261186560 2.230
+128 536870912 54261186560 2.336
+128 536870912 54261186560 2.086
+128 536870912 54261186560 2.172
+128 1073741824 54261186560 2.506
+128 1073741824 54261186560 2.521
+128 1073741824 54261186560 2.432
+128 1073741824 54261186560 2.020
+128 1073741824 54261186560 1.923
+128 1073741824 54261186560 2.234
+128 1073741824 54261186560 2.531
+128 1073741824 54261186560 2.096
+128 1073741824 54261186560 2.116
+128 1073741824 54261186560 2.383
+128 1073741824 54261186560 2.140
+128 1073741824 54261186560 2.201
+128 1073741824 54261186560 2.145
+128 1073741824 54261186560 1.994
+128 1073741824 54261186560 2.059
+128 1073741824 54261186560 2.267
+128 1073741824 54261186560 2.098
+128 1073741824 54261186560 2.407
+128 1073741824 54261186560 2.238
+128 1073741824 54261186560 1.973
+Benchmark chunk sizes for rapidgzip with Base64...
+128 131072 68719476736 52.225
+128 131072 68719476736 52.378
+128 131072 68719476736 52.302
+128 131072 68719476736 52.438
+128 131072 68719476736 52.350
+128 131072 68719476736 52.148
+128 131072 68719476736 52.070
+128 131072 68719476736 51.674
+128 131072 68719476736 50.938
+128 131072 68719476736 51.893
+128 131072 68719476736 51.528
+128 131072 68719476736 52.111
+128 131072 68719476736 51.944
+128 131072 68719476736 51.843
+128 131072 68719476736 52.523
+128 131072 68719476736 51.874
+128 131072 68719476736 52.111
+128 131072 68719476736 52.274
+128 131072 68719476736 52.193
+128 131072 68719476736 52.695
+128 262144 68719476736 26.578
+128 262144 68719476736 26.469
+128 262144 68719476736 26.355
+128 262144 68719476736 26.169
+128 262144 68719476736 26.674
+128 262144 68719476736 26.324
+128 262144 68719476736 26.225
+128 262144 68719476736 26.627
+128 262144 68719476736 26.277
+128 262144 68719476736 26.458
+128 262144 68719476736 26.591
+128 262144 68719476736 26.362
+128 262144 68719476736 26.504
+128 262144 68719476736 26.425
+128 262144 68719476736 26.390
+128 262144 68719476736 26.371
+128 262144 68719476736 26.305
+128 262144 68719476736 26.327
+128 262144 68719476736 26.646
+128 262144 68719476736 26.926
+128 524288 68719476736 13.665
+128 524288 68719476736 14.049
+128 524288 68719476736 13.586
+128 524288 68719476736 13.614
+128 524288 68719476736 13.787
+128 524288 68719476736 13.043
+128 524288 68719476736 13.547
+128 524288 68719476736 13.685
+128 524288 68719476736 13.653
+128 524288 68719476736 13.793
+128 524288 68719476736 13.330
+128 524288 68719476736 13.857
+128 524288 68719476736 13.450
+128 524288 68719476736 13.765
+128 524288 68719476736 13.842
+128 524288 68719476736 13.610
+128 524288 68719476736 13.336
+128 524288 68719476736 13.582
+128 524288 68719476736 13.833
+128 524288 68719476736 13.564
+128 1048576 68719476736 7.387
+128 1048576 68719476736 7.368
+128 1048576 68719476736 7.359
+128 1048576 68719476736 7.513
+128 1048576 68719476736 7.383
+128 1048576 68719476736 7.433
+128 1048576 68719476736 7.499
+128 1048576 68719476736 7.607
+128 1048576 68719476736 7.151
+128 1048576 68719476736 7.169
+128 1048576 68719476736 7.392
+128 1048576 68719476736 7.258
+128 1048576 68719476736 7.312
+128 1048576 68719476736 7.319
+128 1048576 68719476736 7.167
+128 1048576 68719476736 7.271
+128 1048576 68719476736 7.228
+128 1048576 68719476736 7.404
+128 1048576 68719476736 7.332
+128 1048576 68719476736 7.512
+128 2097152 68719476736 4.181
+128 2097152 68719476736 4.324
+128 2097152 68719476736 5.223
+128 2097152 68719476736 4.322
+128 2097152 68719476736 5.200
+128 2097152 68719476736 4.421
+128 2097152 68719476736 4.623
+128 2097152 68719476736 4.410
+128 2097152 68719476736 4.595
+128 2097152 68719476736 4.460
+128 2097152 68719476736 4.325
+128 2097152 68719476736 4.260
+128 2097152 68719476736 4.466
+128 2097152 68719476736 4.311
+128 2097152 68719476736 4.197
+128 2097152 68719476736 4.660
+128 2097152 68719476736 4.095
+128 2097152 68719476736 4.315
+128 2097152 68719476736 4.318
+128 2097152 68719476736 4.569
+128 4194304 68719476736 3.692
+128 4194304 68719476736 2.934
+128 4194304 68719476736 2.904
+128 4194304 68719476736 3.451
+128 4194304 68719476736 4.211
+128 4194304 68719476736 3.174
+128 4194304 68719476736 3.355
+128 4194304 68719476736 4.193
+128 4194304 68719476736 3.059
+128 4194304 68719476736 3.003
+128 4194304 68719476736 3.206
+128 4194304 68719476736 3.197
+128 4194304 68719476736 3.268
+128 4194304 68719476736 3.030
+128 4194304 68719476736 3.648
+128 4194304 68719476736 3.048
+128 4194304 68719476736 3.887
+128 4194304 68719476736 2.894
+128 4194304 68719476736 3.159
+128 4194304 68719476736 3.048
+128 8388608 68719476736 3.318
+128 8388608 68719476736 3.289
+128 8388608 68719476736 3.487
+128 8388608 68719476736 3.758
+128 8388608 68719476736 3.094
+128 8388608 68719476736 2.827
+128 8388608 68719476736 2.830
+128 8388608 68719476736 3.116
+128 8388608 68719476736 2.948
+128 8388608 68719476736 3.210
+128 8388608 68719476736 3.383
+128 8388608 68719476736 2.721
+128 8388608 68719476736 2.729
+128 8388608 68719476736 2.876
+128 8388608 68719476736 3.376
+128 8388608 68719476736 2.861
+128 8388608 68719476736 2.765
+128 8388608 68719476736 3.139
+128 8388608 68719476736 2.923
+128 8388608 68719476736 3.282
+128 16777216 68719476736 2.857
+128 16777216 68719476736 2.849
+128 16777216 68719476736 2.595
+128 16777216 68719476736 2.950
+128 16777216 68719476736 3.023
+128 16777216 68719476736 2.699
+128 16777216 68719476736 2.805
+128 16777216 68719476736 2.669
+128 16777216 68719476736 2.738
+128 16777216 68719476736 3.151
+128 16777216 68719476736 2.730
+128 16777216 68719476736 2.627
+128 16777216 68719476736 2.664
+128 16777216 68719476736 2.728
+128 16777216 68719476736 2.672
+128 16777216 68719476736 2.732
+128 16777216 68719476736 2.966
+128 16777216 68719476736 3.064
+128 16777216 68719476736 2.931
+128 16777216 68719476736 3.167
+128 33554432 68719476736 2.764
+128 33554432 68719476736 2.682
+128 33554432 68719476736 2.866
+128 33554432 68719476736 2.916
+128 33554432 68719476736 2.912
+128 33554432 68719476736 2.922
+128 33554432 68719476736 2.875
+128 33554432 68719476736 2.786
+128 33554432 68719476736 2.923
+128 33554432 68719476736 2.816
+128 33554432 68719476736 2.672
+128 33554432 68719476736 2.792
+128 33554432 68719476736 2.637
+128 33554432 68719476736 2.758
+128 33554432 68719476736 2.580
+128 33554432 68719476736 2.819
+128 33554432 68719476736 2.584
+128 33554432 68719476736 2.708
+128 33554432 68719476736 2.686
+128 33554432 68719476736 2.770
+128 67108864 68719476736 2.651
+128 67108864 68719476736 2.762
+128 67108864 68719476736 2.677
+128 67108864 68719476736 2.616
+128 67108864 68719476736 2.676
+128 67108864 68719476736 2.915
+128 67108864 68719476736 2.609
+128 67108864 68719476736 2.667
+128 67108864 68719476736 2.755
+128 67108864 68719476736 2.762
+128 67108864 68719476736 2.621
+128 67108864 68719476736 2.622
+128 67108864 68719476736 2.807
+128 67108864 68719476736 3.093
+128 67108864 68719476736 2.662
+128 67108864 68719476736 2.763
+128 67108864 68719476736 2.697
+128 67108864 68719476736 2.617
+128 67108864 68719476736 2.654
+128 67108864 68719476736 2.808
+128 134217728 68719476736 2.714
+128 134217728 68719476736 3.256
+128 134217728 68719476736 2.867
+128 134217728 68719476736 2.779
+128 134217728 68719476736 3.025
+128 134217728 68719476736 2.756
+128 134217728 68719476736 2.742
+128 134217728 68719476736 2.733
+128 134217728 68719476736 2.844
+128 134217728 68719476736 2.797
+128 134217728 68719476736 2.943
+128 134217728 68719476736 2.826
+128 134217728 68719476736 2.847
+128 134217728 68719476736 2.804
+128 134217728 68719476736 2.874
+128 134217728 68719476736 2.736
+128 134217728 68719476736 2.844
+128 134217728 68719476736 3.059
+128 134217728 68719476736 2.905
+128 134217728 68719476736 2.664
+128 268435456 68719476736 3.026
+128 268435456 68719476736 2.870
+128 268435456 68719476736 2.952
+128 268435456 68719476736 3.022
+128 268435456 68719476736 2.938
+128 268435456 68719476736 2.904
+128 268435456 68719476736 3.253
+128 268435456 68719476736 2.951
+128 268435456 68719476736 3.005
+128 268435456 68719476736 3.074
+128 268435456 68719476736 2.920
+128 268435456 68719476736 3.008
+128 268435456 68719476736 2.851
+128 268435456 68719476736 2.925
+128 268435456 68719476736 2.994
+128 268435456 68719476736 2.944
+128 268435456 68719476736 2.926
+128 268435456 68719476736 2.891
+128 268435456 68719476736 2.995
+128 268435456 68719476736 2.895
+128 536870912 68719476736 3.487
+128 536870912 68719476736 3.378
+128 536870912 68719476736 3.424
+128 536870912 68719476736 3.351
+128 536870912 68719476736 3.127
+128 536870912 68719476736 3.409
+128 536870912 68719476736 3.135
+128 536870912 68719476736 3.243
+128 536870912 68719476736 3.628
+128 536870912 68719476736 3.811
+128 536870912 68719476736 3.252
+128 536870912 68719476736 3.697
+128 536870912 68719476736 3.744
+128 536870912 68719476736 3.340
+128 536870912 68719476736 3.049
+128 536870912 68719476736 3.753
+128 536870912 68719476736 3.253
+128 536870912 68719476736 3.040
+128 536870912 68719476736 3.409
+128 536870912 68719476736 3.281
+128 1073741824 68719476736 3.065
+128 1073741824 68719476736 3.249
+128 1073741824 68719476736 3.274
+128 1073741824 68719476736 3.351
+128 1073741824 68719476736 3.030
+128 1073741824 68719476736 3.177
+128 1073741824 68719476736 3.438
+128 1073741824 68719476736 3.133
+128 1073741824 68719476736 3.139
+128 1073741824 68719476736 3.374
+128 1073741824 68719476736 3.368
+128 1073741824 68719476736 3.325
+128 1073741824 68719476736 3.626
+128 1073741824 68719476736 3.943
+128 1073741824 68719476736 3.532
+128 1073741824 68719476736 3.109
+128 1073741824 68719476736 3.462
+128 1073741824 68719476736 3.313
+128 1073741824 68719476736 3.991
+128 1073741824 68719476736 3.177
+Benchmark chunk sizes for pugz...
+128 4194304 68719476736 12.264
+128 4194304 68719476736 12.198
+128 4194304 68719476736 12.332
+128 4194304 68719476736 12.344
+128 4194304 68719476736 12.249
+128 4194304 68719476736 12.549
+128 4194304 68719476736 12.267
+128 4194304 68719476736 12.500
+128 4194304 68719476736 12.395
+128 4194304 68719476736 12.505
+128 4194304 68719476736 12.292
+128 4194304 68719476736 12.508
+128 4194304 68719476736 12.452
+128 4194304 68719476736 12.415
+128 4194304 68719476736 12.260
+128 4194304 68719476736 12.434
+128 4194304 68719476736 12.460
+128 4194304 68719476736 12.399
+128 4194304 68719476736 12.255
+128 4194304 68719476736 12.450
+128 8388608 68719476736 9.743
+128 8388608 68719476736 9.539
+128 8388608 68719476736 9.608
+128 8388608 68719476736 9.581
+128 8388608 68719476736 9.601
+128 8388608 68719476736 9.629
+128 8388608 68719476736 9.507
+128 8388608 68719476736 9.694
+128 8388608 68719476736 9.489
+128 8388608 68719476736 9.593
+128 8388608 68719476736 9.626
+128 8388608 68719476736 9.760
+128 8388608 68719476736 9.432
+128 8388608 68719476736 9.641
+128 8388608 68719476736 9.457
+128 8388608 68719476736 9.584
+128 8388608 68719476736 9.742
+128 8388608 68719476736 9.817
+128 8388608 68719476736 9.884
+128 8388608 68719476736 9.429
+128 16777216 68719476736 8.371
+128 16777216 68719476736 8.267
+128 16777216 68719476736 8.230
+128 16777216 68719476736 8.356
+128 16777216 68719476736 8.276
+128 16777216 68719476736 8.294
+128 16777216 68719476736 8.107
+128 16777216 68719476736 8.338
+128 16777216 68719476736 8.124
+128 16777216 68719476736 8.278
+128 16777216 68719476736 8.296
+128 16777216 68719476736 8.265
+128 16777216 68719476736 8.238
+128 16777216 68719476736 8.178
+128 16777216 68719476736 8.408
+128 16777216 68719476736 8.325
+128 16777216 68719476736 8.296
+128 16777216 68719476736 8.295
+128 16777216 68719476736 8.314
+128 16777216 68719476736 8.251
+128 33554432 68719476736 7.656
+128 33554432 68719476736 7.688
+128 33554432 68719476736 7.566
+128 33554432 68719476736 7.827
+128 33554432 68719476736 7.644
+128 33554432 68719476736 7.600
+128 33554432 68719476736 7.644
+128 33554432 68719476736 7.848
+128 33554432 68719476736 7.632
+128 33554432 68719476736 7.584
+128 33554432 68719476736 7.618
+128 33554432 68719476736 7.698
+128 33554432 68719476736 7.638
+128 33554432 68719476736 7.691
+128 33554432 68719476736 7.827
+128 33554432 68719476736 7.922
+128 33554432 68719476736 8.009
+128 33554432 68719476736 7.498
+128 33554432 68719476736 7.686
+128 33554432 68719476736 7.722
+128 67108864 68719476736 7.435
+128 67108864 68719476736 7.512
+128 67108864 68719476736 7.405
+128 67108864 68719476736 7.866
+128 67108864 68719476736 7.368
+128 67108864 68719476736 7.471
+128 67108864 68719476736 7.385
+128 67108864 68719476736 7.431
+128 67108864 68719476736 7.420
+128 67108864 68719476736 7.486
+128 67108864 68719476736 7.362
+128 67108864 68719476736 7.435
+128 67108864 68719476736 7.437
+128 67108864 68719476736 7.477
+128 67108864 68719476736 7.571
+128 67108864 68719476736 7.456
+128 67108864 68719476736 7.782
+128 67108864 68719476736 7.693
+128 67108864 68719476736 7.582
+128 67108864 68719476736 7.397
+128 134217728 68719476736 7.609
+128 134217728 68719476736 7.679
+128 134217728 68719476736 7.313
+128 134217728 68719476736 7.614
+128 134217728 68719476736 7.393
+128 134217728 68719476736 7.593
+128 134217728 68719476736 7.586
+128 134217728 68719476736 7.245
+128 134217728 68719476736 7.507
+128 134217728 68719476736 7.661
+128 134217728 68719476736 7.339
+128 134217728 68719476736 7.536
+128 134217728 68719476736 7.807
+128 134217728 68719476736 7.447
+128 134217728 68719476736 7.316
+128 134217728 68719476736 7.389
+128 134217728 68719476736 7.446
+128 134217728 68719476736 7.794
+128 134217728 68719476736 7.681
+128 134217728 68719476736 7.444
+128 268435456 68719476736 7.968
+128 268435456 68719476736 7.639
+128 268435456 68719476736 7.747
+128 268435456 68719476736 7.872
+128 268435456 68719476736 7.519
+128 268435456 68719476736 7.497
+128 268435456 68719476736 7.609
+128 268435456 68719476736 7.855
+128 268435456 68719476736 7.636
+128 268435456 68719476736 7.849
+128 268435456 68719476736 7.496
+128 268435456 68719476736 7.717
+128 268435456 68719476736 7.565
+128 268435456 68719476736 7.434
+128 268435456 68719476736 7.592
+128 268435456 68719476736 7.819
+128 268435456 68719476736 7.507
+128 268435456 68719476736 7.630
+128 268435456 68719476736 7.533
+128 268435456 68719476736 7.337
+Encountered error code 124 when executing pugz -t 128 -l -s 524288 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 524288 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 524288 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 524288 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 524288 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 524288 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 524288 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 524288 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 524288 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 524288 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 524288 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 524288 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 524288 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 524288 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 524288 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 524288 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 524288 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 524288 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 524288 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 524288 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 1048576 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 1048576 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 1048576 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 1048576 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 1048576 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 1048576 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 1048576 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 1048576 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 1048576 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 1048576 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 1048576 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 1048576 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 1048576 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 1048576 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 1048576 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 1048576 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 1048576 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 1048576 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 1048576 -u
+Encountered error code 124 when executing pugz -t 128 -l -s 1048576 -u
+[2026-12-21T23:35:52+01:00] Bundle benchmark results into a TAR...

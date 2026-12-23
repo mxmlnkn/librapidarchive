@@ -1,0 +1,501 @@
+# compressor decompressor parallelization dataSize/B runtime/s compressedDataSize/B
+lz4;lz4;1;423915520;0.343;200693279
+lz4;lz4;1;423915520;0.347;200693279
+lz4;lz4;1;423915520;0.346;200693279
+lz4;lz4;1;423915520;0.346;200693279
+lz4;lz4;1;423915520;0.347;200693279
+lz4;lz4;1;423915520;0.349;200693279
+lz4;lz4;1;423915520;0.342;200693279
+lz4;lz4;1;423915520;0.346;200693279
+lz4;lz4;1;423915520;0.347;200693279
+lz4;lz4;1;423915520;0.347;200693279
+lz4;lz4;1;423915520;0.345;200693279
+lz4;lz4;1;423915520;0.344;200693279
+lz4;lz4;1;423915520;0.349;200693279
+lz4;lz4;1;423915520;0.345;200693279
+lz4;lz4;1;423915520;0.346;200693279
+lz4;lz4;1;423915520;0.346;200693279
+lz4;lz4;1;423915520;0.345;200693279
+lz4;lz4;1;423915520;0.346;200693279
+lz4;lz4;1;423915520;0.345;200693279
+lz4;lz4;1;423915520;0.345;200693279
+bzip2;lbzip2 -k -c -n 1;1;423915520;9.163;109150826
+bzip2;lbzip2 -k -c -n 1;1;423915520;9.529;109150826
+bzip2;lbzip2 -k -c -n 1;1;423915520;9.519;109150826
+bzip2;lbzip2 -k -c -n 1;1;423915520;9.535;109150826
+bzip2;lbzip2 -k -c -n 1;1;423915520;9.515;109150826
+bzip2;lbzip2 -k -c -n 1;1;423915520;9.513;109150826
+bzip2;lbzip2 -k -c -n 1;1;423915520;9.133;109150826
+bzip2;lbzip2 -k -c -n 1;1;423915520;9.526;109150826
+bzip2;lbzip2 -k -c -n 1;1;423915520;9.517;109150826
+bzip2;lbzip2 -k -c -n 1;1;423915520;9.142;109150826
+bzip2;lbzip2 -k -c -n 1;1;423915520;9.150;109150826
+bzip2;lbzip2 -k -c -n 1;1;423915520;9.517;109150826
+bzip2;lbzip2 -k -c -n 1;1;423915520;9.146;109150826
+bzip2;lbzip2 -k -c -n 1;1;423915520;9.529;109150826
+bzip2;lbzip2 -k -c -n 1;1;423915520;9.507;109150826
+bzip2;lbzip2 -k -c -n 1;1;423915520;9.162;109150826
+bzip2;lbzip2 -k -c -n 1;1;423915520;9.514;109150826
+bzip2;lbzip2 -k -c -n 1;1;423915520;9.530;109150826
+bzip2;lbzip2 -k -c -n 1;1;423915520;9.154;109150826
+bzip2;lbzip2 -k -c -n 1;1;423915520;9.159;109150826
+gzip;rapidgzip -o /dev/null -P 1;1;423915520;0.735;136476283
+gzip;rapidgzip -o /dev/null -P 1;1;423915520;0.734;136476283
+gzip;rapidgzip -o /dev/null -P 1;1;423915520;0.730;136476283
+gzip;rapidgzip -o /dev/null -P 1;1;423915520;0.731;136476283
+gzip;rapidgzip -o /dev/null -P 1;1;423915520;0.730;136476283
+gzip;rapidgzip -o /dev/null -P 1;1;423915520;0.729;136476283
+gzip;rapidgzip -o /dev/null -P 1;1;423915520;0.729;136476283
+gzip;rapidgzip -o /dev/null -P 1;1;423915520;0.731;136476283
+gzip;rapidgzip -o /dev/null -P 1;1;423915520;0.727;136476283
+gzip;rapidgzip -o /dev/null -P 1;1;423915520;0.730;136476283
+gzip;rapidgzip -o /dev/null -P 1;1;423915520;0.731;136476283
+gzip;rapidgzip -o /dev/null -P 1;1;423915520;0.729;136476283
+gzip;rapidgzip -o /dev/null -P 1;1;423915520;0.732;136476283
+gzip;rapidgzip -o /dev/null -P 1;1;423915520;0.728;136476283
+gzip;rapidgzip -o /dev/null -P 1;1;423915520;0.730;136476283
+gzip;rapidgzip -o /dev/null -P 1;1;423915520;0.730;136476283
+gzip;rapidgzip -o /dev/null -P 1;1;423915520;0.726;136476283
+gzip;rapidgzip -o /dev/null -P 1;1;423915520;0.728;136476283
+gzip;rapidgzip -o /dev/null -P 1;1;423915520;0.730;136476283
+gzip;rapidgzip -o /dev/null -P 1;1;423915520;0.732;136476283
+gzip;rapidgzip -o /dev/null -P 1 --import-index;1;423915520;0.747;136476283
+gzip;rapidgzip -o /dev/null -P 1 --import-index;1;423915520;0.742;136476283
+gzip;rapidgzip -o /dev/null -P 1 --import-index;1;423915520;0.741;136476283
+gzip;rapidgzip -o /dev/null -P 1 --import-index;1;423915520;0.744;136476283
+gzip;rapidgzip -o /dev/null -P 1 --import-index;1;423915520;0.743;136476283
+gzip;rapidgzip -o /dev/null -P 1 --import-index;1;423915520;0.743;136476283
+gzip;rapidgzip -o /dev/null -P 1 --import-index;1;423915520;0.745;136476283
+gzip;rapidgzip -o /dev/null -P 1 --import-index;1;423915520;0.746;136476283
+gzip;rapidgzip -o /dev/null -P 1 --import-index;1;423915520;0.743;136476283
+gzip;rapidgzip -o /dev/null -P 1 --import-index;1;423915520;0.748;136476283
+gzip;rapidgzip -o /dev/null -P 1 --import-index;1;423915520;0.746;136476283
+gzip;rapidgzip -o /dev/null -P 1 --import-index;1;423915520;0.747;136476283
+gzip;rapidgzip -o /dev/null -P 1 --import-index;1;423915520;0.745;136476283
+gzip;rapidgzip -o /dev/null -P 1 --import-index;1;423915520;0.746;136476283
+gzip;rapidgzip -o /dev/null -P 1 --import-index;1;423915520;0.742;136476283
+gzip;rapidgzip -o /dev/null -P 1 --import-index;1;423915520;0.746;136476283
+gzip;rapidgzip -o /dev/null -P 1 --import-index;1;423915520;0.747;136476283
+gzip;rapidgzip -o /dev/null -P 1 --import-index;1;423915520;0.740;136476283
+gzip;rapidgzip -o /dev/null -P 1 --import-index;1;423915520;0.748;136476283
+gzip;rapidgzip -o /dev/null -P 1 --import-index;1;423915520;0.747;136476283
+gzip;bgzip -k -c --threads 1;1;423915520;2.694;136476283
+gzip;bgzip -k -c --threads 1;1;423915520;1.476;136476283
+gzip;bgzip -k -c --threads 1;1;423915520;2.352;136476283
+gzip;bgzip -k -c --threads 1;1;423915520;1.952;136476283
+gzip;bgzip -k -c --threads 1;1;423915520;1.466;136476283
+gzip;bgzip -k -c --threads 1;1;423915520;2.532;136476283
+gzip;bgzip -k -c --threads 1;1;423915520;1.466;136476283
+gzip;bgzip -k -c --threads 1;1;423915520;2.217;136476283
+gzip;bgzip -k -c --threads 1;1;423915520;1.469;136476283
+gzip;bgzip -k -c --threads 1;1;423915520;1.476;136476283
+gzip;bgzip -k -c --threads 1;1;423915520;1.799;136476283
+gzip;bgzip -k -c --threads 1;1;423915520;1.706;136476283
+gzip;bgzip -k -c --threads 1;1;423915520;1.647;136476283
+gzip;bgzip -k -c --threads 1;1;423915520;1.634;136476283
+gzip;bgzip -k -c --threads 1;1;423915520;1.514;136476283
+gzip;bgzip -k -c --threads 1;1;423915520;1.959;136476283
+gzip;bgzip -k -c --threads 1;1;423915520;1.470;136476283
+gzip;bgzip -k -c --threads 1;1;423915520;2.781;136476283
+gzip;bgzip -k -c --threads 1;1;423915520;2.860;136476283
+gzip;bgzip -k -c --threads 1;1;423915520;1.618;136476283
+bgzip;bgzip -k -c --threads 1;1;423915520;2.411;142005699
+bgzip;bgzip -k -c --threads 1;1;423915520;1.609;142005699
+bgzip;bgzip -k -c --threads 1;1;423915520;1.462;142005699
+bgzip;bgzip -k -c --threads 1;1;423915520;1.466;142005699
+bgzip;bgzip -k -c --threads 1;1;423915520;2.037;142005699
+bgzip;bgzip -k -c --threads 1;1;423915520;1.465;142005699
+bgzip;bgzip -k -c --threads 1;1;423915520;1.884;142005699
+bgzip;bgzip -k -c --threads 1;1;423915520;1.742;142005699
+bgzip;bgzip -k -c --threads 1;1;423915520;1.979;142005699
+bgzip;bgzip -k -c --threads 1;1;423915520;1.672;142005699
+bgzip;bgzip -k -c --threads 1;1;423915520;1.707;142005699
+bgzip;bgzip -k -c --threads 1;1;423915520;1.465;142005699
+bgzip;bgzip -k -c --threads 1;1;423915520;1.661;142005699
+bgzip;bgzip -k -c --threads 1;1;423915520;1.771;142005699
+bgzip;bgzip -k -c --threads 1;1;423915520;1.468;142005699
+bgzip;bgzip -k -c --threads 1;1;423915520;1.481;142005699
+bgzip;bgzip -k -c --threads 1;1;423915520;1.467;142005699
+bgzip;bgzip -k -c --threads 1;1;423915520;1.515;142005699
+bgzip;bgzip -k -c --threads 1;1;423915520;1.476;142005699
+bgzip;bgzip -k -c --threads 1;1;423915520;1.781;142005699
+gzip;igzip -k -f -o /dev/null;1;423915520;0.649;136476283
+gzip;igzip -k -f -o /dev/null;1;423915520;0.646;136476283
+gzip;igzip -k -f -o /dev/null;1;423915520;0.647;136476283
+gzip;igzip -k -f -o /dev/null;1;423915520;0.649;136476283
+gzip;igzip -k -f -o /dev/null;1;423915520;0.646;136476283
+gzip;igzip -k -f -o /dev/null;1;423915520;0.649;136476283
+gzip;igzip -k -f -o /dev/null;1;423915520;0.648;136476283
+gzip;igzip -k -f -o /dev/null;1;423915520;0.648;136476283
+gzip;igzip -k -f -o /dev/null;1;423915520;0.647;136476283
+gzip;igzip -k -f -o /dev/null;1;423915520;0.648;136476283
+gzip;igzip -k -f -o /dev/null;1;423915520;0.645;136476283
+gzip;igzip -k -f -o /dev/null;1;423915520;0.647;136476283
+gzip;igzip -k -f -o /dev/null;1;423915520;0.647;136476283
+gzip;igzip -k -f -o /dev/null;1;423915520;0.645;136476283
+gzip;igzip -k -f -o /dev/null;1;423915520;0.648;136476283
+gzip;igzip -k -f -o /dev/null;1;423915520;0.644;136476283
+gzip;igzip -k -f -o /dev/null;1;423915520;0.649;136476283
+gzip;igzip -k -f -o /dev/null;1;423915520;0.647;136476283
+gzip;igzip -k -f -o /dev/null;1;423915520;0.647;136476283
+gzip;igzip -k -f -o /dev/null;1;423915520;0.649;136476283
+zstd;zstd -o /dev/null;1;423915520;0.556;132453027
+zstd;zstd -o /dev/null;1;423915520;0.815;132453027
+zstd;zstd -o /dev/null;1;423915520;0.551;132453027
+zstd;zstd -o /dev/null;1;423915520;1.097;132453027
+zstd;zstd -o /dev/null;1;423915520;0.697;132453027
+zstd;zstd -o /dev/null;1;423915520;1.048;132453027
+zstd;zstd -o /dev/null;1;423915520;0.549;132453027
+zstd;zstd -o /dev/null;1;423915520;0.637;132453027
+zstd;zstd -o /dev/null;1;423915520;0.635;132453027
+zstd;zstd -o /dev/null;1;423915520;1.025;132453027
+zstd;zstd -o /dev/null;1;423915520;0.875;132453027
+zstd;zstd -o /dev/null;1;423915520;0.546;132453027
+zstd;zstd -o /dev/null;1;423915520;0.969;132453027
+zstd;zstd -o /dev/null;1;423915520;0.550;132453027
+zstd;zstd -o /dev/null;1;423915520;0.768;132453027
+zstd;zstd -o /dev/null;1;423915520;0.545;132453027
+zstd;zstd -o /dev/null;1;423915520;1.491;132453027
+zstd;zstd -o /dev/null;1;423915520;0.549;132453027
+zstd;zstd -o /dev/null;1;423915520;0.734;132453027
+zstd;zstd -o /dev/null;1;423915520;0.739;132453027
+zstd;pzstd -o /dev/null -p 1;1;423915520;0.546;132453027
+zstd;pzstd -o /dev/null -p 1;1;423915520;0.543;132453027
+zstd;pzstd -o /dev/null -p 1;1;423915520;0.549;132453027
+zstd;pzstd -o /dev/null -p 1;1;423915520;0.546;132453027
+zstd;pzstd -o /dev/null -p 1;1;423915520;0.537;132453027
+zstd;pzstd -o /dev/null -p 1;1;423915520;0.546;132453027
+zstd;pzstd -o /dev/null -p 1;1;423915520;0.548;132453027
+zstd;pzstd -o /dev/null -p 1;1;423915520;0.549;132453027
+zstd;pzstd -o /dev/null -p 1;1;423915520;0.542;132453027
+zstd;pzstd -o /dev/null -p 1;1;423915520;0.546;132453027
+zstd;pzstd -o /dev/null -p 1;1;423915520;0.541;132453027
+zstd;pzstd -o /dev/null -p 1;1;423915520;0.537;132453027
+zstd;pzstd -o /dev/null -p 1;1;423915520;0.551;132453027
+zstd;pzstd -o /dev/null -p 1;1;423915520;0.539;132453027
+zstd;pzstd -o /dev/null -p 1;1;423915520;0.545;132453027
+zstd;pzstd -o /dev/null -p 1;1;423915520;0.542;132453027
+zstd;pzstd -o /dev/null -p 1;1;423915520;0.542;132453027
+zstd;pzstd -o /dev/null -p 1;1;423915520;0.546;132453027
+zstd;pzstd -o /dev/null -p 1;1;423915520;0.545;132453027
+zstd;pzstd -o /dev/null -p 1;1;423915520;0.544;132453027
+pzstd;pzstd -o /dev/null -p 1;1;423915520;0.548;133148856
+pzstd;pzstd -o /dev/null -p 1;1;423915520;0.544;133148856
+pzstd;pzstd -o /dev/null -p 1;1;423915520;0.547;133148856
+pzstd;pzstd -o /dev/null -p 1;1;423915520;0.543;133148856
+pzstd;pzstd -o /dev/null -p 1;1;423915520;0.546;133148856
+pzstd;pzstd -o /dev/null -p 1;1;423915520;0.544;133148856
+pzstd;pzstd -o /dev/null -p 1;1;423915520;0.550;133148856
+pzstd;pzstd -o /dev/null -p 1;1;423915520;0.546;133148856
+pzstd;pzstd -o /dev/null -p 1;1;423915520;0.541;133148856
+pzstd;pzstd -o /dev/null -p 1;1;423915520;0.541;133148856
+pzstd;pzstd -o /dev/null -p 1;1;423915520;0.541;133148856
+pzstd;pzstd -o /dev/null -p 1;1;423915520;0.544;133148856
+pzstd;pzstd -o /dev/null -p 1;1;423915520;0.548;133148856
+pzstd;pzstd -o /dev/null -p 1;1;423915520;0.539;133148856
+pzstd;pzstd -o /dev/null -p 1;1;423915520;0.539;133148856
+pzstd;pzstd -o /dev/null -p 1;1;423915520;0.545;133148856
+pzstd;pzstd -o /dev/null -p 1;1;423915520;0.547;133148856
+pzstd;pzstd -o /dev/null -p 1;1;423915520;0.543;133148856
+pzstd;pzstd -o /dev/null -p 1;1;423915520;0.542;133148856
+pzstd;pzstd -o /dev/null -p 1;1;423915520;0.550;133148856
+pzstd;pzstd -o /dev/null -p 1 --no-check;1;423915520;0.546;133148856
+pzstd;pzstd -o /dev/null -p 1 --no-check;1;423915520;0.544;133148856
+pzstd;pzstd -o /dev/null -p 1 --no-check;1;423915520;0.543;133148856
+pzstd;pzstd -o /dev/null -p 1 --no-check;1;423915520;0.543;133148856
+pzstd;pzstd -o /dev/null -p 1 --no-check;1;423915520;0.544;133148856
+pzstd;pzstd -o /dev/null -p 1 --no-check;1;423915520;0.548;133148856
+pzstd;pzstd -o /dev/null -p 1 --no-check;1;423915520;0.546;133148856
+pzstd;pzstd -o /dev/null -p 1 --no-check;1;423915520;0.540;133148856
+pzstd;pzstd -o /dev/null -p 1 --no-check;1;423915520;0.545;133148856
+pzstd;pzstd -o /dev/null -p 1 --no-check;1;423915520;0.546;133148856
+pzstd;pzstd -o /dev/null -p 1 --no-check;1;423915520;0.544;133148856
+pzstd;pzstd -o /dev/null -p 1 --no-check;1;423915520;0.541;133148856
+pzstd;pzstd -o /dev/null -p 1 --no-check;1;423915520;0.540;133148856
+pzstd;pzstd -o /dev/null -p 1 --no-check;1;423915520;0.537;133148856
+pzstd;pzstd -o /dev/null -p 1 --no-check;1;423915520;0.542;133148856
+pzstd;pzstd -o /dev/null -p 1 --no-check;1;423915520;0.547;133148856
+pzstd;pzstd -o /dev/null -p 1 --no-check;1;423915520;0.545;133148856
+pzstd;pzstd -o /dev/null -p 1 --no-check;1;423915520;0.541;133148856
+pzstd;pzstd -o /dev/null -p 1 --no-check;1;423915520;0.542;133148856
+pzstd;pzstd -o /dev/null -p 1 --no-check;1;423915520;0.544;133148856
+bzip2;lbzip2 -k -c -n 16;16;6782648320;10.437;1746413216
+bzip2;lbzip2 -k -c -n 16;16;6782648320;10.189;1746413216
+bzip2;lbzip2 -k -c -n 16;16;6782648320;10.325;1746413216
+bzip2;lbzip2 -k -c -n 16;16;6782648320;10.082;1746413216
+bzip2;lbzip2 -k -c -n 16;16;6782648320;10.027;1746413216
+bzip2;lbzip2 -k -c -n 16;16;6782648320;10.170;1746413216
+bzip2;lbzip2 -k -c -n 16;16;6782648320;10.058;1746413216
+bzip2;lbzip2 -k -c -n 16;16;6782648320;10.091;1746413216
+bzip2;lbzip2 -k -c -n 16;16;6782648320;9.915;1746413216
+bzip2;lbzip2 -k -c -n 16;16;6782648320;10.070;1746413216
+bzip2;lbzip2 -k -c -n 16;16;6782648320;10.341;1746413216
+bzip2;lbzip2 -k -c -n 16;16;6782648320;10.186;1746413216
+bzip2;lbzip2 -k -c -n 16;16;6782648320;10.181;1746413216
+bzip2;lbzip2 -k -c -n 16;16;6782648320;10.074;1746413216
+bzip2;lbzip2 -k -c -n 16;16;6782648320;10.202;1746413216
+bzip2;lbzip2 -k -c -n 16;16;6782648320;10.130;1746413216
+bzip2;lbzip2 -k -c -n 16;16;6782648320;10.082;1746413216
+bzip2;lbzip2 -k -c -n 16;16;6782648320;10.100;1746413216
+bzip2;lbzip2 -k -c -n 16;16;6782648320;10.345;1746413216
+bzip2;lbzip2 -k -c -n 16;16;6782648320;10.141;1746413216
+gzip;rapidgzip -o /dev/null -P 16;16;6782648320;1.294;2183487360
+gzip;rapidgzip -o /dev/null -P 16;16;6782648320;1.357;2183487360
+gzip;rapidgzip -o /dev/null -P 16;16;6782648320;1.308;2183487360
+gzip;rapidgzip -o /dev/null -P 16;16;6782648320;1.278;2183487360
+gzip;rapidgzip -o /dev/null -P 16;16;6782648320;1.312;2183487360
+gzip;rapidgzip -o /dev/null -P 16;16;6782648320;1.283;2183487360
+gzip;rapidgzip -o /dev/null -P 16;16;6782648320;1.294;2183487360
+gzip;rapidgzip -o /dev/null -P 16;16;6782648320;1.295;2183487360
+gzip;rapidgzip -o /dev/null -P 16;16;6782648320;1.294;2183487360
+gzip;rapidgzip -o /dev/null -P 16;16;6782648320;1.310;2183487360
+gzip;rapidgzip -o /dev/null -P 16;16;6782648320;1.332;2183487360
+gzip;rapidgzip -o /dev/null -P 16;16;6782648320;1.363;2183487360
+gzip;rapidgzip -o /dev/null -P 16;16;6782648320;1.275;2183487360
+gzip;rapidgzip -o /dev/null -P 16;16;6782648320;1.293;2183487360
+gzip;rapidgzip -o /dev/null -P 16;16;6782648320;1.329;2183487360
+gzip;rapidgzip -o /dev/null -P 16;16;6782648320;1.345;2183487360
+gzip;rapidgzip -o /dev/null -P 16;16;6782648320;1.307;2183487360
+gzip;rapidgzip -o /dev/null -P 16;16;6782648320;1.302;2183487360
+gzip;rapidgzip -o /dev/null -P 16;16;6782648320;1.312;2183487360
+gzip;rapidgzip -o /dev/null -P 16;16;6782648320;1.328;2183487360
+gzip;rapidgzip -o /dev/null -P 16 --import-index;16;6782648320;0.943;2183487360
+gzip;rapidgzip -o /dev/null -P 16 --import-index;16;6782648320;0.914;2183487360
+gzip;rapidgzip -o /dev/null -P 16 --import-index;16;6782648320;0.909;2183487360
+gzip;rapidgzip -o /dev/null -P 16 --import-index;16;6782648320;0.899;2183487360
+gzip;rapidgzip -o /dev/null -P 16 --import-index;16;6782648320;0.887;2183487360
+gzip;rapidgzip -o /dev/null -P 16 --import-index;16;6782648320;0.890;2183487360
+gzip;rapidgzip -o /dev/null -P 16 --import-index;16;6782648320;0.901;2183487360
+gzip;rapidgzip -o /dev/null -P 16 --import-index;16;6782648320;0.909;2183487360
+gzip;rapidgzip -o /dev/null -P 16 --import-index;16;6782648320;0.903;2183487360
+gzip;rapidgzip -o /dev/null -P 16 --import-index;16;6782648320;0.929;2183487360
+gzip;rapidgzip -o /dev/null -P 16 --import-index;16;6782648320;0.893;2183487360
+gzip;rapidgzip -o /dev/null -P 16 --import-index;16;6782648320;0.934;2183487360
+gzip;rapidgzip -o /dev/null -P 16 --import-index;16;6782648320;0.908;2183487360
+gzip;rapidgzip -o /dev/null -P 16 --import-index;16;6782648320;0.895;2183487360
+gzip;rapidgzip -o /dev/null -P 16 --import-index;16;6782648320;0.891;2183487360
+gzip;rapidgzip -o /dev/null -P 16 --import-index;16;6782648320;0.883;2183487360
+gzip;rapidgzip -o /dev/null -P 16 --import-index;16;6782648320;0.893;2183487360
+gzip;rapidgzip -o /dev/null -P 16 --import-index;16;6782648320;0.905;2183487360
+gzip;rapidgzip -o /dev/null -P 16 --import-index;16;6782648320;0.894;2183487360
+gzip;rapidgzip -o /dev/null -P 16 --import-index;16;6782648320;0.875;2183487360
+gzip;bgzip -k -c --threads 16;16;6782648320;24.467;2183487360
+gzip;bgzip -k -c --threads 16;16;6782648320;23.604;2183487360
+gzip;bgzip -k -c --threads 16;16;6782648320;23.408;2183487360
+gzip;bgzip -k -c --threads 16;16;6782648320;25.251;2183487360
+gzip;bgzip -k -c --threads 16;16;6782648320;24.212;2183487360
+gzip;bgzip -k -c --threads 16;16;6782648320;23.772;2183487360
+gzip;bgzip -k -c --threads 16;16;6782648320;24.104;2183487360
+gzip;bgzip -k -c --threads 16;16;6782648320;23.141;2183487360
+gzip;bgzip -k -c --threads 16;16;6782648320;23.250;2183487360
+gzip;bgzip -k -c --threads 16;16;6782648320;24.518;2183487360
+gzip;bgzip -k -c --threads 16;16;6782648320;23.831;2183487360
+gzip;bgzip -k -c --threads 16;16;6782648320;23.388;2183487360
+gzip;bgzip -k -c --threads 16;16;6782648320;23.322;2183487360
+gzip;bgzip -k -c --threads 16;16;6782648320;24.415;2183487360
+gzip;bgzip -k -c --threads 16;16;6782648320;24.319;2183487360
+gzip;bgzip -k -c --threads 16;16;6782648320;23.814;2183487360
+gzip;bgzip -k -c --threads 16;16;6782648320;24.527;2183487360
+gzip;bgzip -k -c --threads 16;16;6782648320;23.850;2183487360
+gzip;bgzip -k -c --threads 16;16;6782648320;23.396;2183487360
+gzip;bgzip -k -c --threads 16;16;6782648320;24.523;2183487360
+bgzip;bgzip -k -c --threads 16;16;6782648320;3.096;2272087128
+bgzip;bgzip -k -c --threads 16;16;6782648320;2.385;2272087128
+bgzip;bgzip -k -c --threads 16;16;6782648320;2.239;2272087128
+bgzip;bgzip -k -c --threads 16;16;6782648320;2.321;2272087128
+bgzip;bgzip -k -c --threads 16;16;6782648320;2.603;2272087128
+bgzip;bgzip -k -c --threads 16;16;6782648320;2.175;2272087128
+bgzip;bgzip -k -c --threads 16;16;6782648320;3.420;2272087128
+bgzip;bgzip -k -c --threads 16;16;6782648320;2.177;2272087128
+bgzip;bgzip -k -c --threads 16;16;6782648320;2.477;2272087128
+bgzip;bgzip -k -c --threads 16;16;6782648320;2.194;2272087128
+bgzip;bgzip -k -c --threads 16;16;6782648320;2.949;2272087128
+bgzip;bgzip -k -c --threads 16;16;6782648320;2.961;2272087128
+bgzip;bgzip -k -c --threads 16;16;6782648320;2.921;2272087128
+bgzip;bgzip -k -c --threads 16;16;6782648320;2.893;2272087128
+bgzip;bgzip -k -c --threads 16;16;6782648320;2.558;2272087128
+bgzip;bgzip -k -c --threads 16;16;6782648320;2.170;2272087128
+bgzip;bgzip -k -c --threads 16;16;6782648320;2.199;2272087128
+bgzip;bgzip -k -c --threads 16;16;6782648320;2.321;2272087128
+bgzip;bgzip -k -c --threads 16;16;6782648320;2.367;2272087128
+bgzip;bgzip -k -c --threads 16;16;6782648320;2.153;2272087128
+zstd;pzstd -o /dev/null -p 16;16;6782648320;7.649;2119474761
+zstd;pzstd -o /dev/null -p 16;16;6782648320;7.596;2119474761
+zstd;pzstd -o /dev/null -p 16;16;6782648320;7.638;2119474761
+zstd;pzstd -o /dev/null -p 16;16;6782648320;7.647;2119474761
+zstd;pzstd -o /dev/null -p 16;16;6782648320;7.645;2119474761
+zstd;pzstd -o /dev/null -p 16;16;6782648320;7.761;2119474761
+zstd;pzstd -o /dev/null -p 16;16;6782648320;7.577;2119474761
+zstd;pzstd -o /dev/null -p 16;16;6782648320;7.673;2119474761
+zstd;pzstd -o /dev/null -p 16;16;6782648320;7.746;2119474761
+zstd;pzstd -o /dev/null -p 16;16;6782648320;7.662;2119474761
+zstd;pzstd -o /dev/null -p 16;16;6782648320;7.655;2119474761
+zstd;pzstd -o /dev/null -p 16;16;6782648320;7.556;2119474761
+zstd;pzstd -o /dev/null -p 16;16;6782648320;7.794;2119474761
+zstd;pzstd -o /dev/null -p 16;16;6782648320;7.739;2119474761
+zstd;pzstd -o /dev/null -p 16;16;6782648320;7.711;2119474761
+zstd;pzstd -o /dev/null -p 16;16;6782648320;7.651;2119474761
+zstd;pzstd -o /dev/null -p 16;16;6782648320;7.694;2119474761
+zstd;pzstd -o /dev/null -p 16;16;6782648320;7.638;2119474761
+zstd;pzstd -o /dev/null -p 16;16;6782648320;7.724;2119474761
+zstd;pzstd -o /dev/null -p 16;16;6782648320;7.735;2119474761
+pzstd;pzstd -o /dev/null -p 16;16;6782648320;1.033;2130787185
+pzstd;pzstd -o /dev/null -p 16;16;6782648320;1.057;2130787185
+pzstd;pzstd -o /dev/null -p 16;16;6782648320;0.998;2130787185
+pzstd;pzstd -o /dev/null -p 16;16;6782648320;1.030;2130787185
+pzstd;pzstd -o /dev/null -p 16;16;6782648320;1.007;2130787185
+pzstd;pzstd -o /dev/null -p 16;16;6782648320;1.004;2130787185
+pzstd;pzstd -o /dev/null -p 16;16;6782648320;1.010;2130787185
+pzstd;pzstd -o /dev/null -p 16;16;6782648320;1.010;2130787185
+pzstd;pzstd -o /dev/null -p 16;16;6782648320;0.950;2130787185
+pzstd;pzstd -o /dev/null -p 16;16;6782648320;0.964;2130787185
+pzstd;pzstd -o /dev/null -p 16;16;6782648320;1.015;2130787185
+pzstd;pzstd -o /dev/null -p 16;16;6782648320;0.973;2130787185
+pzstd;pzstd -o /dev/null -p 16;16;6782648320;0.985;2130787185
+pzstd;pzstd -o /dev/null -p 16;16;6782648320;0.959;2130787185
+pzstd;pzstd -o /dev/null -p 16;16;6782648320;0.936;2130787185
+pzstd;pzstd -o /dev/null -p 16;16;6782648320;0.967;2130787185
+pzstd;pzstd -o /dev/null -p 16;16;6782648320;0.990;2130787185
+pzstd;pzstd -o /dev/null -p 16;16;6782648320;0.969;2130787185
+pzstd;pzstd -o /dev/null -p 16;16;6782648320;1.046;2130787185
+pzstd;pzstd -o /dev/null -p 16;16;6782648320;0.978;2130787185
+pzstd;pzstd -o /dev/null -p 16 --no-check;16;6782648320;0.959;2130787185
+pzstd;pzstd -o /dev/null -p 16 --no-check;16;6782648320;1.016;2130787185
+pzstd;pzstd -o /dev/null -p 16 --no-check;16;6782648320;1.024;2130787185
+pzstd;pzstd -o /dev/null -p 16 --no-check;16;6782648320;0.981;2130787185
+pzstd;pzstd -o /dev/null -p 16 --no-check;16;6782648320;0.984;2130787185
+pzstd;pzstd -o /dev/null -p 16 --no-check;16;6782648320;1.001;2130787185
+pzstd;pzstd -o /dev/null -p 16 --no-check;16;6782648320;1.021;2130787185
+pzstd;pzstd -o /dev/null -p 16 --no-check;16;6782648320;0.956;2130787185
+pzstd;pzstd -o /dev/null -p 16 --no-check;16;6782648320;1.005;2130787185
+pzstd;pzstd -o /dev/null -p 16 --no-check;16;6782648320;0.981;2130787185
+pzstd;pzstd -o /dev/null -p 16 --no-check;16;6782648320;0.958;2130787185
+pzstd;pzstd -o /dev/null -p 16 --no-check;16;6782648320;1.029;2130787185
+pzstd;pzstd -o /dev/null -p 16 --no-check;16;6782648320;0.992;2130787185
+pzstd;pzstd -o /dev/null -p 16 --no-check;16;6782648320;0.958;2130787185
+pzstd;pzstd -o /dev/null -p 16 --no-check;16;6782648320;0.975;2130787185
+pzstd;pzstd -o /dev/null -p 16 --no-check;16;6782648320;0.988;2130787185
+pzstd;pzstd -o /dev/null -p 16 --no-check;16;6782648320;0.972;2130787185
+pzstd;pzstd -o /dev/null -p 16 --no-check;16;6782648320;0.981;2130787185
+pzstd;pzstd -o /dev/null -p 16 --no-check;16;6782648320;1.004;2130787185
+pzstd;pzstd -o /dev/null -p 16 --no-check;16;6782648320;0.964;2130787185
+bzip2;lbzip2 -k -c -n 128;128;54261186560;13.863;13971305728
+bzip2;lbzip2 -k -c -n 128;128;54261186560;13.891;13971305728
+bzip2;lbzip2 -k -c -n 128;128;54261186560;13.947;13971305728
+bzip2;lbzip2 -k -c -n 128;128;54261186560;14.075;13971305728
+bzip2;lbzip2 -k -c -n 128;128;54261186560;13.960;13971305728
+bzip2;lbzip2 -k -c -n 128;128;54261186560;13.962;13971305728
+bzip2;lbzip2 -k -c -n 128;128;54261186560;13.937;13971305728
+bzip2;lbzip2 -k -c -n 128;128;54261186560;13.897;13971305728
+bzip2;lbzip2 -k -c -n 128;128;54261186560;13.903;13971305728
+bzip2;lbzip2 -k -c -n 128;128;54261186560;13.928;13971305728
+bzip2;lbzip2 -k -c -n 128;128;54261186560;13.904;13971305728
+bzip2;lbzip2 -k -c -n 128;128;54261186560;13.932;13971305728
+bzip2;lbzip2 -k -c -n 128;128;54261186560;13.894;13971305728
+bzip2;lbzip2 -k -c -n 128;128;54261186560;13.821;13971305728
+bzip2;lbzip2 -k -c -n 128;128;54261186560;13.917;13971305728
+bzip2;lbzip2 -k -c -n 128;128;54261186560;13.876;13971305728
+bzip2;lbzip2 -k -c -n 128;128;54261186560;14.012;13971305728
+bzip2;lbzip2 -k -c -n 128;128;54261186560;13.903;13971305728
+bzip2;lbzip2 -k -c -n 128;128;54261186560;13.994;13971305728
+bzip2;lbzip2 -k -c -n 128;128;54261186560;13.906;13971305728
+gzip;rapidgzip -o /dev/null -P 128;128;54261186560;3.705;17467898880
+gzip;rapidgzip -o /dev/null -P 128;128;54261186560;2.723;17467898880
+gzip;rapidgzip -o /dev/null -P 128;128;54261186560;2.623;17467898880
+gzip;rapidgzip -o /dev/null -P 128;128;54261186560;2.757;17467898880
+gzip;rapidgzip -o /dev/null -P 128;128;54261186560;2.886;17467898880
+gzip;rapidgzip -o /dev/null -P 128;128;54261186560;3.235;17467898880
+gzip;rapidgzip -o /dev/null -P 128;128;54261186560;2.525;17467898880
+gzip;rapidgzip -o /dev/null -P 128;128;54261186560;2.654;17467898880
+gzip;rapidgzip -o /dev/null -P 128;128;54261186560;2.641;17467898880
+gzip;rapidgzip -o /dev/null -P 128;128;54261186560;2.528;17467898880
+gzip;rapidgzip -o /dev/null -P 128;128;54261186560;3.176;17467898880
+gzip;rapidgzip -o /dev/null -P 128;128;54261186560;2.524;17467898880
+gzip;rapidgzip -o /dev/null -P 128;128;54261186560;3.135;17467898880
+gzip;rapidgzip -o /dev/null -P 128;128;54261186560;2.475;17467898880
+gzip;rapidgzip -o /dev/null -P 128;128;54261186560;3.052;17467898880
+gzip;rapidgzip -o /dev/null -P 128;128;54261186560;2.707;17467898880
+gzip;rapidgzip -o /dev/null -P 128;128;54261186560;2.654;17467898880
+gzip;rapidgzip -o /dev/null -P 128;128;54261186560;2.504;17467898880
+gzip;rapidgzip -o /dev/null -P 128;128;54261186560;2.963;17467898880
+gzip;rapidgzip -o /dev/null -P 128;128;54261186560;3.080;17467898880
+gzip;rapidgzip -o /dev/null -P 128 --import-index;128;54261186560;4.542;17467898880
+gzip;rapidgzip -o /dev/null -P 128 --import-index;128;54261186560;2.596;17467898880
+gzip;rapidgzip -o /dev/null -P 128 --import-index;128;54261186560;2.625;17467898880
+gzip;rapidgzip -o /dev/null -P 128 --import-index;128;54261186560;2.722;17467898880
+gzip;rapidgzip -o /dev/null -P 128 --import-index;128;54261186560;2.566;17467898880
+gzip;rapidgzip -o /dev/null -P 128 --import-index;128;54261186560;2.482;17467898880
+gzip;rapidgzip -o /dev/null -P 128 --import-index;128;54261186560;2.418;17467898880
+gzip;rapidgzip -o /dev/null -P 128 --import-index;128;54261186560;2.423;17467898880
+gzip;rapidgzip -o /dev/null -P 128 --import-index;128;54261186560;2.498;17467898880
+gzip;rapidgzip -o /dev/null -P 128 --import-index;128;54261186560;2.253;17467898880
+gzip;rapidgzip -o /dev/null -P 128 --import-index;128;54261186560;2.594;17467898880
+gzip;rapidgzip -o /dev/null -P 128 --import-index;128;54261186560;2.429;17467898880
+gzip;rapidgzip -o /dev/null -P 128 --import-index;128;54261186560;2.460;17467898880
+gzip;rapidgzip -o /dev/null -P 128 --import-index;128;54261186560;2.381;17467898880
+gzip;rapidgzip -o /dev/null -P 128 --import-index;128;54261186560;2.613;17467898880
+gzip;rapidgzip -o /dev/null -P 128 --import-index;128;54261186560;2.451;17467898880
+gzip;rapidgzip -o /dev/null -P 128 --import-index;128;54261186560;2.550;17467898880
+gzip;rapidgzip -o /dev/null -P 128 --import-index;128;54261186560;2.538;17467898880
+gzip;rapidgzip -o /dev/null -P 128 --import-index;128;54261186560;2.462;17467898880
+gzip;rapidgzip -o /dev/null -P 128 --import-index;128;54261186560;2.548;17467898880
+bgzip;bgzip -k -c --threads 128;128;54261186560;9.877;18176617786
+bgzip;bgzip -k -c --threads 128;128;54261186560;9.635;18176617786
+bgzip;bgzip -k -c --threads 128;128;54261186560;10.010;18176617786
+bgzip;bgzip -k -c --threads 128;128;54261186560;11.998;18176617786
+bgzip;bgzip -k -c --threads 128;128;54261186560;9.757;18176617786
+bgzip;bgzip -k -c --threads 128;128;54261186560;11.218;18176617786
+bgzip;bgzip -k -c --threads 128;128;54261186560;10.315;18176617786
+bgzip;bgzip -k -c --threads 128;128;54261186560;10.996;18176617786
+bgzip;bgzip -k -c --threads 128;128;54261186560;10.966;18176617786
+bgzip;bgzip -k -c --threads 128;128;54261186560;9.353;18176617786
+bgzip;bgzip -k -c --threads 128;128;54261186560;11.275;18176617786
+bgzip;bgzip -k -c --threads 128;128;54261186560;9.481;18176617786
+bgzip;bgzip -k -c --threads 128;128;54261186560;10.669;18176617786
+bgzip;bgzip -k -c --threads 128;128;54261186560;9.451;18176617786
+bgzip;bgzip -k -c --threads 128;128;54261186560;10.057;18176617786
+bgzip;bgzip -k -c --threads 128;128;54261186560;8.464;18176617786
+bgzip;bgzip -k -c --threads 128;128;54261186560;9.215;18176617786
+bgzip;bgzip -k -c --threads 128;128;54261186560;11.285;18176617786
+bgzip;bgzip -k -c --threads 128;128;54261186560;10.756;18176617786
+bgzip;bgzip -k -c --threads 128;128;54261186560;10.581;18176617786
+pzstd;pzstd -o /dev/null -p 128;128;54261186560;7.426;17046866589
+pzstd;pzstd -o /dev/null -p 128;128;54261186560;5.676;17046866589
+pzstd;pzstd -o /dev/null -p 128;128;54261186560;5.499;17046866589
+pzstd;pzstd -o /dev/null -p 128;128;54261186560;5.957;17046866589
+pzstd;pzstd -o /dev/null -p 128;128;54261186560;5.848;17046866589
+pzstd;pzstd -o /dev/null -p 128;128;54261186560;6.325;17046866589
+pzstd;pzstd -o /dev/null -p 128;128;54261186560;6.116;17046866589
+pzstd;pzstd -o /dev/null -p 128;128;54261186560;5.727;17046866589
+pzstd;pzstd -o /dev/null -p 128;128;54261186560;5.881;17046866589
+pzstd;pzstd -o /dev/null -p 128;128;54261186560;6.064;17046866589
+pzstd;pzstd -o /dev/null -p 128;128;54261186560;6.154;17046866589
+pzstd;pzstd -o /dev/null -p 128;128;54261186560;6.187;17046866589
+pzstd;pzstd -o /dev/null -p 128;128;54261186560;5.598;17046866589
+pzstd;pzstd -o /dev/null -p 128;128;54261186560;6.294;17046866589
+pzstd;pzstd -o /dev/null -p 128;128;54261186560;5.867;17046866589
+pzstd;pzstd -o /dev/null -p 128;128;54261186560;5.813;17046866589
+pzstd;pzstd -o /dev/null -p 128;128;54261186560;5.814;17046866589
+pzstd;pzstd -o /dev/null -p 128;128;54261186560;6.273;17046866589
+pzstd;pzstd -o /dev/null -p 128;128;54261186560;5.920;17046866589
+pzstd;pzstd -o /dev/null -p 128;128;54261186560;5.705;17046866589
+pzstd;pzstd -o /dev/null -p 128 --no-check;128;54261186560;6.177;17046866589
+pzstd;pzstd -o /dev/null -p 128 --no-check;128;54261186560;5.736;17046866589
+pzstd;pzstd -o /dev/null -p 128 --no-check;128;54261186560;6.196;17046866589
+pzstd;pzstd -o /dev/null -p 128 --no-check;128;54261186560;5.682;17046866589
+pzstd;pzstd -o /dev/null -p 128 --no-check;128;54261186560;6.050;17046866589
+pzstd;pzstd -o /dev/null -p 128 --no-check;128;54261186560;5.700;17046866589
+pzstd;pzstd -o /dev/null -p 128 --no-check;128;54261186560;6.063;17046866589
+pzstd;pzstd -o /dev/null -p 128 --no-check;128;54261186560;5.489;17046866589
+pzstd;pzstd -o /dev/null -p 128 --no-check;128;54261186560;5.925;17046866589
+pzstd;pzstd -o /dev/null -p 128 --no-check;128;54261186560;6.118;17046866589
+pzstd;pzstd -o /dev/null -p 128 --no-check;128;54261186560;6.588;17046866589
+pzstd;pzstd -o /dev/null -p 128 --no-check;128;54261186560;5.791;17046866589
+pzstd;pzstd -o /dev/null -p 128 --no-check;128;54261186560;5.477;17046866589
+pzstd;pzstd -o /dev/null -p 128 --no-check;128;54261186560;5.956;17046866589
+pzstd;pzstd -o /dev/null -p 128 --no-check;128;54261186560;6.558;17046866589
+pzstd;pzstd -o /dev/null -p 128 --no-check;128;54261186560;5.732;17046866589
+pzstd;pzstd -o /dev/null -p 128 --no-check;128;54261186560;6.119;17046866589
+pzstd;pzstd -o /dev/null -p 128 --no-check;128;54261186560;5.719;17046866589
+pzstd;pzstd -o /dev/null -p 128 --no-check;128;54261186560;6.165;17046866589
+pzstd;pzstd -o /dev/null -p 128 --no-check;128;54261186560;5.951;17046866589

@@ -1,0 +1,123 @@
+Modules GCC/14.2.0, CMake/3.31.3, Ninja/1.12.1 and 17 dependencies loaded.
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+100  125k    0  125k    0     0   228k      0 --:--:-- --:--:-- --:--:--  228k
+Cloning into 'isa-l'...
+Note: switching to '7c3479e0a9dac17f448603ec1ad64c7c625f530c'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+100 2504k  100 2504k    0     0  4064k      0 --:--:-- --:--:-- --:--:-- 4064k
+Cloning into 'lz4'...
+Note: switching to 'aa4647fad575d01a874aaaadcdbe8e6a40e072f5'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+100 4947k  100 4947k    0     0  9271k      0 --:--:-- --:--:-- --:--:-- 9271k
+Cloning into 'lbzip2'...
+Note: switching to '724352c0495904ab16e33817fae85b262f319318'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+HEAD is now at 724352c Remove lib dir from includes in CMakeLists.txt
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+  0  127k    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0100  127k  100  127k    0     0   295k      0 --:--:-- --:--:-- --:--:-- 9824k
+Cloning into 'librapidarchive'...
+done.
+Note: switching to 'rapidgzip-v0.17.0'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+HEAD is now at 25b1d9b6 [version] Bump rapidgzip version to 0.17.0
+Submodule 'src/external/cxxopts' (https://github.com/jarro2783/cxxopts.git) registered for path 'src/external/cxxopts'
+Submodule 'src/external/isa-l' (https://github.com/mxmlnkn/isa-l) registered for path 'src/external/isa-l'
+Submodule 'src/external/libsais' (https://github.com/IlyaGrebnov/libsais.git) registered for path 'src/external/libsais'
+Submodule 'src/external/rpmalloc' (https://github.com/mjansson/rpmalloc.git) registered for path 'src/external/rpmalloc'
+Submodule 'src/external/zlib' (https://github.com/madler/zlib.git) registered for path 'src/external/zlib'
+Submodule 'src/external/zlib-ng' (https://github.com/zlib-ng/zlib-ng.git) registered for path 'src/external/zlib-ng'
+Cloning into '/dev/shm/rapidgzip-compression-9578408-S6TXcc/tools/librapidarchive/src/external/cxxopts'...
+Cloning into '/dev/shm/rapidgzip-compression-9578408-S6TXcc/tools/librapidarchive/src/external/isa-l'...
+Cloning into '/dev/shm/rapidgzip-compression-9578408-S6TXcc/tools/librapidarchive/src/external/libsais'...
+Cloning into '/dev/shm/rapidgzip-compression-9578408-S6TXcc/tools/librapidarchive/src/external/rpmalloc'...
+Cloning into '/dev/shm/rapidgzip-compression-9578408-S6TXcc/tools/librapidarchive/src/external/zlib'...
+Cloning into '/dev/shm/rapidgzip-compression-9578408-S6TXcc/tools/librapidarchive/src/external/zlib-ng'...
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0 17 65.0M   17 11.1M    0     0  26.6M      0  0:00:02 --:--:--  0:00:02 26.6M100 65.0M  100 65.0M    0     0  50.4M      0  0:00:01  0:00:01 --:--:-- 50.4M
+
+real	0m4.490s
+user	0m1.558s
+sys	0m1.404s
+
+real	37m38.018s
+user	1327m46.570s
+sys	173m43.117s
+Written: 24 MB   Written: 6 MB   Written: 17 MB   Written: 75 MB   Written: 14 MB                                                                                  /data/horse/ws/user-rapidgzip-compression-data-9578408/silesia-2x.tar : 31.41%   (423915520 => 133148856 bytes, stdout)
+Written: 63 MB   Written: 25 MB   Written: 116 MB   Written: 58 MB   Written: 175 MB   Written: 111 MB   Written: 229 MB   Written: 161 MB   Written: 283 MB   Written: 198 MB   Written: 321 MB   Written: 228 MB   Written: 347 MB   Written: 267 MB   Written: 380 MB   Written: 303 MB   Written: 398 MB   Written: 310 MB   Written: 411 MB   Written: 334 MB   Written: 441 MB   Written: 373 MB   Written: 481 MB   Written: 518 MB   Written: 410 MB   Written: 552 MB   Written: 450 MB   Written: 582 MB   Written: 480 MB   Written: 599 MB   Written: 503 MB   Written: 635 MB   Written: 553 MB   Written: 681 MB   Written: 608 MB   Written: 728 MB   Written: 665 MB   Written: 766 MB   Written: 707 MB   Written: 805 MB   Written: 745 MB   Written: 839 MB   Written: 785 MB   Written: 877 MB   Written: 830 MB   Written: 913 MB   Written: 877 MB   Written: 945 MB   Written: 920 MB   Written: 964 MB   Written: 947 MB   Written: 976 MB   Written: 963 MB   Written: 1001 MB   Written: 999 MB   Written: 1028 MB   Written: 1024 MB   Written: 1065 MB   Written: 1056 MB   Written: 1106 MB   Written: 1095 MB   Written: 1149 MB   Written: 1133 MB   Written: 1187 MB   Written: 1161 MB   Written: 1232 MB   Written: 1199 MB   Written: 1277 MB   Written: 1227 MB   Written: 1324 MB   Written: 1265 MB   Written: 1370 MB   Written: 1300 MB   Written: 1417 MB   Written: 1338 MB   Written: 1462 MB   Written: 1373 MB   Written: 1515 MB   Written: 1411 MB   Written: 1563 MB   Written: 1452 MB   Written: 1614 MB   Written: 1495 MB   Written: 1662 MB   Written: 1541 MB   Written: 1713 MB   Written: 1587 MB   Written: 1767 MB   Written: 1634 MB   Written: 1810 MB   Written: 1677 MB   Written: 1860 MB   Written: 1722 MB   Written: 1907 MB   Written: 1769 MB   Written: 1952 MB   Written: 1808 MB   Written: 1997 MB   Written: 1851 MB                                                                                  /data/horse/ws/user-rapidgzip-compression-data-9578408/silesia-32x.tar : 31.42%   (6782648320 => 2130787185 bytes, stdout)
+Written: 1891 MB   Written: 1928 MB   Written: 1962 MB   Written: 1998 MB   Written: 2035 MB   Written: 2075 MB   Written: 2117 MB   Written: 2157 MB   Written: 2201 MB   Written: 2247 MB   Written: 2292 MB   Written: 2328 MB   Written: 2367 MB   Written: 2413 MB   Written: 2466 MB   Written: 2514 MB   Written: 2561 MB   Written: 2609 MB   Written: 2659 MB   Written: 2702 MB   Written: 2746 MB   Written: 2794 MB   Written: 2850 MB   Written: 2902 MB   Written: 2947 MB   Written: 2996 MB   Written: 3046 MB   Written: 3102 MB   Written: 3156 MB   Written: 3209 MB   Written: 3262 MB   Written: 3312 MB   Written: 3360 MB   Written: 3414 MB   Written: 3467 MB   Written: 3515 MB   Written: 3564 MB   Written: 3614 MB   Written: 3670 MB   Written: 3720 MB   Written: 3765 MB   Written: 3812 MB   Written: 3853 MB   Written: 3897 MB   Written: 3943 MB   Written: 3996 MB   Written: 4045 MB   Written: 4091 MB   Written: 4096 MB   Written: 4136 MB   Written: 4176 MB   Written: 4219 MB   Written: 4263 MB   Written: 4312 MB   Written: 4357 MB   Written: 4404 MB   Written: 4444 MB   Written: 4487 MB   Written: 4538 MB   Written: 4583 MB   Written: 4627 MB   Written: 4669 MB   Written: 4712 MB   Written: 4762 MB   Written: 4811 MB   Written: 4857 MB   Written: 4907 MB   Written: 4955 MB   Written: 5005 MB   Written: 5052 MB   Written: 5103 MB   Written: 5157 MB   Written: 5211 MB   Written: 5265 MB   Written: 5314 MB   Written: 5361 MB   Written: 5405 MB   Written: 5453 MB   Written: 5494 MB   Written: 5542 MB   Written: 5586 MB   Written: 5628 MB   Written: 5666 MB   Written: 5710 MB   Written: 5761 MB   Written: 5808 MB   Written: 5853 MB   Written: 5903 MB   Written: 5953 MB   Written: 5999 MB   Written: 6039 MB   Written: 6088 MB   Written: 6130 MB   Written: 6180 MB   Written: 6229 MB   Written: 6282 MB   Written: 6333 MB   Written: 6379 MB   Written: 6430 MB   Written: 6478 MB   Written: 6530 MB   Written: 6574 MB   Written: 6618 MB   Written: 6670 MB   Written: 6712 MB   Written: 6752 MB   Written: 6799 MB   Written: 6850 MB   Written: 6901 MB   Written: 6944 MB   Written: 6998 MB   Written: 7045 MB   Written: 7097 MB   Written: 7147 MB   Written: 7202 MB   Written: 7251 MB   Written: 7300 MB   Written: 7348 MB   Written: 7398 MB   Written: 7447 MB   Written: 7496 MB   Written: 7547 MB   Written: 7591 MB   Written: 7637 MB   Written: 7685 MB   Written: 7733 MB   Written: 7780 MB   Written: 7831 MB   Written: 7877 MB   Written: 7924 MB   Written: 7966 MB   Written: 8009 MB   Written: 8059 MB   Written: 8106 MB   Written: 8150 MB   Written: 8196 MB   Written: 8245 MB   Written: 8289 MB   Written: 8333 MB   Written: 8379 MB   Written: 8434 MB   Written: 8481 MB   Written: 8530 MB   Written: 8571 MB   Written: 8621 MB   Written: 8664 MB   Written: 8713 MB   Written: 8758 MB   Written: 8808 MB   Written: 8847 MB   Written: 8889 MB   Written: 8929 MB   Written: 8979 MB   Written: 9029 MB   Written: 9075 MB   Written: 9124 MB   Written: 9176 MB   Written: 9226 MB   Written: 9281 MB   Written: 9337 MB   Written: 9388 MB   Written: 9439 MB   Written: 9489 MB   Written: 9543 MB   Written: 9593 MB   Written: 9645 MB   Written: 9693 MB   Written: 9750 MB   Written: 9804 MB   Written: 9854 MB   Written: 9902 MB   Written: 9953 MB   Written: 10009 MB   Written: 10065 MB   Written: 10119 MB   Written: 10174 MB   Written: 10228 MB   Written: 10283 MB   Written: 10336 MB   Written: 10390 MB   Written: 10444 MB   Written: 10498 MB   Written: 10550 MB   Written: 10601 MB   Written: 10653 MB   Written: 10702 MB   Written: 10755 MB   Written: 10802 MB   Written: 10848 MB   Written: 10893 MB   Written: 10936 MB   Written: 10988 MB   Written: 11041 MB   Written: 11096 MB   Written: 11149 MB   Written: 11196 MB   Written: 11239 MB   Written: 11295 MB   Written: 11340 MB   Written: 11390 MB   Written: 11442 MB   Written: 11489 MB   Written: 11538 MB   Written: 11584 MB   Written: 11637 MB   Written: 11692 MB   Written: 11746 MB   Written: 11797 MB   Written: 11849 MB   Written: 11899 MB   Written: 11945 MB   Written: 11983 MB   Written: 12031 MB   Written: 12075 MB   Written: 12122 MB   Written: 12163 MB   Written: 12209 MB   Written: 12247 MB   Written: 12286 MB   Written: 12326 MB   Written: 12368 MB   Written: 12410 MB   Written: 12454 MB   Written: 12499 MB   Written: 12531 MB   Written: 12563 MB   Written: 12603 MB   Written: 12642 MB   Written: 12684 MB   Written: 12721 MB   Written: 12774 MB   Written: 12816 MB   Written: 12869 MB   Written: 12913 MB   Written: 12951 MB   Written: 12983 MB   Written: 13037 MB   Written: 13067 MB   Written: 13118 MB   Written: 13164 MB   Written: 13212 MB   Written: 13265 MB   Written: 13324 MB   Written: 13363 MB   Written: 13416 MB   Written: 13463 MB   Written: 13498 MB   Written: 13542 MB   Written: 13584 MB   Written: 13628 MB   Written: 13670 MB   Written: 13707 MB   Written: 13744 MB   Written: 13777 MB   Written: 13821 MB   Written: 13863 MB   Written: 13891 MB   Written: 13936 MB   Written: 13980 MB   Written: 14024 MB   Written: 14048 MB   Written: 14075 MB   Written: 14112 MB   Written: 14159 MB   Written: 14211 MB   Written: 14247 MB   Written: 14284 MB   Written: 14324 MB   Written: 14352 MB   Written: 14397 MB   Written: 14436 MB   Written: 14476 MB   Written: 14520 MB   Written: 14566 MB   Written: 14609 MB   Written: 14660 MB   Written: 14706 MB   Written: 14761 MB   Written: 14817 MB   Written: 14868 MB   Written: 14920 MB   Written: 14975 MB   Written: 15028 MB   Written: 15079 MB   Written: 15120 MB   Written: 15171 MB   Written: 15219 MB   Written: 15265 MB   Written: 15315 MB   Written: 15367 MB   Written: 15417 MB   Written: 15460 MB   Written: 15503 MB   Written: 15547 MB   Written: 15598 MB   Written: 15651 MB   Written: 15706 MB   Written: 15760 MB   Written: 15814 MB   Written: 15869 MB   Written: 15922 MB   Written: 15974 MB   Written: 16024 MB   Written: 16071 MB   Written: 16125 MB   Written: 16179 MB   Written: 16233 MB                                                                                  /data/horse/ws/user-rapidgzip-compression-data-9578408/silesia-256x.tar : 31.42%   (54261186560 => 17046866589 bytes, stdout)
+
+real	51m29.653s
+user	911m8.334s
+sys	100m42.943s
