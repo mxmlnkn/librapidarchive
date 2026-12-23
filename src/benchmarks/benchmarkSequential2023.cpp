@@ -503,6 +503,7 @@ findDeflateBlocksRapidgzipLUT( const std::vector<char>& buffer )
             auto error = block.readHeader</* count last block as error */ true>( bitReader );
             if ( ( error != rapidgzip::Error::NONE )
                  || ( block.compressionType() == DeflateBlock::CompressionType::DYNAMIC_HUFFMAN ) ) {
+                offset += bitsToLoad;
                 continue;
             }
 
