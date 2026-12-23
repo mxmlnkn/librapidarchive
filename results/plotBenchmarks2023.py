@@ -7,7 +7,7 @@ from matplotlib.lines import Line2D
 from matplotlib.ticker import NullFormatter, ScalarFormatter, StrMethodFormatter
 import numpy as np
 import pandas as pd
-import os, sys
+import os, shutil, subprocess, sys
 
 # Avoid Type 3 fonts as they are, for whatever obnoxious reason, not supported by publishing
 # http://phyletica.org/matplotlib-fonts/
@@ -19,6 +19,7 @@ folder = "." if len(sys.argv) < 2 else sys.argv[1]
 
 myImplementationName = "rapidgzip"
 dpi = 300
+PNG_MAX_WIDTH = 900
 
 
 # https://www.nature.com/articles/nmeth.1618
@@ -32,8 +33,27 @@ colors = {
     'orange': '#E69F00',
     'green' : '#009E73',
     'black' : '#000000',
+    'gray'  : '#808080',
 }
 # fmt: on
+
+
+def savePngAndPdf(fig, name, dpiValue=dpi):
+    fig.tight_layout()
+    pngPath = f"{name}.png"
+    pngDpi = min(dpiValue, PNG_MAX_WIDTH / fig.get_figwidth())
+    fig.savefig(pngPath, dpi=pngDpi, pil_kwargs={"optimize": True, "compress_level": 9})
+    if optipng := shutil.which("optipng"):
+        subprocess.run([optipng, "-quiet", "-o2", "-strip", "all", pngPath], check=False)
+    fig.savefig(f"{name}.pdf")
+
+
+def getDatasetName(folderPath):
+    name = os.path.basename(os.path.normpath(folderPath)).lower()
+    for dataset in ["base64", "silesia", "fastq"]:
+        if dataset in name:
+            return dataset
+    return "base64"
 # Possible alternative that includes purple: https://personal.sron.nl/~pault/
 # Colours in default order: '#4477AA', '#EE6677', '#228833', '#CCBB44', '#66CCEE', '#AA3377', '#BBBBBB'.
 # https://lospec.com/palette-list/colorblind-16
@@ -67,8 +87,7 @@ def plotBitReaderHistograms():
     ax.legend(loc="best")
     fig.tight_layout()
 
-    fig.savefig("bitreader-bandwidth-multiple-histograms.png", dpi=dpi)
-    fig.savefig("bitreader-bandwidth-multiple-histograms.pdf")
+    savePngAndPdf(fig, "bitreader-bandwidth-multiple-histograms")
     return fig
 
 
@@ -84,8 +103,7 @@ def plotBitReaderSelectedHistogram(nBitsToPlot):
     ax.legend(loc="best")
     fig.tight_layout()
 
-    fig.savefig("bitreader-bandwidth-selected-histogram.png", dpi=dpi)
-    fig.savefig("bitreader-bandwidth-selected-histogram.pdf")
+    savePngAndPdf(fig, "bitreader-bandwidth-selected-histogram")
     return fig
 
 
@@ -108,6 +126,7 @@ def plotBitReaderBandwidths():
             body.set_zorder(3)
             body.set_alpha(1.0)
             body.set_color(colors['blue'])
+            body.set_edgecolor('none')
         if body := result['cmedians']:
             body.set(zorder=3, color='0.75')
 
@@ -119,8 +138,7 @@ def plotBitReaderBandwidths():
 
     fig.tight_layout()
 
-    fig.savefig("bitreader-bandwidths-over-bits-per-read.png", dpi=dpi)
-    fig.savefig("bitreader-bandwidths-over-bits-per-read.pdf")
+    savePngAndPdf(fig, "bitreader-bandwidths-over-bits-per-read")
     return fig
 
 
@@ -148,6 +166,7 @@ def plotParallelReadingBandwidths():
                 body.set_zorder(3)
                 body.set_alpha(1.0)
                 body.set_color(colors['blue'])
+                body.set_edgecolor('none')
             if body := result['cmedians']:
                 body.set(zorder=3, color='0.75')
 
@@ -160,8 +179,7 @@ def plotParallelReadingBandwidths():
 
         fig.tight_layout()
 
-        fig.savefig(f"filereader-bandwidths-number-of-threads-{pinning}.png", dpi=dpi)
-        fig.savefig(f"filereader-bandwidths-number-of-threads-{pinning}.pdf")
+        savePngAndPdf(fig, f"filereader-bandwidths-number-of-threads-{pinning}")
 
         ax.set_title(pinning)
         fig.tight_layout()
@@ -212,6 +230,18 @@ def plotComponentBandwidths():
         ("Count newlines", "result-count-newlines.dat"),
     ]
 
+    rapidgzipComponents = [
+        "result-find-dynamic-zlib.dat",
+        "result-find-dynamic-pragzip.dat",
+        "result-find-dynamic-pragzip-skip-lut.dat",
+        "result-find-dynamic.dat",
+        "result-find-uncompressed.dat",
+        "result-apply-window.dat",
+        "result-count-newlines.dat",
+    ]
+    if not any(os.path.isfile(os.path.join(folder, name)) for name in rapidgzipComponents):
+        return
+
     statisticsInfo = []
 
     ticks = []
@@ -250,6 +280,7 @@ def plotComponentBandwidths():
             body.set_zorder(3)
             body.set_alpha(1.0)
             body.set_color(colors['blue'])
+            body.set_edgecolor('none')
 
     print("Benchmark & 25th Percentile & Median & 75th Percentile\\\\")
     statisticsInfo = reversed(sorted(statisticsInfo, key=lambda x: x[0]))
@@ -267,8 +298,7 @@ def plotComponentBandwidths():
 
     fig.tight_layout()
 
-    fig.savefig("components-bandwidths.png", dpi=dpi)
-    fig.savefig("components-bandwidths.pdf")
+    savePngAndPdf(fig, "components-bandwidths")
     return fig
 
 
@@ -293,8 +323,8 @@ def plotParallelDecompression(legacyPrefix, parallelPrefix, outputType='dev-null
         # ("pugz (sync)", f"{parallelPrefix}-pugz-sync-{outputType}.dat", colors['green']),
         # ("pugz", f"{parallelPrefix}-pugz-{outputType}.dat", colors['blue']),
         ("pigz", f"{legacyPrefix}-pigz-{outputType}.dat", colors['sky']),
-        ("igzip", f"{legacyPrefix}-igzip-{outputType}.dat", colors['black']),
-        ("gzip", f"{legacyPrefix}-gzip-{outputType}.dat", colors['black']),
+        ("igzip", f"{legacyPrefix}-igzip-{outputType}.dat", colors['gray']),
+        ("gzip", f"{legacyPrefix}-gzip-{outputType}.dat", colors['gray']),
     ]
 
     symbols = []
@@ -349,6 +379,7 @@ def plotParallelDecompression(legacyPrefix, parallelPrefix, outputType='dev-null
             body.set_zorder(3)
             body.set_alpha(alpha)
             body.set_color(color)
+            body.set_edgecolor('none')
 
         if tool.startswith('igzip'):
             symbols.append(Line2D([0], [0], color=color, linestyle='-.', alpha=alpha))
@@ -391,8 +422,7 @@ def plotParallelDecompression(legacyPrefix, parallelPrefix, outputType='dev-null
 
     fig.tight_layout()
 
-    fig.savefig(f"{parallelPrefix}-{outputType}-bandwidths-number-of-threads.png", dpi=dpi)
-    fig.savefig(f"{parallelPrefix}-{outputType}-bandwidths-number-of-threads.pdf")
+    savePngAndPdf(fig, f"{parallelPrefix}-{outputType}-bandwidths-number-of-threads")
     return fig
 
 
@@ -453,6 +483,7 @@ def plotParallelDecompressionPerChunkSize(legacyPrefix, parallelPrefix, outputTy
             body.set_zorder(3)
             body.set_alpha(alpha)
             body.set_color(color)
+            body.set_edgecolor('none')
 
         symbols.append(mpatches.Patch(color=color, alpha=alpha))
         labels.append(tool)
@@ -471,8 +502,7 @@ def plotParallelDecompressionPerChunkSize(legacyPrefix, parallelPrefix, outputTy
 
     fig.tight_layout()
 
-    fig.savefig(f"{parallelPrefix}-{outputType}-bandwidths-number-of-threads-varying-chunk-sizes.png", dpi=dpi)
-    fig.savefig(f"{parallelPrefix}-{outputType}-bandwidths-number-of-threads-varying-chunk-sizes.pdf")
+    savePngAndPdf(fig, f"{parallelPrefix}-{outputType}-bandwidths-number-of-threads-varying-chunk-sizes")
 
     ax.set_title(parallelPrefix)
     fig.tight_layout()
@@ -530,6 +560,7 @@ def plotChunkSizes():
             body.set_zorder(3)
             body.set_alpha(alpha)
             body.set_color(color)
+            body.set_edgecolor('none')
 
         symbols.append(mpatches.Patch(color=color, alpha=alpha))
         labels.append(tool)
@@ -558,11 +589,12 @@ def plotChunkSizes():
     numberOfChunks = [int(np.ceil(6.08 * 1024 / x)) for x in xTicks]
     ax2.set_xticks(xTicks, [str(n) if n < 1000 or i in [0, 2, 4] else f"" for i, n in enumerate(numberOfChunks)])
     ax2.minorticks_off()
+    datasetName = {"base64": "Base64", "silesia": "Silesia", "fastq": "FASTQ"}.get(getDatasetName(folder), getDatasetName(folder).capitalize())
+    ax.set_title(f"Decompression Chunk Sizes: {datasetName} Data")
 
     fig.tight_layout()
 
-    fig.savefig(f"decompression-chunk-size-bandwidths-number-of-threads.png", dpi=dpi)
-    fig.savefig(f"decompression-chunk-size-bandwidths-number-of-threads.pdf")
+    savePngAndPdf(fig, "decompression-chunk-size-bandwidths-number-of-threads")
     return fig
 
 
@@ -654,8 +686,7 @@ def plotCompressionLevelBandwidths():
     ax.set_yticks(tickPositions, labels=tickLabels, ha="right", family='monospace')
 
     fig.tight_layout()
-    fig.savefig("rapidgzip-compressor-comparison.pdf")
-    fig.savefig("rapidgzip-compressor-comparison.png", dpi=150)
+    savePngAndPdf(fig, "rapidgzip-compressor-comparison", dpiValue=150)
 
 
 def plotCompressionFormatBandwidths():
@@ -766,8 +797,7 @@ def plotCompressionFormatBandwidths():
     ax.set_yticks(tickPositions, labels=tickLabels, ha="right", family='monospace')
 
     fig.tight_layout()
-    fig.savefig("rapidgzip-compression-format-comparison.pdf")
-    fig.savefig("rapidgzip-compression-format-comparison.png", dpi=150)
+    savePngAndPdf(fig, "rapidgzip-compression-format-comparison", dpiValue=150)
 
 
 if __name__ == "__main__":
@@ -775,16 +805,9 @@ if __name__ == "__main__":
     # plotBitReaderHistograms()
     # plotBitReaderSelectedHistogram([24])
 
-    plotChunkSizes()
     plotParallelDecompression("result-decompression-fastq", "result-parallel-decompression-fastq", "dev-null")
     plotParallelDecompression("result-decompression-base64", "result-parallel-decompression-base64", "dev-null")
     plotParallelDecompression("result-decompression-silesia", "result-parallel-decompression-silesia", "dev-null")
-    plotParallelDecompressionPerChunkSize(
-        "result-decompression-base64", "result-parallel-decompression-base64", "dev-null"
-    )
-    plotParallelDecompressionPerChunkSize(
-        "result-decompression-silesia", "result-parallel-decompression-silesia", "dev-null"
-    )
     plotParallelReadingBandwidths()
     plotBitReaderBandwidths()
     plotComponentBandwidths()

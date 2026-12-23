@@ -1,0 +1,99 @@
+# Default commit list for results/benchmarks/benchmark-commits-rapidgzip.sbatch
+# Add bisection commits at the end of this file.
+# Note: rapidgzip 0.11.0 enabled CRC32 verification by default (4567fe167).
+# Timings use the default settings; CRC32 verification is part of the measurement.
+
+# Coarse grid: paper baseline and all rapidgzip release tags including bugfix releases.
+d4aa8d4b  # pragzip 0.5.0-era commit used for the 2023 paper
+pragzip-v0.5.0
+pragzip-v0.6.0
+rapidgzip-v0.7.0
+rapidgzip-v0.7.1
+rapidgzip-v0.8.0
+rapidgzip-v0.8.1
+rapidgzip-v0.9.0
+rapidgzip-v0.10.0
+rapidgzip-v0.10.1
+rapidgzip-v0.10.2
+rapidgzip-v0.10.3
+rapidgzip-v0.10.4
+rapidgzip-v0.10.5
+rapidgzip-v0.11.0
+rapidgzip-v0.11.1
+rapidgzip-v0.11.2
+# rapidgzip-v0.12.0 is skipped: it has a known rpmalloc thread_local segfault fixed in 0.12.1.
+rapidgzip-v0.12.1
+rapidgzip-v0.13.0
+rapidgzip-v0.13.1
+rapidgzip-v0.13.2
+rapidgzip-v0.13.3
+rapidgzip-v0.14.0
+rapidgzip-v0.14.1
+rapidgzip-v0.14.2
+rapidgzip-v0.14.3
+rapidgzip-v0.14.4
+rapidgzip-v0.14.5
+rapidgzip-v0.15.0
+rapidgzip-v0.15.1
+rapidgzip-v0.15.2
+rapidgzip-v0.16.1
+rapidgzip-v0.16.2
+rapidgzip-v0.17.0
+
+# Likely candidates for the 0.5.0 -> 0.7.0 regression.
+dd678c7cb  # Use rpmalloc
+08b453ff9  # ParallelGzipReader: Add CRC32 computation
+a5b97672b  # Add CLI option for toggling CRC32 computation
+476c850f8  # Remove unused combined block finder for bgzf and pigz files
+294b7d12b  # Insert split chunk parts also into block finder
+ed56c254f  # Use inflateReset instead of inflateEnd and inflateInit
+1e74b6b9e  # Deflate: use memcpy when possible to resolve backreferences
+92f7b8f5e  # Use memset for runs of the same byte
+a4618a634  # Deflate: also use memcpy when the buffer contains markers
+262b70af8  # Check for rare output buffer wrap-around once per back-reference
+60a400703  # Fix order of inserted fetch indexes during splitIndex
+e1360211a  # Fix rpmalloc performance degradation for --import-index on 128 cores
+
+# Likely candidates for the 0.8.1 -> 0.9.0 regression.
+7cc1fdb42  # Use ISA-L Huffman decoder for literal/length alphabet
+f89d42f32  # Avoid memory allocations in DecodedData::applyWindow
+5cb6cfafa  # Use ISA-L when window is known even with inexact untilOffset
+f6cef4fd7  # Use ParallelGzipReader even with -P 1
+06b8e5154  # Allocate 128 KiB chunks for markers
+27074ca0d  # Disable real marker count on -v
+d313a30b6  # Add decode durations split by backend to --verbose
+1bf52a32b  # Revert distance code count fix
+
+# Likely candidates for the 0.14.0 -> 0.16.1 improvement (and CRC influence).
+4567fe167  # Enable checksum verification by default (0.11.0)
+a95c88159  # Fix performance degradation when reading less than chunk size per call
+609d630a7  # Build with zlib-ng instead of zlib
+e313c04a8  # BlockFinder: Use WalkTreeCompressedLUT with a single LUT
+c79f1ba08  # Run-length encoded precode frequency valid LUTs
+741849f02  # Variable-length histogram single LUT versions
+0013b7b55  # Huffman code validity by occupied nodes at maximum depth
+10f28aeea  # Cache next offset for offset-0 candidate in skip LUT
+19e661560  # Automatically adjust chunk size for small files and large parallelizations
+bb547cc92  # Use ISA-L CRC32 computation
+9edb3b979  # Compress windows in-memory
+3b41f6e3b  # Use zlib window compression by default
+04f1fc3b2  # Avoid recomputation of marker initialization
+b2a44b42b  # Avoid unnecessary calls to initializeMarkedWindowBuffer
+87e2d205f  # Use sparsity information of window to increase compression
+d7d4bcd69  # Update initially non-compressed inserted end-of-chunk windows
+
+# Performance-relevant commits between v0.16.2 and v0.17.0.
+f540c6234  # Fall back to ISA-L as soon as previous chunk finished
+33837edb4  # Emplace valid chunk windows asynchronously
+2c131d3b6  # Shrink markers at chunk-size limit
+9a7ae87a4  # Skip subchunk splitting without index
+6755a5210  # Vectorize marker replacement literal path
+fe1cc08b3  # Marker replacement loop optimizations
+9ff46edff  # Further marker replacement loop optimizations
+03b185053  # Adapt chunk spacing to compression ratio
+c2c955284  # Find last copied marker with bit scan
+4834887b0  # Decode only symbols for used window tracking
+409efc6fb  # Reduce sparse-window overhead
+d523b8b85  # Compress seek windows with ISA-L zlib
+62760d5e5  # PCLMULQDQ CRC32 folding
+14a24846a  # Packed Huffman decode in literal loop

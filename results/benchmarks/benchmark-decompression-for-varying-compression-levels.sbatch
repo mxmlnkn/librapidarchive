@@ -1,134 +1,398 @@
 #!/bin/bash
 #SBATCH -A zihforschung
-#SBATCH -p romeo
+#SBATCH --partition=romeo
 #SBATCH --exclusive
+#SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=128
-#SBATCH --time=04:00:00
-#SBATCH --mem-per-cpu=1972M
-#SBATCH --cpu-freq=2000000-2000000
+#SBATCH --time=08:00:00
+#SBATCH --mem=480G
+#SBATCH --output=%x-%j.out
+#SBATCH --error=%x-%j.err
 
-module purge
-module load CMake Ninja Clang NASM hwloc bzip2
-# because module load bzip2 automatically switches to 11.3.0 while the previous benchmarks have been made with 12.2.0
-module load GCCcore/12.2.0
+if ! command -v module >/dev/null 2>&1; then
+    source /etc/profile.d/modules.sh
+fi
+
+module --force purge
+module load release/2026
+module load GCC/14.2.0 CMake/3.31.3 Ninja/1.12.1
+# ISA-L and the autotools-based compressors need NASM and the autotools.
+module load NASM/2.16.03 2>/dev/null ||
+    module load NASM/2.16.01 2>/dev/null ||
+    module load NASM 2>/dev/null || true
+for buildModule in Autoconf Automake Libtool; do
+    module load "$buildModule" 2>/dev/null || true
+done
+for hardwareModule in numactl/2.0.19 hwloc/2.11.2; do
+    module load "$hardwareModule" 2>/dev/null ||
+        echo "Module $hardwareModule unavailable; hardware metadata will use /proc and sysfs" >&2
+done
 module list
 
-echo "[$( date --iso-8601=seconds )] Begin installing tools to benchmark..."  # 10:14:25 -> 10:17:43 = ~3 min
+echo "[$( date --iso-8601=seconds )] Begin installing tools to benchmark..."
 
+buildJobs=${BUILD_JOBS:-16}
 function m()
 {
     if [[ -f Makefile ]]; then
-        make -j $( nproc ) "$@"
+        make -j "$buildJobs" "$@"
     elif [[ -f CMakeCache.txt ]]; then
-        cmake --build . --parallel $( nproc ) -- "$@"
+        cmake --build . --parallel "$buildJobs" -- "$@"
+    else
+        echo "No Makefile or CMakeCache.txt in $PWD" >&2
+        return 1
     fi
 }
 
-workdir="$HOME/job-$SLURM_JOB_ID"
-mkdir -- "$workdir" && cd -- "$workdir"
-installPath="$workdir/tools"
+function parseRuntime()
+{
+    awk '
+        /real/ {
+            line = $0
+            sub(/.*real[[:space:]]*/, "", line)
+            seconds = 0
+            if (match(line, /[0-9]+h/)) {
+                seconds += substr(line, RSTART, RLENGTH - 1) * 3600
+                line = substr(line, RSTART + RLENGTH)
+            }
+            if (match(line, /[0-9]+m/)) {
+                seconds += substr(line, RSTART, RLENGTH - 1) * 60
+                line = substr(line, RSTART + RLENGTH)
+            }
+            if (match(line, /[0-9.]+s/)) {
+                seconds += substr(line, RSTART, RLENGTH - 1)
+            }
+            printf "%.3f\n", seconds
+            exit
+        }'
+}
 
-'cp' "$( scontrol show job "$SLURM_JOBID" | sed -n -E 's|.*Command=(.*)|\1|p' )" ./
+function allocateWorkspace()
+{
+    local name=$1
+    local output
+    output=$( ws_allocate -F horse -n "$name" -d 1 2>&1 ) || true
+    local path
+    path=$( printf '%s\n' "$output" | sed -n '/^\// { p; q; }' )
+    if [[ -z "$path" || ! -d "$path" ]]; then
+        printf '%s\n' "$output" >&2
+        echo "Failed to allocate workspace $name on horse" >&2
+        return 1
+    fi
+    printf '%s\n' "$path"
+}
 
-if [[ -d "$installPath" ]]; then
-    export PATH="$installPath/pigz:$installPath/isa-l/programs:$installPath/zstd:$installPath/zstd/contrib/pzstd:$installPath/lz4:$installPath/htslib:$installPath/lbzip2/src:$installPath/pixz/src:$installPath/indexed_bzip2/build/src/tools:$PATH"
+download() {
+    local url=$1
+    local output=$2
+    if command -v curl >/dev/null 2>&1; then
+        curl -L --fail --retry 5 --retry-delay 5 --retry-all-errors -o "$output" "$url"
+    else
+        wget --tries=5 --waitretry=5 -O "$output" "$url"
+    fi
+}
+
+silesia_zip_url='https://sun.aei.polsl.pl/~sdeor/corpus/silesia.zip'
+silesia_tar_url='https://mirror.circlestorm.org/silesia.tar'
+silesia_zip_md5='c240c17d6805fb8a0bde763f1b94cd99'
+silesia_raw_size=211957760
+
+function prepareSilesia()
+{
+    if [[ -f 'silesia.tar' && "$( stat -c%s 'silesia.tar' )" -eq "$silesia_raw_size" ]]; then
+        return 0
+    fi
+
+    local zip_ok=0
+    if [[ -f 'silesia.zip' ]] && [[ "$( md5sum 'silesia.zip' | cut -d' ' -f1 )" == "$silesia_zip_md5" ]]; then
+        zip_ok=1
+    else
+        rm -f 'silesia.zip' 'silesia.zip.tmp'
+        if download "$silesia_zip_url" 'silesia.zip.tmp' &&
+           [[ "$( md5sum 'silesia.zip.tmp' | cut -d' ' -f1 )" == "$silesia_zip_md5" ]]; then
+            mv 'silesia.zip.tmp' 'silesia.zip'
+            zip_ok=1
+        else
+            rm -f 'silesia.zip.tmp' 'silesia.zip'
+        fi
+    fi
+
+    if [[ "$zip_ok" == 1 ]]; then
+        rm -rf 'silesia' 'silesia-extract'
+        mkdir -p 'silesia-extract'
+        if command -v unzip >/dev/null 2>&1; then
+            unzip -q 'silesia.zip' -d 'silesia-extract'
+        elif command -v python3 >/dev/null 2>&1; then
+            python3 -m zipfile -e 'silesia.zip' 'silesia-extract'
+        else
+            echo "Neither unzip nor python3 is available to extract silesia.zip" >&2
+            return 1
+        fi
+        if [[ -d 'silesia-extract/silesia' ]]; then
+            mv 'silesia-extract/silesia' 'silesia'
+            rm -rf 'silesia-extract'
+        else
+            mv 'silesia-extract' 'silesia'
+        fi
+        tar -cf 'silesia.tar' 'silesia'
+        if [[ "$( stat -c%s 'silesia.tar' )" -ne "$silesia_raw_size" ]]; then
+            echo "Silesia zip produced an unexpected tar size" >&2
+            rm -f 'silesia.tar'
+            zip_ok=0
+        fi
+    fi
+
+    if [[ "$zip_ok" != 1 ]]; then
+        echo "Silesia zip unavailable, trying $silesia_tar_url" >&2
+        rm -f 'silesia.tar' 'silesia.tar.tmp'
+        download "$silesia_tar_url" 'silesia.tar.tmp' || return 1
+        if [[ "$( stat -c%s 'silesia.tar.tmp' )" -ne "$silesia_raw_size" ]]; then
+            echo "Downloaded Silesia tar has an unexpected size" >&2
+            rm -f 'silesia.tar.tmp'
+            return 1
+        fi
+        mv 'silesia.tar.tmp' 'silesia.tar'
+    fi
+}
+
+workdirName=${WORKSPACE_NAME:-rapidgzip-compression-bench-$SLURM_JOB_ID}
+if [[ -n "${BENCH_WS:-}" ]]; then
+    workdir="$BENCH_WS/job-$SLURM_JOB_ID"
+    mkdir -p -- "$workdir" || exit 1
 else
-    mkdir -p -- "$installPath"
-    cd -- "$installPath"
+    workdir=$( allocateWorkspace "$workdirName" ) || exit 1
+fi
+cd -- "$workdir" || exit 1
+echo "Workdir: $workdir"
 
-    # Install pigz
-    (
-        version=2.7
-        wget -O- "https://github.com/madler/pigz/archive/refs/tags/v$version.tar.gz" | tar -xz
-        mv "pigz-$version" "pigz"
-        cd "pigz"
-        m -B
-    )
-    export PATH=$installPath/pigz:$PATH
+dataWorkspaceName=
+if [[ -n "${DATA_WS:-}" ]]; then
+    dataWorkspace=$DATA_WS
+else
+    dataWorkspaceName=${DATA_WORKSPACE_NAME:-rapidgzip-compression-data-$SLURM_JOB_ID}
+    dataWorkspace=$( allocateWorkspace "$dataWorkspaceName" ) || exit 1
+fi
+echo "Data workspace: $dataWorkspace"
 
-    # Install igzip
-    (
-        git clone --depth 1 'https://github.com/intel/isa-l'
-        cd isa-l
-        ./autogen.sh
-        ./configure
-        m
-    )
-    export PATH=$installPath/isa-l/programs:$PATH
+stageRoot=${STAGE_ROOT:-/dev/shm}
+if [[ ! -d "$stageRoot" ]]; then
+    echo "Stage root $stageRoot does not exist; set STAGE_ROOT." >&2
+    exit 1
+fi
+shmDir=$( mktemp -d -p "$stageRoot" "rapidgzip-compression-${SLURM_JOB_ID}-XXXXXX" ) || exit 1
+installPath="$shmDir/tools"
+cleanupStage() {
+    if [[ -n "${shmDir:-}" && "${KEEP_STAGED_DATA:-0}" != 1 ]]; then
+        rm -rf -- "$shmDir"
+    fi
+}
+trap cleanupStage EXIT
+echo "Stage directory: $shmDir"
 
-    # Install zstd
-    (
-        version=1.5.4
-        wget -O- "https://github.com/facebook/zstd/releases/download/v$version/zstd-$version.tar.gz" | tar -xz
-        mv "zstd-$version" "zstd"
-        cd "zstd"
-        m -B
-        cd "contrib/pzstd"
-        m -B
-    )
-    export PATH=$installPath/zstd:$PATH
-    export PATH=$installPath/zstd/contrib/pzstd:$PATH
-
-    # Install lz4
-    (
-        version=1.9.4
-        wget -O- "https://github.com/lz4/lz4/archive/refs/tags/v$version.tar.gz" | tar -xz
-        mv "lz4-$version" "lz4"
-        cd "lz4"
-        m
-        m -B
-    )
-    export PATH=$installPath/lz4:$PATH
-
-    # Install bgzip
-    (
-        version=1.17
-        wget -O- "https://github.com/samtools/htslib/releases/download/$version/htslib-$version.tar.bz2" | tar -xj
-        mv "htslib-$version" "htslib"
-        cd "htslib"
-        ./configure
-        m bgzip
-    )
-    export PATH=$installPath/htslib:$PATH
-
-    # Install lbzip2
-    (
-        version=2.5
-        wget -O- "http://archive.ubuntu.com/ubuntu/pool/universe/l/lbzip2/lbzip2_$version.orig.tar.bz2" | tar -xj
-        mv "lbzip2-$version" "lbzip2"
-        cd "lbzip2"
-        ./configure
-        m
-    )
-    export PATH=$installPath/lbzip2/src:$PATH
-
-    # Install pixz
-    (
-        version=1.0.7
-        wget -O- "https://github.com/vasi/pixz/releases/download/v$version/pixz-$version.tar.bz2" | tar -xj
-        mv "pixz-$version" "pixz"
-        cd "pixz"
-        ./configure
-        m
-    )
-    export PATH=$installPath/pixz/src:$PATH
-
-    # Install rapidgzip
-    (
-        git clone 'https://github.com/mxmlnkn/indexed_bzip2'
-        cd indexed_bzip2
-        git fetch origin
-        git checkout -f rapidgzip-v0.10.1
-        mkdir -p build
-        cd build
-        CXX=clang++ CC=clang cmake -GNinja ..
-        m rapidgzip
-    )
-    export PATH=$installPath/indexed_bzip2/build/src/tools:$PATH
+# Stage the GCC runtime libraries in node-local memory to avoid shared-filesystem stalls on exec.
+runtimeLibDir="$shmDir/lib"
+mkdir -p "$runtimeLibDir"
+if command -v g++ >/dev/null 2>&1; then
+    gccLibstdcxx=$( g++ -print-file-name=libstdc++.so.6 )
+    if [[ -f "$gccLibstdcxx" ]]; then
+        gccLibdir=$( dirname -- "$gccLibstdcxx" )
+        for libPattern in 'libstdc++.so.6*' 'libgcc_s.so.1*' 'libatomic.so.1*'; do
+            for lib in "$gccLibdir"/$libPattern; do
+                [[ -e "$lib" || -L "$lib" ]] || continue
+                cp -a -- "$lib" "$runtimeLibDir/" ||
+                    echo "Failed to stage $lib" >&2
+            done
+        done
+        export LD_LIBRARY_PATH="$runtimeLibDir:${LD_LIBRARY_PATH:-}"
+        export LD_PRELOAD="$runtimeLibDir/$( basename -- "$gccLibstdcxx" )${LD_PRELOAD:+:$LD_PRELOAD}"
+    else
+        echo "Could not locate GCC libstdc++.so.6; runtime libraries are not staged" >&2
+    fi
 fi
 
-cd -- "$workdir"
+jobCommand=$( scontrol show job "$SLURM_JOB_ID" | sed -n -E 's|.*Command=(.*)|\1|p' )
+if [[ -n "$jobCommand" && -f "$jobCommand" ]]; then
+    cp -- "$jobCommand" ./
+fi
+
+mkdir -p -- "$installPath"
+cd -- "$installPath" || exit 1
+
+pigzVersion=${PIGZ_VERSION:-2.8}
+isaLVersion=${ISAL_VERSION:-v2.32.1}
+zstdVersion=${ZSTD_VERSION:-1.6.0}
+lz4Version=${LZ4_VERSION:-v1.11.1}
+htslibVersion=${HTSLIB_VERSION:-1.25}
+lbzip2Commit=${LBZIP2_COMMIT:-724352c0495904ab16e33817fae85b262f319318}
+pixzVersion=${PIXZ_VERSION:-1.0.7}
+rapidgzipCommit=${RAPIDGZIP_COMMIT:-rapidgzip-v0.17.0}
+rapidgzipRemote=${RAPIDGZIP_REMOTE:-}
+if [[ -z "$rapidgzipRemote" ]]; then
+    for rapidgzipRemoteCandidate in "${HOME:-}/librapidarchive"; do
+        if [[ -n "$rapidgzipRemoteCandidate" ]] &&
+           git -C "$rapidgzipRemoteCandidate" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+            rapidgzipRemote=$(git -C "$rapidgzipRemoteCandidate" rev-parse --show-toplevel)
+            break
+        fi
+    done
+fi
+rapidgzipRemote=${rapidgzipRemote:-https://github.com/mxmlnkn/librapidarchive.git}
+
+# Install pigz
+(
+    set -euo pipefail
+    download "https://github.com/madler/pigz/archive/refs/tags/v${pigzVersion}.tar.gz" "pigz.tar.gz"
+    tar -xzf "pigz.tar.gz"
+    mv "pigz-${pigzVersion}" "pigz"
+    cd "pigz"
+    m -B
+)
+buildStatus=$?
+if [[ $buildStatus -ne 0 ]]; then
+    echo "Failed to build pigz" >&2
+    exit 1
+fi
+
+# Install igzip
+(
+    set -euo pipefail
+    git clone --depth 1 --branch "$isaLVersion" 'https://github.com/intel/isa-l'
+    cd isa-l
+    cmake -S . -B build -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DBUILD_SHARED_LIBS=OFF \
+        -DISAL_BUILD_TESTS=OFF \
+        -DISAL_BUILD_PERF_TESTS=OFF \
+        -DISAL_BUILD_ISAL_SHIM=OFF \
+        -DISAL_BUILD_IGZIP_CLI=ON
+    cmake --build build --target igzip_cli --parallel "$buildJobs"
+)
+buildStatus=$?
+if [[ $buildStatus -ne 0 ]]; then
+    echo "Failed to build ISA-L" >&2
+    exit 1
+fi
+
+# Install zstd
+(
+    set -euo pipefail
+    download "https://github.com/facebook/zstd/releases/download/v${zstdVersion}/zstd-${zstdVersion}.tar.gz" "zstd.tar.gz"
+    tar -xzf "zstd.tar.gz"
+    mv "zstd-${zstdVersion}" "zstd"
+    cd "zstd"
+    m -B
+    cd "contrib/pzstd"
+    m -B
+)
+buildStatus=$?
+if [[ $buildStatus -ne 0 ]]; then
+    echo "Failed to build zstd" >&2
+    exit 1
+fi
+
+# Install lz4
+(
+    set -euo pipefail
+    git clone --depth 1 --branch "$lz4Version" 'https://github.com/lz4/lz4.git'
+    cd "lz4"
+    m
+    m -B
+)
+buildStatus=$?
+if [[ $buildStatus -ne 0 ]]; then
+    echo "Failed to build lz4" >&2
+    exit 1
+fi
+
+# Install bgzip
+(
+    set -euo pipefail
+    download "https://github.com/samtools/htslib/releases/download/${htslibVersion}/htslib-${htslibVersion}.tar.bz2" "htslib.tar.bz2"
+    tar -xjf "htslib.tar.bz2"
+    mv "htslib-${htslibVersion}" "htslib"
+    cd "htslib"
+    ./configure
+    m bgzip
+)
+buildStatus=$?
+if [[ $buildStatus -ne 0 ]]; then
+    echo "Failed to build htslib bgzip" >&2
+    exit 1
+fi
+
+# Install lbzip2 (master with CMake; the 2.5 autotools release fails with modern glibc)
+(
+    set -euo pipefail
+    git clone 'https://github.com/kjn/lbzip2.git'
+    cd lbzip2
+    git fetch origin
+    git checkout -f "$lbzip2Commit"
+    cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+    cmake --build build --target lbzip2 --parallel "$buildJobs"
+)
+buildStatus=$?
+if [[ $buildStatus -ne 0 ]]; then
+    echo "Failed to build lbzip2" >&2
+    exit 1
+fi
+
+# Install pixz
+(
+    set -euo pipefail
+    download "https://github.com/vasi/pixz/releases/download/v${pixzVersion}/pixz-${pixzVersion}.tar.bz2" "pixz.tar.bz2"
+    tar -xjf "pixz.tar.bz2"
+    mv "pixz-${pixzVersion}" "pixz"
+    cd "pixz"
+    ./configure
+    m
+)
+buildStatus=$?
+if [[ $buildStatus -ne 0 ]]; then
+    echo "Failed to build pixz" >&2
+    exit 1
+fi
+
+# Install rapidgzip
+(
+    set -euo pipefail
+    git clone "$rapidgzipRemote" librapidarchive
+    cd librapidarchive
+    git fetch origin
+    if ! git rev-parse --verify --quiet "${rapidgzipCommit}^{commit}" >/dev/null; then
+        git fetch --tags 'https://github.com/mxmlnkn/librapidarchive.git'
+    fi
+    git checkout -f "$rapidgzipCommit"
+    git submodule update --init --recursive
+    mkdir -p build
+    cd build
+    rapidgzipIsal=ON
+    if ! command -v nasm >/dev/null 2>&1; then
+        rapidgzipIsal=OFF
+    fi
+    # The release/2026 zlib module exports zlib.h through CPATH, which shadows the vendored
+    # zlib-ng header exposed with -isystem and hides ZLIBNG_VERSION.
+    unset CPATH C_INCLUDE_PATH CPLUS_INCLUDE_PATH
+    cmake -GNinja .. \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DLIBRAPIDARCHIVE_BUILD_TESTS=OFF \
+        -DLIBRAPIDARCHIVE_BUILD_BENCHMARKS=OFF \
+        -DLIBRAPIDARCHIVE_BUILD_TOOLS=ON \
+        -DLIBRAPIDARCHIVE_ENABLE_PIE=OFF \
+        -DLIBRAPIDARCHIVE_WITH_ISAL="$rapidgzipIsal" \
+        -DCMAKE_C_FLAGS_RELEASE="-O3 -DNDEBUG -march=native" \
+        -DCMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG -march=native"
+    ninja rapidgzip
+)
+buildStatus=$?
+if [[ $buildStatus -ne 0 ]]; then
+    echo "Failed to build rapidgzip" >&2
+    exit 1
+fi
+
+export PATH="$installPath/pigz:$installPath/isa-l/build/programs:$installPath/zstd:$installPath/zstd/contrib/pzstd:$installPath/lz4:$installPath/htslib:$installPath/lbzip2/build:$installPath/pixz/src:$installPath/librapidarchive/build/src/tools:$PATH"
+
+cd -- "$workdir" || exit 1
 
 # Generic system information
 (
@@ -136,14 +400,23 @@ cd -- "$workdir"
     hwloc-info
     echo -e "\n=== hwloc-ls ==="
     hwloc-ls
-    lstopo -f --of xml "hwloc-$( hostname ).xml"
-    lstopo -f --of svg "hwloc-$( hostname ).svg"
-)
+    lstopoCommand=$( command -v lstopo-no-graphics || command -v lstopo || true )
+    if [[ -n "$lstopoCommand" ]]; then
+        "$lstopoCommand" -f --of xml "hwloc-$( hostname ).xml"
+        "$lstopoCommand" -f --of svg "hwloc-$( hostname ).svg"
+    else
+        echo "lstopo not available" >&2
+    fi
+) || true
 
 
 mkdir -p toolVersions
-for tool in gzip lz4 pigz igzip zstd pzstd bzip2 lbzip2 bgzip pixz gcc clang rapidgzip; do
-    $tool --version 2>&1 | tee "toolVersions/$tool"
+for tool in gzip lz4 pigz igzip zstd pzstd bzip2 lbzip2 bgzip pixz gcc rapidgzip; do
+    if command -v "$tool" >/dev/null 2>&1; then
+        timeout 10s "$tool" --version 2>&1 | tee "toolVersions/$tool" || true
+    else
+        echo "$tool not found" >&2
+    fi
 done
 
 
@@ -153,18 +426,9 @@ nRepetitions=20
 set -o pipefail
 
 
-BEEGFSWS=$( ws_allocate --duration 1 --filesystem beegfs decompression-benchmarks )
-
-
 function getSilesiaTar()
 {
-    if [[ ! -f 'silesia.zip' || "$( md5sum silesia.zip | sed 's| .*||' )" != 'c240c17d6805fb8a0bde763f1b94cd99' ]]; then
-        wget -O 'silesia.zip' 'https://sun.aei.polsl.pl/~sdeor/corpus/silesia.zip'
-    fi
-
-    rm -rf silesia/
-    mkdir -p silesia && ( cd silesia && unzip ../silesia.zip )
-    tar -cf silesia.tar silesia/  # 211957760 B -> 212 MB, 203 MiB, gzip 66 MiB -> compression factor: 3.08
+    prepareSilesia
 }
 
 
@@ -201,7 +465,7 @@ function compareCompressionLevels()
     # Gather information to derive the deflate block counts from for comparison
     mkdir -p compressionInfo
     for compressor in "${compressors[@]}"; do
-        compressedFile="/dev/shm/tmp-single-silesia.gz"
+        compressedFile="$shmDir/tmp-single-silesia.gz"
         $compressor -c silesia.tar > "$compressedFile"
         rapidgzip --analyze "$compressedFile" &> "compressionInfo/silesia.$compressor.log"
     done
@@ -212,10 +476,10 @@ function compareCompressionLevels()
 
     echo "Will use $parallelization parallelization."
 
-    pathToCompress="$BEEGFSWS/silesia-$(( 2 * parallelization ))x.tar"
+    pathToCompress="$dataWorkspace/silesia-$(( 2 * parallelization ))x.tar"
     for (( i = 0; i < 2 * parallelization; ++i )); do cat silesia.tar; done > "$pathToCompress"
 
-    find "$BEEGFSWS" -size 0 -delete
+    find "$dataWorkspace" -size 0 -delete
     for compressor in "${compressors[@]}"; do
         if [[ -f "$pathToCompress.$compressor" ]]; then continue; fi
 
@@ -285,14 +549,14 @@ function compareCompressionLevels()
         compressedPath="$pathToCompress.$compressor"
         compressedFileSize=$( stat -L --format=%s "$compressedPath" )
 
-        pathToDecompress="/dev/shm/tmp-compressed-silesia"
+        pathToDecompress="$shmDir/tmp-compressed-silesia"
         'cp' -- "$compressedPath" "$pathToDecompress"
         tool='rapidgzip'
 
         for (( i = 0; i < nRepetitions; ++i )); do
             runtime=$( ( time taskset --cpu-list 0-$(( parallelization - 1 )) \
                          $tool -P $parallelization -d -o /dev/null "$pathToDecompress" | wc -c ) 2>&1 |
-                           sed -n -E 's|real[ \t]*0m||p' | sed 's|[ \ts]||' )
+                           parseRuntime )
             bandwidth=$( python3 -c "print( int( round( $fileSize / 1e6 / $runtime ) ) )" )
 
             printf '[%s] | %13s | %9s | %7s |\n' "$( date --iso-8601=seconds )" "$compressor" "$runtime" "$bandwidth"
@@ -367,26 +631,26 @@ function compareCompressionFormats()
     # Compressing bz2 is excruciatingly slow, simply concatenate the bzip2 compressed files,
     # which the bz2 file format allows to do.
 
-    bzip2 -c silesia.tar > /dev/shm/silesia.tar.bz2
+    bzip2 -c silesia.tar > "$shmDir/silesia.tar.bz2"
     for parallelization in 1 16 128; do
-        pathToCompress="$BEEGFSWS/silesia-$(( 2 * parallelization ))x.tar"
-        for (( i = 0; i < 2 * parallelization; ++i )); do cat /dev/shm/silesia.tar.bz2; done > "$pathToCompress.bzip2"
+        pathToCompress="$dataWorkspace/silesia-$(( 2 * parallelization ))x.tar"
+        for (( i=0; i<2 * parallelization; ++i )); do cat "$shmDir/silesia.tar.bz2"; done > "$pathToCompress.bzip2"
     done
-    'rm' /dev/shm/silesia.tar.bz2
+    'rm' "$shmDir/silesia.tar.bz2"
 
 
     for parallelization in 1 16 128; do
-        pathToCompress="$BEEGFSWS/silesia-$(( 2 * parallelization ))x.tar"
+        pathToCompress="$dataWorkspace/silesia-$(( 2 * parallelization ))x.tar"
         for (( i = 0; i < 2 * parallelization; ++i )); do cat silesia.tar; done > "$pathToCompress"
     done
-    find "$BEEGFSWS" -size 0 -delete
+    find "$dataWorkspace" -size 0 -delete
     for (( i = 0; i < ${#benchmarks[@]}; i += 2 )); do
         compressor=${benchmarks[i]}
         decompressor=${benchmarks[i+1]}
         parallelization=$( printf %s "$decompressor" | sed -nE 's|.* ([0-9]+).*|\1|p' )
         if [[ -z "$parallelization" ]]; then parallelization=1; fi
 
-        pathToCompress="$BEEGFSWS/silesia-$(( 2 * parallelization ))x.tar"
+        pathToCompress="$dataWorkspace/silesia-$(( 2 * parallelization ))x.tar"
         compressedPath="$pathToCompress.$compressor"
         if [[ -f "$compressedPath" ]]; then continue; fi
 
@@ -401,7 +665,7 @@ function compareCompressionFormats()
     done
     wait
 
-    for (( i = 0; i < 256 / 32; ++i )); do cat "$BEEGFSWS/silesia-32x.tar.gzip"; done > "$BEEGFSWS/silesia-256x.tar.gzip"
+    for (( i = 0; i < 256 / 32; ++i )); do cat "$dataWorkspace/silesia-32x.tar.gzip"; done > "$dataWorkspace/silesia-256x.tar.gzip"
 
     # Create rapidgzip indexes
     for (( i = 0; i < ${#benchmarks[@]}; i += 2 )); do
@@ -410,7 +674,7 @@ function compareCompressionFormats()
         parallelization=$( printf %s "$decompressor" | sed -nE 's|.* ([0-9]+).*|\1|p' )
         if [[ -z "$parallelization" ]]; then parallelization=1; fi
 
-        pathToCompress="$BEEGFSWS/silesia-$(( 2 * parallelization ))x.tar"
+        pathToCompress="$dataWorkspace/silesia-$(( 2 * parallelization ))x.tar"
         compressedPath="$pathToCompress.$compressor"
         pathToIndex="$compressedPath.gzindex"
         if [[ ! -f "$pathToIndex" && "$decompressor" =~ ^rapidgzip.*$ ]]; then
@@ -431,13 +695,13 @@ function compareCompressionFormats()
         parallelization=$( printf %s "$decompressor" | sed -nE 's|.* ([0-9]+).*|\1|p' )
         if [[ -z "$parallelization" ]]; then parallelization=1; fi
 
-        pathToCompress="$BEEGFSWS/silesia-$(( 2 * parallelization ))x.tar"
+        pathToCompress="$dataWorkspace/silesia-$(( 2 * parallelization ))x.tar"
         fileSize=$( stat -L --format=%s "$pathToCompress" )
 
         compressedPath="$pathToCompress.$compressor"
         compressedFileSize=$( stat -L --format=%s "$compressedPath" )
 
-        pathToDecompress="/dev/shm/tmp-compressed-silesia"
+        pathToDecompress="$shmDir/tmp-compressed-silesia"
         'cp' -- "$compressedPath" "$pathToDecompress"
 
         if [[ $decompressor =~ ^.*import-index$ ]]; then
@@ -449,17 +713,17 @@ function compareCompressionFormats()
             # LZ4 has no -o option but the output file can be specified as the last argument.
             if [[ $decompressor == 'lz4' ]]; then
                 ( time taskset --cpu-list 0-$(( parallelization - 1 )) \
-                  $decompressor -d "$pathToDecompress" /dev/null > /dev/null ) > output.log 2>&1
+                  $decompressor -d "$pathToDecompress" /dev/null > /dev/null ) > "$shmDir/output.log" 2>&1
             elif [[ $decompressor =~ ^.*import-index$ ]]; then
                 ( time taskset --cpu-list 0-$(( parallelization - 1 )) \
-                  $decompressor "$pathToDecompress.gzindex" -d "$pathToDecompress" > /dev/null ) > output.log 2>&1
+                  $decompressor "$pathToDecompress.gzindex" -d "$pathToDecompress" > /dev/null ) > "$shmDir/output.log" 2>&1
             else
                 ( time taskset --cpu-list 0-$(( parallelization - 1 )) \
-                  $decompressor -d "$pathToDecompress" > /dev/null ) > output.log 2>&1
+                  $decompressor -d "$pathToDecompress" > /dev/null ) > "$shmDir/output.log" 2>&1
             fi
 
             errorCode=$?
-            runtime=$( sed -n -E 's|real[ \t]*0m||p' output.log | sed 's|[ \ts]||' )
+            runtime=$( parseRuntime < "$shmDir/output.log" )
             bandwidth=$( python3 -c "print( int( round( $fileSize / 1e6 / $runtime ) ) )" )
 
             printf '[%s] | %8s | %13s | %9s | %7s |\n' \
@@ -469,7 +733,7 @@ function compareCompressionFormats()
 
         done
 
-        'rm' -- "$pathToDecompress" 'output.log'
+        'rm' -- "$pathToDecompress" "$shmDir/output.log"
     done
 }
 
@@ -484,15 +748,28 @@ time compareCompressionFormats   # ~40 min
 echo "[$( date --iso-8601=seconds )] Bundle benchmark results into a TAR..."
 
 
-# Output log file might bot be flushed but better than nothing. Should be copied manually anyway!
-'cp' "$( scontrol show job "$SLURM_JOBID" | sed -n -E 's|.*StdErr=(.*)|\1|p' )" ./
-'cp' "$( scontrol show job "$SLURM_JOBID" | sed -n -E 's|.*StdOut=(.*)|\1|p' )" ./
-sacct --format=jobid,jobidraw,jobname,partition,maxvmsize,maxvmsizenode,maxvmsizetask,avevmsize,maxrss,maxrssnode,maxrsstask,averss,maxpages,maxpagesnode,maxpagestask,avepages,mincpu,mincpunode,mincputask,avecpu,ntasks,alloccpus,elapsed,state,exitcode,avecpufreq,reqcpufreqmin,reqcpufreqmax,reqcpufreqgov,reqmem,consumedenergy,maxdiskread,maxdiskreadnode,maxdiskreadtask,avediskread,maxdiskwrite,maxdiskwritenode,maxdiskwritetask,avediskwrite,reqtres,alloctres,tresusageinave,tresusageinmax,tresusageinmaxn,tresusageinmaxt,tresusageinmin,tresusageinminn,tresusageinmint,tresusageintot,tresusageoutmax,tresusageoutmaxn,tresusageoutmaxt,tresusageoutave,tresusageouttot,admincomment,allocnodes,associd,blockid,cluster,comment,constraints,consumedenergy,consumedenergyraw,cputime,cputimeraw,dbindex,derivedexitcode,elapsedraw,eligible,end,flags,gid,layout,maxpagestask,mcslabel,ncpus,nnodes,nodelist,priority,qos,qosraw,reason,reqcpufreq,reqcpus,reqnodes,reservation,reservationid,reserved,resvcpu,resvcpuraw,start,submit,suspended,systemcpu,systemcomment,timelimit,timelimitraw,totalcpu,tresusageinmaxnode,tresusageinmaxtask,tresusageinminnode,tresusageinmintask,tresusageoutmaxnode,tresusageoutmaxtask,tresusageoutmin,tresusageoutminnode,tresusageoutmintask,uid,usercpu,wckey,wckeyid -p -j "$SLURM_JOB_ID" > "sacct-$SLURM_JOB_ID.log"
+# Output log file might not be flushed but better than nothing. Should be copied manually anyway!
+if command -v scontrol >/dev/null 2>&1; then
+    for stream in StdErr StdOut; do
+        logPath=$( scontrol show job "$SLURM_JOB_ID" | sed -n -E "s|.*${stream}=(.*)|\1|p" )
+        if [[ -n "$logPath" && -f "$logPath" ]]; then
+            cp -- "$logPath" ./
+        fi
+    done
+fi
+sacct --format=jobid,jobidraw,jobname,partition,maxvmsize,maxvmsizenode,maxvmsizetask,avevmsize,maxrss,maxrssnode,maxrsstask,averss,maxpages,maxpagesnode,maxpagestask,avepages,mincpu,mincpunode,mincputask,avecpu,ntasks,alloccpus,elapsed,state,exitcode,avecpufreq,reqcpufreqmin,reqcpufreqmax,reqcpufreqgov,reqmem,consumedenergy,maxdiskread,maxdiskreadnode,maxdiskreadtask,avediskread,maxdiskwrite,maxdiskwritenode,maxdiskwritetask,avediskwrite,reqtres,alloctres,tresusageinave,tresusageinmaxn,tresusageinmax,tresusageinmin,tresusageinminn,tresusageinmint,tresusageintot,tresusageoutmax,tresusageoutmaxn,tresusageoutmaxt,tresusageoutave,tresusageouttot,admincomment,allocnodes,associd,blockid,cluster,comment,constraints,consumedenergy,consumedenergyraw,cputime,cputimeraw,dbindex,derivedexitcode,elapsedraw,eligible,end,flags,gid,layout,maxpagestask,mcslabel,ncpus,nnodes,nodelist,priority,qos,qosraw,reason,reqcpufreq,reqcpus,reqnodes,reservation,reservationid,reserved,resvcpu,resvcpuraw,start,submit,suspended,systemcpu,systemcomment,timelimit,timelimitraw,totalcpu,tresusageinmaxnode,tresusageinmaxtask,tresusageinminnode,tresusageinmintask,tresusageoutmaxnode,tresusageoutmaxtask,tresusageoutmin,tresusageoutminnode,tresusageoutmintask,uid,usercpu,wckey,wckeyid -p -j "$SLURM_JOB_ID" > "sacct-$SLURM_JOB_ID.log" || true
 
 
 ( cd -- "$workdir" && 'rm' -rf silesia.zip silesia silesia.tar; )
-tar -cj --transform="s|${HOME#/}/||" -f ~/rapidgzip-comparison-benchmarks-$( date +%Y-%m-%dT%H-%M-%S ).tar.bz2 "$workdir"
+archiveName="rapidgzip-comparison-benchmarks-$( date +%Y-%m-%dT%H-%M-%S ).tar.bz2"
+archiveTemp="/tmp/$archiveName"
+workdirParent=$( dirname -- "$workdir" )
+tar -cj --transform="s|^${workdirParent#/}/||" -f "$archiveTemp" "$workdir" &&
+    mv -- "$archiveTemp" "$workdir/$archiveName"
 
-ws_release --filesystem beegfs decompression-benchmarks
+if [[ -n "${dataWorkspaceName:-}" ]]; then
+    ws_release --filesystem horse --name "$dataWorkspaceName" ||
+        echo "Failed to release data workspace $dataWorkspaceName" >&2
+fi
 
 echo "[$( date --iso-8601=seconds )] Done."
