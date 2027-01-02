@@ -130,6 +130,26 @@ def supportsFlag(compiler, flag):
     return True
 
 
+def addSymbolVisibilityLinkerArgs(buildTemp, extension):
+    """Restrict exported dynamic symbols to the Python module init function.
+
+    libstdc++ headers annotate std symbols with default visibility, so
+    -fvisibility=hidden does not hide template and inline instantiations emitted into
+    the extension. Use a linker version script or export list to hide them.
+    """
+    os.makedirs(buildTemp, exist_ok=True)
+    if sys.platform == 'darwin':
+        exportedSymbolsPath = os.path.join(buildTemp, extension.name + '.exported_symbols')
+        with open(exportedSymbolsPath, 'w', encoding='utf-8') as file:
+            file.write('_PyInit_' + extension.name + '\n')
+        extension.extra_link_args += [f'-Wl,-exported_symbols_list,{exportedSymbolsPath}']
+    elif sys.platform != 'win32':
+        versionScriptPath = os.path.join(buildTemp, extension.name + '.version_script')
+        with open(versionScriptPath, 'w', encoding='utf-8') as file:
+            file.write('{\n  global:\n    PyInit_' + extension.name + ';\n  local:\n    *;\n};\n')
+        extension.extra_link_args += [f'-Wl,--version-script={versionScriptPath}']
+
+
 def isExternalSource(source):
     return '/external/' in source.replace('\\', '/')
 
@@ -210,6 +230,8 @@ class Build(build_ext):
                     '-Wl,-Bstatic,--whole-archive',
                     '-lwinpthread',
                     '-Wl,--no-whole-archive',
+                    '-Wl,--exclude-all-symbols',
+                    '-Wl,--exclude-libs,ALL',
                 ]
                 if stripDebugInfo:
                     ext.extra_compile_args += ['-g0']
@@ -235,6 +257,9 @@ class Build(build_ext):
                 # dynamic symbol table. PyMODINIT_FUNC keeps PyInit_<module> visible.
                 if supportsFlag(self.compiler, '-fvisibility=hidden'):
                     ext.extra_compile_args += ['-fvisibility=hidden']
+                if supportsFlag(self.compiler, '-fvisibility-inlines-hidden'):
+                    ext.extra_compile_args += ['-fvisibility-inlines-hidden']
+                addSymbolVisibilityLinkerArgs(self.build_temp, ext)
 
                 # Add some hardening. See e.g.:
                 # https://www.phoronix.com/news/GCC-fhardened-Hardening-Option
